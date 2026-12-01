@@ -7,7 +7,7 @@ from decimal import Decimal
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from pocketledger.db.models import Account, Category, Transaction, TransactionType
+from pocketledger.db.models import Account, Category, GroupExpense, Transaction, TransactionType
 from pocketledger.domain.errors import NotFoundError, ValidationError
 from pocketledger.domain.money import ZERO, quantize_money
 from pocketledger.domain.overview import month_date_range, parse_month_param
@@ -30,6 +30,7 @@ class TransactionView:
     occurred_on: date
     note: str
     source_group_expense_id: int | None
+    source_group_id: int | None
     created_at: datetime
     updated_at: datetime
 
@@ -106,6 +107,7 @@ def _to_view(
     tx: Transaction,
     account_names: dict[int, str],
     category_names: dict[int, str],
+    group_ids_by_expense: dict[int, int],
 ) -> TransactionView:
     return TransactionView(
         id=tx.id,
@@ -125,6 +127,11 @@ def _to_view(
         occurred_on=tx.occurred_on,
         note=tx.note,
         source_group_expense_id=tx.source_group_expense_id,
+        source_group_id=(
+            group_ids_by_expense.get(tx.source_group_expense_id)
+            if tx.source_group_expense_id is not None
+            else None
+        ),
         created_at=tx.created_at,
         updated_at=tx.updated_at,
     )
@@ -135,12 +142,15 @@ def _hydrate_views(db: Session, rows: list[Transaction]) -> list[TransactionView
         return []
     account_ids: set[int] = set()
     category_ids: set[int] = set()
+    expense_ids: set[int] = set()
     for row in rows:
         account_ids.add(row.account_id)
         if row.to_account_id is not None:
             account_ids.add(row.to_account_id)
         if row.category_id is not None:
             category_ids.add(row.category_id)
+        if row.source_group_expense_id is not None:
+            expense_ids.add(row.source_group_expense_id)
 
     account_names = dict(
         db.execute(select(Account.id, Account.name).where(Account.id.in_(account_ids))).all()
@@ -152,7 +162,16 @@ def _hydrate_views(db: Session, rows: list[Transaction]) -> list[TransactionView
                 select(Category.id, Category.name).where(Category.id.in_(category_ids))
             ).all()
         )
-    return [_to_view(row, account_names, category_names) for row in rows]
+    group_ids_by_expense: dict[int, int] = {}
+    if expense_ids:
+        group_ids_by_expense = dict(
+            db.execute(
+                select(GroupExpense.id, GroupExpense.group_id).where(
+                    GroupExpense.id.in_(expense_ids)
+                )
+            ).all()
+        )
+    return [_to_view(row, account_names, category_names, group_ids_by_expense) for row in rows]
 
 
 def list_transactions(
@@ -262,6 +281,8 @@ def update_transaction(
     tx = db.get(Transaction, transaction_id)
     if tx is None:
         raise NotFoundError(f"找不到交易紀錄（ID: {transaction_id}）。")
+    if tx.source_group_expense_id is not None:
+        raise ValidationError("此筆支出與群組分帳連動，請前往對應分帳群組進行編輯或刪除。")
 
     target_type = (
         transaction_type if transaction_type is not None else TransactionType(tx.transaction_type)
@@ -314,5 +335,7 @@ def delete_transaction(db: Session, transaction_id: int) -> None:
     tx = db.get(Transaction, transaction_id)
     if tx is None:
         raise NotFoundError(f"找不到交易紀錄（ID: {transaction_id}）。")
+    if tx.source_group_expense_id is not None:
+        raise ValidationError("此筆支出與群組分帳連動，請前往對應分帳群組進行編輯或刪除。")
     db.delete(tx)
     db.commit()

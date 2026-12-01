@@ -52,7 +52,17 @@ npm run build:css
 uv run uvicorn --app-dir src pocketledger.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Open `http://127.0.0.1:8000/` in your browser (or mobile DevTools / mobile browser on the same LAN to install as a home-screen PWA). Interactive REST API documentation is available at `http://127.0.0.1:8000/docs`.
+Open `http://127.0.0.1:8000/` in your browser. Interactive REST API documentation is available at `http://127.0.0.1:8000/docs`.
+
+#### Testing on Your Phone (Same Wi-Fi LAN)
+
+1. Start the server bound to all interfaces:
+
+```bash
+uv run uvicorn --app-dir src pocketledger.main:app --host 0.0.0.0 --port 8000
+```
+
+2. Find your PC's LAN IP (`ipconfig` on Windows, look for IPv4 Address like `192.168.x.x`), ensure Windows Firewall allows port `8000` on Private networks, and open `http://<YOUR_LAN_IP>:8000/` on your phone browser.
 
 Default configuration runs with `DATABASE_URL=sqlite:///./data/pocketledger.db` and `DEFAULT_CURRENCY=HKD` (gitignored local `./data/` directory).
 
@@ -71,25 +81,29 @@ uv run alembic current
 uv run alembic revision -m "describe_change"
 ```
 
-## Loading / Resetting Synthetic Demo Data
+## Loading Demo Data, Factory Reset & Local JSON Backup
 
-You can populate a complete Hong Kong Traditional Chinese demo dataset (`Cash`, `Bank`, `E-Wallet`, `Credit Card` accounts, personal `Expense`/`Income`/`Transfer` transactions, and a `Split Group` with `Synced Personal Share` and a `Settlement Record`) from either the PWA UI or the CLI.
-
-- **PWA UI**: Open `/accounts` (`帳戶`), scroll to **Demo 假資料與本地重置**, check the confirmation box, and click **載入／重置 Demo 假資料**.
-- **REST API**: `POST /api/v1/demo/reset` with JSON body `{"confirm": true}`.
-- **CLI** (prompts for confirmation unless `--yes` is passed):
+- **Local JSON Backup & Restore**:
+  - In `/accounts` (`帳戶`), use **本地備份與還原** to download a complete JSON snapshot (`GET /api/v1/backup/export`) or restore from a saved `.json` file (`POST /settings/backup/restore` / `POST /api/v1/backup/restore`, parsed purely in memory and atomically validated before replacing local data).
+- **Synthetic HK Demo Data**:
+  - Open `/accounts` (`帳戶`), scroll to **Demo 假資料與恢復預設**, check the confirmation box, and click **載入／重置 Demo 假資料** (or call `POST /api/v1/demo/reset` with `{"confirm": true}`).
+- **Factory Reset (Empty Ledger + Default Categories)**:
+  - Open `/accounts` (`帳戶`), check the confirmation box under **清空所有資料（恢復預設）**, and click **清空所有資料（恢復預設）** (or call `POST /api/v1/demo/clear` with `{"confirm": true}`).
+- **CLI** (`demo-reset` or `clear-all`, prompts for confirmation unless `--yes` is passed):
 
 PowerShell (Windows):
 
 ```powershell
 $env:PYTHONPATH = "src"
 uv run python -m pocketledger.cli demo-reset
+uv run python -m pocketledger.cli clear-all
 ```
 
 macOS / Linux:
 
 ```bash
 PYTHONPATH=src uv run python -m pocketledger.cli demo-reset
+PYTHONPATH=src uv run python -m pocketledger.cli clear-all
 ```
 
 Use `--yes` for non-interactive scripts or `--database-url sqlite:///./data/demo.db` to target a separate database file.

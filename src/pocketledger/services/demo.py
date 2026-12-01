@@ -44,6 +44,13 @@ class DemoResetSummary:
     month: str
 
 
+@dataclass(frozen=True, slots=True)
+class ClearResetSummary:
+    """Counts describing a clean reset back to factory-default categories."""
+
+    categories_seeded: int
+
+
 def _month_day(today: date, day: int) -> date:
     """Return a date inside today's month capped at today so entries remain visible."""
     return date(today.year, today.month, min(day, today.day))
@@ -65,6 +72,13 @@ def _clear_all_ledger_data(db: Session) -> None:
 def _category_id_map(db: Session) -> dict[tuple[str, str], int]:
     rows = db.execute(select(Category.category_type, Category.name, Category.id)).all()
     return {(str(cat_type), str(name)): int(cat_id) for cat_type, name, cat_id in rows}
+
+
+def clear_all_data_to_default(db: Session) -> ClearResetSummary:
+    """Erase all local ledger records and re-seed factory-default Categories cleanly."""
+    _clear_all_ledger_data(db)
+    seeded = seed_default_categories(db)
+    return ClearResetSummary(categories_seeded=seeded)
 
 
 def reset_and_load_demo_data(

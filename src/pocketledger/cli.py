@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from pocketledger.config import Settings
 from pocketledger.db.migrations import run_migrations
 from pocketledger.db.session import create_db_engine, create_session_factory
-from pocketledger.services.demo import reset_and_load_demo_data
+from pocketledger.services.demo import clear_all_data_to_default, reset_and_load_demo_data
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -37,6 +37,22 @@ def build_parser() -> argparse.ArgumentParser:
         "--currency",
         default=None,
         help="Override default currency (default from Settings, e.g. HKD).",
+    )
+
+    clear_all = subparsers.add_parser(
+        "clear-all",
+        help="Erase all local ledger data and restore empty factory-default categories.",
+    )
+    clear_all.add_argument(
+        "-y",
+        "--yes",
+        action="store_true",
+        help="Skip the interactive confirmation prompt.",
+    )
+    clear_all.add_argument(
+        "--database-url",
+        default=None,
+        help="Override SQLite DATABASE_URL.",
     )
     return parser
 
@@ -75,6 +91,32 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"{summary.transactions_created} 筆個人交易、"
             f"{summary.groups_created} 個分帳群組（{summary.group_expenses_created} 筆支出、"
             f"{summary.settlements_created} 筆還款紀錄）。\n"
+        )
+        return 0
+
+    if args.command == "clear-all":
+        if not args.yes:
+            answer = input(
+                "警告：此操作將永久清空目前所有帳戶、交易、分帳與還款紀錄並恢復初始預設分類，"
+                "確定要繼續嗎？[y/N]: "
+            )
+            if answer.strip().lower() not in {"y", "yes"}:
+                sys.stdout.write("已取消清空操作，未更動任何資料。\n")
+                return 0
+
+        db_url = str(args.database_url) if args.database_url else settings.database_url
+        run_migrations(db_url)
+        engine = create_db_engine(db_url)
+        session_factory = create_session_factory(engine)
+        try:
+            with session_factory() as db:
+                clear_summary = clear_all_data_to_default(db)
+        finally:
+            engine.dispose()
+
+        sys.stdout.write(
+            f"已清空所有帳本資料並恢復初始預設"
+            f"（保留 {clear_summary.categories_seeded} 個預設分類）。\n"
         )
         return 0
 

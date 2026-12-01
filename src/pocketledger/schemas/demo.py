@@ -21,3 +21,11 @@ class DemoResetResponse(BaseModel):
     settlements_created: int
     currency: str
     month: str
+
+
+class ClearResetResponse(BaseModel):
+    """Summary returned after resetting all ledger data to empty factory defaults."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    categories_seeded: int

@@ -125,6 +125,15 @@
         </div>
 
         <div class="mt-2 flex items-center justify-between">
+          {% if tx.source_group_expense_id and tx.source_group_id %}
+          <span class="text-[11px] text-slate-400">此筆支出與群組分帳連動</span>
+          <a
+            href="/groups/{{ tx.source_group_id }}"
+            class="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+          >
+            前往分帳編輯／刪除 →
+          </a>
+          {% else %}
           <details class="flex-1">
             <summary class="cursor-pointer text-[11px] font-medium text-slate-500 hover:text-slate-800">
               編輯
@@ -245,6 +254,7 @@
               刪除
             </button>
           </form>
+          {% endif %}
         </div>
       </li>
       {% endfor %}
