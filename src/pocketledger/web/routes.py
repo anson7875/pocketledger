@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from pocketledger.config import Settings
+from pocketledger.web.accounts import router as accounts_router
 
 PACKAGE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = PACKAGE_DIR / "templates"
@@ -15,6 +16,7 @@ STATIC_DIR = PACKAGE_DIR / "static"
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 router = APIRouter(include_in_schema=False)
+router.include_router(accounts_router)
 
 
 def _base_context(request: Request, active_tab: str, page_title: str) -> dict[str, object]:
@@ -53,16 +55,6 @@ def groups_page(request: Request) -> HTMLResponse:
         request,
         "groups.html",
         context=_base_context(request, active_tab="groups", page_title="分帳群組"),
-    )
-
-
-@router.get("/accounts", response_class=HTMLResponse)
-def accounts_page(request: Request) -> HTMLResponse:
-    """Render the Accounts and Settings PWA tab."""
-    return templates.TemplateResponse(
-        request,
-        "accounts.html",
-        context=_base_context(request, active_tab="accounts", page_title="帳戶與設定"),
     )
 
 

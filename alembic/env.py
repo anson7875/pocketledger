@@ -6,6 +6,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from pocketledger.config import Settings
+from pocketledger.db import models as _models  # noqa: F401
 from pocketledger.db.base import Base
 from pocketledger.db.session import ensure_sqlite_parent_dir
 
