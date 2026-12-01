@@ -109,6 +109,11 @@
             <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
               {{ transaction_type_labels[tx.transaction_type] }}
             </span>
+            {% if tx.source_group_expense_id %}
+            <span class="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+              來自分帳
+            </span>
+            {% endif %}
           </div>
           <p class="mt-0.5 text-[11px] text-slate-400">
             {% if tx.transaction_type.value == 'transfer' %}

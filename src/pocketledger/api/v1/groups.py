@@ -223,6 +223,9 @@ def create_group_expense_endpoint(
                 for item in payload.splits
             ],
             occurred_on=payload.occurred_on,
+            sync_personal_share=payload.sync_personal_share,
+            personal_account_id=payload.personal_account_id,
+            personal_category_id=payload.personal_category_id,
         )
     except DomainError as exc:
         _raise_http_error(exc)
@@ -264,6 +267,9 @@ def update_group_expense_endpoint(
                 else None
             ),
             occurred_on=payload.occurred_on,
+            sync_personal_share=payload.sync_personal_share,
+            personal_account_id=payload.personal_account_id,
+            personal_category_id=payload.personal_category_id,
         )
     except DomainError as exc:
         _raise_http_error(exc)

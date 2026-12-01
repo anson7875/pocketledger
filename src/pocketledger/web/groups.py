@@ -15,6 +15,7 @@ from pocketledger.config import Settings
 from pocketledger.db.models import (
     ROUNDING_MODE_LABELS,
     SPLIT_MODE_LABELS,
+    CategoryType,
     RoundingMode,
     SplitMode,
 )
@@ -22,6 +23,8 @@ from pocketledger.db.session import get_db
 from pocketledger.domain.errors import DomainError, NotFoundError
 from pocketledger.domain.money import format_money, quantize_money
 from pocketledger.domain.splitting import SplitInput
+from pocketledger.services import accounts as account_service
+from pocketledger.services import categories as category_service
 from pocketledger.services import groups as group_service
 from pocketledger.services import settlements as settlement_service
 
@@ -46,6 +49,12 @@ def _parse_optional_date(raw: str | None) -> date | None:
     if raw is None or not raw.strip():
         return None
     return date.fromisoformat(raw.strip())
+
+
+def _parse_optional_int(raw: str | None) -> int | None:
+    if raw is None or not raw.strip():
+        return None
+    return int(raw.strip())
 
 
 def _groups_list_context(
@@ -75,10 +84,16 @@ def _group_detail_context(
 ) -> dict[str, object]:
     detail = group_service.get_group(db, group_id)
     settlements = settlement_service.get_group_settlements(db, group_id)
+    active_accounts = account_service.list_accounts(db, include_archived=False)
+    expense_categories = category_service.list_categories(
+        db, category_type=CategoryType.EXPENSE, include_archived=False
+    )
     return {
         "default_currency": settings.default_currency,
         "group": detail,
         "settlements": settlements,
+        "active_accounts": active_accounts,
+        "expense_categories": expense_categories,
         "split_modes": list(SplitMode),
         "split_mode_labels": SPLIT_MODE_LABELS,
         "rounding_mode_labels": ROUNDING_MODE_LABELS,
@@ -309,6 +324,13 @@ async def create_group_expense_action(
         occurred_on = _parse_optional_date(str(form.get("occurred_on", "")))
         participant_ids = [str(val) for val in form.getlist("participant_ids")]
         splits = _parse_expense_form_inputs(dict(form), participant_ids, split_mode)
+        sync_personal_share = str(form.get("sync_personal_share", "")).lower() in (
+            "true",
+            "on",
+            "1",
+        )
+        personal_account_id = _parse_optional_int(str(form.get("personal_account_id", "")))
+        personal_category_id = _parse_optional_int(str(form.get("personal_category_id", "")))
 
         created = group_service.create_group_expense(
             db,
@@ -320,6 +342,9 @@ async def create_group_expense_action(
             rounding_mode=rounding_mode,
             splits=splits,
             occurred_on=occurred_on,
+            sync_personal_share=sync_personal_share,
+            personal_account_id=personal_account_id,
+            personal_category_id=personal_category_id,
         )
     except (DomainError, ValueError, TypeError) as exc:
         return _render_group_detail_panel(request, db, group_id, flash_error=str(exc))
@@ -347,6 +372,13 @@ async def edit_group_expense_action(
         occurred_on = _parse_optional_date(str(form.get("occurred_on", "")))
         participant_ids = [str(val) for val in form.getlist("participant_ids")]
         splits = _parse_expense_form_inputs(dict(form), participant_ids, split_mode)
+        sync_personal_share = str(form.get("sync_personal_share", "")).lower() in (
+            "true",
+            "on",
+            "1",
+        )
+        personal_account_id = _parse_optional_int(str(form.get("personal_account_id", "")))
+        personal_category_id = _parse_optional_int(str(form.get("personal_category_id", "")))
 
         group_service.update_group_expense(
             db,
@@ -359,6 +391,9 @@ async def edit_group_expense_action(
             rounding_mode=rounding_mode,
             splits=splits,
             occurred_on=occurred_on,
+            sync_personal_share=sync_personal_share,
+            personal_account_id=personal_account_id,
+            personal_category_id=personal_category_id,
         )
     except (DomainError, ValueError, TypeError) as exc:
         return _render_group_detail_panel(request, db, group_id, flash_error=str(exc))

@@ -72,6 +72,7 @@ class TransactionResponse(BaseModel):
     currency: str
     occurred_on: date
     note: str
+    source_group_expense_id: int | None = None
     created_at: datetime
     updated_at: datetime
 

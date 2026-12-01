@@ -9,6 +9,9 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from pocketledger.db.models import (
+    Account,
+    Category,
+    CategoryType,
     ExpenseSplit,
     GroupExpense,
     GroupMember,
@@ -16,6 +19,8 @@ from pocketledger.db.models import (
     SettlementRecord,
     SplitGroup,
     SplitMode,
+    Transaction,
+    TransactionType,
 )
 from pocketledger.domain.errors import (
     ConflictError,
@@ -65,6 +70,9 @@ class GroupExpenseView:
     rounding_mode: RoundingMode
     occurred_on: date
     splits: list[ExpenseSplitView]
+    synced_transaction_id: int | None
+    synced_account_id: int | None
+    synced_category_id: int | None
     created_at: datetime
     updated_at: datetime
 
@@ -204,9 +212,24 @@ def _hydrate_expenses(
             )
         )
 
+    synced_rows = db.execute(
+        select(
+            Transaction.source_group_expense_id,
+            Transaction.id,
+            Transaction.account_id,
+            Transaction.category_id,
+        ).where(Transaction.source_group_expense_id.in_(expense_ids))
+    ).all()
+    synced_by_expense: dict[int, tuple[int, int, int | None]] = {
+        src_id: (tx_id, account_id, category_id)
+        for src_id, tx_id, account_id, category_id in synced_rows
+        if src_id is not None
+    }
+
     views: list[GroupExpenseView] = []
     for exp in expenses:
         payer = members_by_id.get(exp.payer_member_id)
+        sync_info = synced_by_expense.get(exp.id)
         views.append(
             GroupExpenseView(
                 id=exp.id,
@@ -220,6 +243,9 @@ def _hydrate_expenses(
                 rounding_mode=RoundingMode(exp.rounding_mode),
                 occurred_on=exp.occurred_on,
                 splits=splits_by_expense.get(exp.id, []),
+                synced_transaction_id=sync_info[0] if sync_info is not None else None,
+                synced_account_id=sync_info[1] if sync_info is not None else None,
+                synced_category_id=sync_info[2] if sync_info is not None else None,
                 created_at=exp.created_at,
                 updated_at=exp.updated_at,
             )
@@ -338,8 +364,13 @@ def rename_group(db: Session, group_id: int, *, name: str) -> SplitGroupDetail:
 
 
 def delete_group(db: Session, group_id: int) -> None:
-    """Delete a Split Group and its settlements, expenses, and members cleanly under FK RESTRICT."""
+    """Delete a Split Group and its settlements, expenses, linked shares, and members."""
     group = _get_group_row(db, group_id)
+    expense_ids = list(
+        db.execute(select(GroupExpense.id).where(GroupExpense.group_id == group_id)).scalars().all()
+    )
+    if expense_ids:
+        db.execute(delete(Transaction).where(Transaction.source_group_expense_id.in_(expense_ids)))
     db.execute(delete(SettlementRecord).where(SettlementRecord.group_id == group_id))
     db.execute(delete(GroupExpense).where(GroupExpense.group_id == group_id))
     db.flush()
@@ -466,6 +497,136 @@ def _build_split_rows(
     return rows
 
 
+def _resolve_sync_account(db: Session, personal_account_id: int | None) -> Account:
+    if personal_account_id is not None:
+        account = db.get(Account, personal_account_id)
+        if account is None:
+            raise NotFoundError(f"找不到個人帳戶（ID: {personal_account_id}）。")
+        if account.is_archived:
+            raise ValidationError("已封存的個人帳戶無法接收同步分帳支出。")
+        return account
+
+    account = (
+        db.execute(
+            select(Account)
+            .where(Account.is_archived.is_(False))
+            .order_by(Account.is_default.desc(), Account.id.asc())
+        )
+        .scalars()
+        .first()
+    )
+    if account is None:
+        raise ValidationError("找不到可用的個人帳戶以同步個人份額，請先建立未封存帳戶。")
+    return account
+
+
+def _resolve_sync_category(db: Session, personal_category_id: int | None) -> Category:
+    if personal_category_id is not None:
+        category = db.get(Category, personal_category_id)
+        if category is None:
+            raise NotFoundError(f"找不到支出分類（ID: {personal_category_id}）。")
+        if category.is_archived:
+            raise ValidationError("已封存的分類無法用於同步分帳支出。")
+        if category.category_type != CategoryType.EXPENSE.value:
+            raise ValidationError("同步個人份額只能使用支出分類。")
+        return category
+
+    preferred = (
+        db.execute(
+            select(Category)
+            .where(
+                Category.category_type == CategoryType.EXPENSE.value,
+                Category.is_archived.is_(False),
+                Category.name == "其他",
+            )
+            .order_by(Category.id.asc())
+        )
+        .scalars()
+        .first()
+    )
+    if preferred is not None:
+        return preferred
+
+    fallback = (
+        db.execute(
+            select(Category)
+            .where(
+                Category.category_type == CategoryType.EXPENSE.value,
+                Category.is_archived.is_(False),
+            )
+            .order_by(Category.id.asc())
+        )
+        .scalars()
+        .first()
+    )
+    if fallback is None:
+        raise ValidationError("找不到可用的支出分類以同步個人份額。")
+    return fallback
+
+
+def _sync_personal_share_transaction(
+    db: Session,
+    *,
+    expense: GroupExpense,
+    members_by_id: dict[int, GroupMember],
+    computed_amounts: dict[int, Decimal],
+    sync_personal_share: bool | None,
+    personal_account_id: int | None,
+    personal_category_id: int | None,
+) -> None:
+    """Atomically upsert or delete the linked personal Expense Transaction for Self's share."""
+    existing_tx = db.execute(
+        select(Transaction).where(Transaction.source_group_expense_id == expense.id)
+    ).scalar_one_or_none()
+
+    sync_enabled = (existing_tx is not None) if sync_personal_share is None else sync_personal_share
+    self_member = next((member for member in members_by_id.values() if member.is_self), None)
+    self_share = computed_amounts.get(self_member.id, ZERO) if self_member is not None else ZERO
+
+    if not sync_enabled or self_share <= ZERO:
+        if existing_tx is not None:
+            db.delete(existing_tx)
+        return
+
+    target_account_id = (
+        personal_account_id
+        if personal_account_id is not None
+        else (existing_tx.account_id if existing_tx is not None else None)
+    )
+    target_category_id = (
+        personal_category_id
+        if personal_category_id is not None
+        else (existing_tx.category_id if existing_tx is not None else None)
+    )
+    account = _resolve_sync_account(db, target_account_id)
+    category = _resolve_sync_category(db, target_category_id)
+    note_text = f"[分帳] {expense.description}"[:200]
+
+    if existing_tx is None:
+        db.add(
+            Transaction(
+                transaction_type=TransactionType.EXPENSE.value,
+                account_id=account.id,
+                to_account_id=None,
+                category_id=category.id,
+                amount=self_share,
+                currency=expense.currency,
+                occurred_on=expense.occurred_on,
+                note=note_text,
+                source_group_expense_id=expense.id,
+            )
+        )
+    else:
+        existing_tx.transaction_type = TransactionType.EXPENSE.value
+        existing_tx.account_id = account.id
+        existing_tx.to_account_id = None
+        existing_tx.category_id = category.id
+        existing_tx.amount = self_share
+        existing_tx.currency = expense.currency
+        existing_tx.occurred_on = expense.occurred_on
+        existing_tx.note = note_text
+
+
 def create_group_expense(
     db: Session,
     group_id: int,
@@ -477,8 +638,11 @@ def create_group_expense(
     rounding_mode: RoundingMode = RoundingMode.INTEGER,
     splits: Sequence[SplitInput],
     occurred_on: date | None = None,
+    sync_personal_share: bool = False,
+    personal_account_id: int | None = None,
+    personal_category_id: int | None = None,
 ) -> GroupExpenseView:
-    """Create a Group Expense and persist computed Expense Splits."""
+    """Create a Group Expense, Expense Splits, and optional Synced Personal Share."""
     group = _get_group_row(db, group_id)
     cleaned_desc = _normalize_description(description)
     members_by_id = _validate_group_participants(db, group_id, payer_member_id, splits)
@@ -490,23 +654,38 @@ def create_group_expense(
         participants=splits,
     )
 
-    expense = GroupExpense(
-        group_id=group.id,
-        payer_member_id=payer_member_id,
-        description=cleaned_desc,
-        total_amount=quantize_money(total_amount),
-        currency=group.currency,
-        split_mode=split_mode.value,
-        rounding_mode=rounding_mode.value,
-        occurred_on=occurred_on or date.today(),
-    )
-    db.add(expense)
-    db.flush()
+    try:
+        expense = GroupExpense(
+            group_id=group.id,
+            payer_member_id=payer_member_id,
+            description=cleaned_desc,
+            total_amount=quantize_money(total_amount),
+            currency=group.currency,
+            split_mode=split_mode.value,
+            rounding_mode=rounding_mode.value,
+            occurred_on=occurred_on or date.today(),
+        )
+        db.add(expense)
+        db.flush()
 
-    for row in _build_split_rows(expense.id, split_mode, splits, computed):
-        db.add(row)
+        for row in _build_split_rows(expense.id, split_mode, splits, computed):
+            db.add(row)
 
-    db.commit()
+        _sync_personal_share_transaction(
+            db,
+            expense=expense,
+            members_by_id=members_by_id,
+            computed_amounts=computed,
+            sync_personal_share=sync_personal_share,
+            personal_account_id=personal_account_id,
+            personal_category_id=personal_category_id,
+        )
+
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
     db.refresh(expense)
     return _hydrate_expenses(db, [expense], members_by_id)[0]
 
@@ -523,8 +702,11 @@ def update_group_expense(
     rounding_mode: RoundingMode | None = None,
     splits: Sequence[SplitInput] | None = None,
     occurred_on: date | None = None,
+    sync_personal_share: bool | None = None,
+    personal_account_id: int | None = None,
+    personal_category_id: int | None = None,
 ) -> GroupExpenseView:
-    """Update a Group Expense and atomically recompute its Expense Splits."""
+    """Update a Group Expense and atomically sync splits and personal share."""
     expense = _get_expense_row(db, group_id, expense_id)
     target_payer = payer_member_id if payer_member_id is not None else expense.payer_member_id
     target_desc = (
@@ -568,27 +750,43 @@ def update_group_expense(
         participants=target_participants,
     )
 
-    expense.payer_member_id = target_payer
-    expense.description = target_desc
-    expense.total_amount = target_total
-    expense.split_mode = target_mode.value
-    expense.rounding_mode = target_rounding.value
-    if occurred_on is not None:
-        expense.occurred_on = occurred_on
+    try:
+        expense.payer_member_id = target_payer
+        expense.description = target_desc
+        expense.total_amount = target_total
+        expense.split_mode = target_mode.value
+        expense.rounding_mode = target_rounding.value
+        if occurred_on is not None:
+            expense.occurred_on = occurred_on
 
-    db.execute(delete(ExpenseSplit).where(ExpenseSplit.group_expense_id == expense.id))
-    db.flush()
+        db.execute(delete(ExpenseSplit).where(ExpenseSplit.group_expense_id == expense.id))
+        db.flush()
 
-    for row in _build_split_rows(expense.id, target_mode, target_participants, computed):
-        db.add(row)
+        for row in _build_split_rows(expense.id, target_mode, target_participants, computed):
+            db.add(row)
 
-    db.commit()
+        _sync_personal_share_transaction(
+            db,
+            expense=expense,
+            members_by_id=members_by_id,
+            computed_amounts=computed,
+            sync_personal_share=sync_personal_share,
+            personal_account_id=personal_account_id,
+            personal_category_id=personal_category_id,
+        )
+
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
     db.refresh(expense)
     return _hydrate_expenses(db, [expense], members_by_id)[0]
 
 
 def delete_group_expense(db: Session, group_id: int, expense_id: int) -> None:
-    """Delete a Group Expense and its Expense Splits."""
+    """Delete a Group Expense, its Expense Splits, and any Synced Personal Share."""
     expense = _get_expense_row(db, group_id, expense_id)
+    db.execute(delete(Transaction).where(Transaction.source_group_expense_id == expense.id))
     db.delete(expense)
     db.commit()

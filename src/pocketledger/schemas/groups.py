@@ -71,6 +71,9 @@ class GroupExpenseCreate(BaseModel):
     rounding_mode: RoundingMode = RoundingMode.INTEGER
     occurred_on: date | None = None
     splits: list[ExpenseSplitInput]
+    sync_personal_share: bool = False
+    personal_account_id: int | None = None
+    personal_category_id: int | None = None
 
     @field_validator("total_amount", mode="before")
     @classmethod
@@ -88,6 +91,9 @@ class GroupExpenseUpdate(BaseModel):
     rounding_mode: RoundingMode | None = None
     occurred_on: date | None = None
     splits: list[ExpenseSplitInput] | None = None
+    sync_personal_share: bool | None = None
+    personal_account_id: int | None = None
+    personal_category_id: int | None = None
 
     @field_validator("total_amount", mode="before")
     @classmethod
@@ -146,6 +152,9 @@ class GroupExpenseResponse(BaseModel):
     rounding_mode: RoundingMode
     occurred_on: date
     splits: list[ExpenseSplitResponse]
+    synced_transaction_id: int | None = None
+    synced_account_id: int | None = None
+    synced_category_id: int | None = None
     created_at: datetime
     updated_at: datetime
 

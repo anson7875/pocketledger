@@ -255,6 +255,13 @@ class Transaction(Base):
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="HKD")
     occurred_on: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     note: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    source_group_expense_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("group_expenses.id", ondelete="CASCADE"),
+        nullable=True,
+        unique=True,
+        index=True,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utc_now
     )

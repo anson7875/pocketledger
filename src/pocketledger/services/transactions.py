@@ -29,6 +29,7 @@ class TransactionView:
     currency: str
     occurred_on: date
     note: str
+    source_group_expense_id: int | None
     created_at: datetime
     updated_at: datetime
 
@@ -123,6 +124,7 @@ def _to_view(
         currency=tx.currency,
         occurred_on=tx.occurred_on,
         note=tx.note,
+        source_group_expense_id=tx.source_group_expense_id,
         created_at=tx.created_at,
         updated_at=tx.updated_at,
     )
