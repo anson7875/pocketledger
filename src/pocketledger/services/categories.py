@@ -3,7 +3,7 @@
 from sqlalchemy import func, inspect, select
 from sqlalchemy.orm import Session
 
-from pocketledger.db.models import Category, CategoryType, Transaction
+from pocketledger.db.models import Category, CategoryType, RecurringRule, Transaction
 from pocketledger.domain.errors import (
     ConflictError,
     NotFoundError,
@@ -179,10 +179,19 @@ def unarchive_category(db: Session, category_id: int) -> Category:
 
 
 def delete_category(db: Session, category_id: int) -> None:
-    """Hard-delete an unused Category; reject if referenced by any Transaction."""
+    """Hard-delete an unused Category; reject if referenced by any Transaction or rule."""
     category = _get_category_row(db, category_id)
     if count_category_transactions(db, category_id) > 0:
         raise ResourceInUseError("此分類已有交易紀錄，無法刪除，請改用封存。")
+    recurring_refs = int(
+        db.execute(
+            select(func.count())
+            .select_from(RecurringRule)
+            .where(RecurringRule.category_id == category_id)
+        ).scalar_one()
+    )
+    if recurring_refs > 0:
+        raise ResourceInUseError("此分類尚有定期收支規則使用中，無法刪除，請改用封存。")
 
     db.delete(category)
     db.commit()

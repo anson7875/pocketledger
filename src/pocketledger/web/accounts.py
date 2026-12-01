@@ -1,6 +1,7 @@
 """Server-rendered HTMX PWA routes for Accounts and Categories management."""
 
 import json
+from datetime import date
 from pathlib import Path
 from typing import Annotated, cast
 
@@ -13,16 +14,21 @@ from pocketledger.config import Settings
 from pocketledger.db.models import (
     ACCOUNT_TYPE_LABELS,
     CATEGORY_TYPE_LABELS,
+    RECURRING_FREQUENCY_LABELS,
     AccountType,
     CategoryType,
+    RecurringFrequency,
+    TransactionType,
 )
 from pocketledger.db.session import get_db
 from pocketledger.domain.errors import DomainError
 from pocketledger.domain.money import ZERO, format_money, quantize_money
+from pocketledger.domain.recurring import NTH_LABELS, WEEKDAY_LABELS
 from pocketledger.services import accounts as account_service
 from pocketledger.services import backup as backup_service
 from pocketledger.services import categories as category_service
 from pocketledger.services import demo as demo_service
+from pocketledger.services import recurring as recurring_service
 
 _MAX_BACKUP_BYTES = 10 * 1024 * 1024
 
@@ -37,6 +43,16 @@ def _get_settings(request: Request) -> Settings:
     return cast(Settings, request.app.state.settings)
 
 
+def _schedule_ui_context() -> dict[str, object]:
+    return {
+        "recurring_frequencies": list(RecurringFrequency),
+        "recurring_frequency_labels": RECURRING_FREQUENCY_LABELS,
+        "weekday_options": list(WEEKDAY_LABELS.items()),
+        "nth_options": list(NTH_LABELS.items()),
+        "today_iso": date.today().isoformat(),
+    }
+
+
 def _accounts_context(
     db: Session,
     settings: Settings,
@@ -48,9 +64,17 @@ def _accounts_context(
     active_accounts = [item for item in all_accounts if not item.is_archived]
     archived_accounts = [item for item in all_accounts if item.is_archived]
     total_balance = sum((item.balance for item in active_accounts), start=ZERO)
+    expense_categories = category_service.list_categories(
+        db, category_type=CategoryType.EXPENSE, include_archived=False
+    )
+    income_categories = category_service.list_categories(
+        db, category_type=CategoryType.INCOME, include_archived=False
+    )
     return {
         "active_accounts": active_accounts,
         "archived_accounts": archived_accounts,
+        "expense_categories": expense_categories,
+        "income_categories": income_categories,
         "total_balance": total_balance,
         "total_balance_display": format_money(total_balance, settings.default_currency),
         "default_currency": settings.default_currency,
@@ -59,6 +83,21 @@ def _accounts_context(
         "format_money": format_money,
         "account_flash_message": flash_message,
         "account_flash_error": flash_error,
+        **_schedule_ui_context(),
+    }
+
+
+def _recurring_context(
+    db: Session,
+    *,
+    flash_message: str | None = None,
+    flash_error: str | None = None,
+) -> dict[str, object]:
+    return {
+        "recurring_rules": recurring_service.list_recurring_rules(db),
+        "recurring_flash_message": flash_message,
+        "recurring_flash_error": flash_error,
+        **_schedule_ui_context(),
     }
 
 
@@ -98,11 +137,13 @@ def accounts_page(
 ) -> HTMLResponse:
     """Render the Accounts and Categories management PWA tab."""
     settings = _get_settings(request)
+    recurring_service.process_due_recurring_rules(db)
     context: dict[str, object] = {
         "active_tab": "accounts",
         "page_title": "帳戶與設定",
         **_accounts_context(db, settings),
         **_categories_context(db),
+        **_recurring_context(db),
         "demo_flash_message": None,
         "demo_flash_error": None,
         "backup_flash_message": None,
@@ -115,6 +156,10 @@ def _render_accounts_page_content(
     request: Request,
     db: Session,
     *,
+    account_flash_message: str | None = None,
+    account_flash_error: str | None = None,
+    recurring_flash_message: str | None = None,
+    recurring_flash_error: str | None = None,
     demo_flash_message: str | None = None,
     demo_flash_error: str | None = None,
     backup_flash_message: str | None = None,
@@ -122,8 +167,18 @@ def _render_accounts_page_content(
 ) -> HTMLResponse:
     settings = _get_settings(request)
     context: dict[str, object] = {
-        **_accounts_context(db, settings),
+        **_accounts_context(
+            db,
+            settings,
+            flash_message=account_flash_message,
+            flash_error=account_flash_error,
+        ),
         **_categories_context(db),
+        **_recurring_context(
+            db,
+            flash_message=recurring_flash_message,
+            flash_error=recurring_flash_error,
+        ),
         "demo_flash_message": demo_flash_message,
         "demo_flash_error": demo_flash_error,
         "backup_flash_message": backup_flash_message,
@@ -167,6 +222,18 @@ def _render_categories_panel(
     )
 
 
+def _parse_optional_int(raw: str | None) -> int | None:
+    if raw is None or not raw.strip():
+        return None
+    return int(raw.strip())
+
+
+def _parse_optional_date(raw: str | None) -> date | None:
+    if raw is None or not raw.strip():
+        return None
+    return date.fromisoformat(raw.strip())
+
+
 @router.post("/accounts/create", response_class=HTMLResponse)
 def create_account_action(
     request: Request,
@@ -175,11 +242,53 @@ def create_account_action(
     account_type: Annotated[AccountType, Form()],
     initial_balance: Annotated[str, Form()] = "0",
     is_default: Annotated[bool, Form()] = False,
+    enable_recurring: Annotated[str | None, Form()] = None,
+    recurring_transaction_type: Annotated[str | None, Form()] = None,
+    recurring_name: Annotated[str | None, Form()] = None,
+    recurring_amount: Annotated[str | None, Form()] = None,
+    recurring_category_id: Annotated[str | None, Form()] = None,
+    recurring_frequency: Annotated[str | None, Form()] = None,
+    recurring_day_of_month: Annotated[str | None, Form()] = None,
+    recurring_weekday: Annotated[str | None, Form()] = None,
+    recurring_nth_weekday: Annotated[str | None, Form()] = None,
+    recurring_start_on: Annotated[str | None, Form()] = None,
 ) -> HTMLResponse:
-    """Handle HTMX Account creation."""
+    """Handle HTMX Account creation with optional inline Recurring Rule setup."""
     settings = _get_settings(request)
+    with_recurring = str(enable_recurring or "").lower() in ("true", "on", "1")
+    created_account_id: int | None = None
     try:
         parsed_balance = quantize_money(initial_balance or "0")
+
+        rr_type: TransactionType | None = None
+        rr_amount = ZERO
+        rr_cat_id: int | None = None
+        rr_freq: RecurringFrequency | None = None
+        rr_dom: int | None = None
+        rr_wd: int | None = None
+        rr_nth: int | None = None
+        rr_start: date | None = None
+        rr_name = ""
+
+        if with_recurring:
+            rr_name = (recurring_name or "").strip()
+            if not rr_name:
+                raise DomainError("請輸入定期收支項目名稱。")
+            rr_type = TransactionType(
+                (recurring_transaction_type or TransactionType.INCOME.value).strip()
+            )
+            rr_amount = quantize_money((recurring_amount or "").strip())
+            rr_cat_id = _parse_optional_int(recurring_category_id)
+            if rr_cat_id is None:
+                raise DomainError("請選擇定期收支分類。")
+            rr_freq = RecurringFrequency(
+                (recurring_frequency or RecurringFrequency.MONTHLY_DAY.value).strip()
+            )
+            rr_dom = _parse_optional_int(recurring_day_of_month)
+            rr_wd = _parse_optional_int(recurring_weekday)
+            rr_nth = _parse_optional_int(recurring_nth_weekday)
+            rr_start = _parse_optional_date(recurring_start_on)
+
         created = account_service.create_account(
             db,
             name=name,
@@ -188,9 +297,33 @@ def create_account_action(
             currency=settings.default_currency,
             is_default=is_default,
         )
+        created_account_id = created.id
+
+        if with_recurring and rr_type and rr_cat_id is not None and rr_freq:
+            recurring_service.create_recurring_rule(
+                db,
+                name=rr_name,
+                transaction_type=rr_type,
+                account_id=created.id,
+                category_id=rr_cat_id,
+                amount=rr_amount,
+                frequency=rr_freq,
+                day_of_month=rr_dom,
+                weekday=rr_wd,
+                nth_weekday=rr_nth,
+                start_on=rr_start,
+            )
     except (DomainError, ValueError, TypeError) as exc:
-        return _render_accounts_panel(request, db, flash_error=str(exc))
-    return _render_accounts_panel(request, db, flash_message=f"已新增帳戶「{created.name}」。")
+        if created_account_id is not None:
+            account_service.delete_account(db, created_account_id)
+        return _render_accounts_page_content(request, db, account_flash_error=str(exc))
+
+    msg = (
+        f"已新增帳戶「{created.name}」並建立定期規則。"
+        if with_recurring
+        else f"已新增帳戶「{created.name}」。"
+    )
+    return _render_accounts_page_content(request, db, account_flash_message=msg)
 
 
 @router.post("/accounts/{account_id}/edit", response_class=HTMLResponse)
@@ -459,3 +592,88 @@ async def restore_backup_action(
             f"{summary.transactions_restored} 筆交易、{summary.groups_restored} 個分帳群組）。"
         ),
     )
+
+
+@router.post("/recurring/create", response_class=HTMLResponse)
+def create_recurring_rule_action(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    account_id: Annotated[int, Form()],
+    transaction_type: Annotated[TransactionType, Form()],
+    name: Annotated[str, Form()],
+    amount: Annotated[str, Form()],
+    category_id: Annotated[int, Form()],
+    frequency: Annotated[RecurringFrequency, Form()],
+    day_of_month: Annotated[str | None, Form()] = None,
+    weekday: Annotated[str | None, Form()] = None,
+    nth_weekday: Annotated[str | None, Form()] = None,
+    start_on: Annotated[str | None, Form()] = None,
+) -> HTMLResponse:
+    """Handle HTMX Recurring Rule creation."""
+    try:
+        created = recurring_service.create_recurring_rule(
+            db,
+            name=name,
+            transaction_type=transaction_type,
+            account_id=account_id,
+            category_id=category_id,
+            amount=quantize_money(amount),
+            frequency=frequency,
+            day_of_month=_parse_optional_int(day_of_month),
+            weekday=_parse_optional_int(weekday),
+            nth_weekday=_parse_optional_int(nth_weekday),
+            start_on=_parse_optional_date(start_on),
+        )
+    except (DomainError, ValueError, TypeError) as exc:
+        return _render_accounts_page_content(request, db, recurring_flash_error=str(exc))
+    return _render_accounts_page_content(
+        request,
+        db,
+        recurring_flash_message=f"已新增定期規則「{created.name}」（{created.schedule_label}）。",
+    )
+
+
+@router.post("/recurring/{rule_id}/toggle", response_class=HTMLResponse)
+def toggle_recurring_rule_action(
+    rule_id: int,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    is_active: Annotated[str, Form()],
+) -> HTMLResponse:
+    """Handle HTMX Recurring Rule pause/resume toggle."""
+    target_active = is_active.strip().lower() in ("true", "on", "1")
+    try:
+        updated = recurring_service.toggle_recurring_rule(db, rule_id, is_active=target_active)
+    except DomainError as exc:
+        return _render_accounts_page_content(request, db, recurring_flash_error=str(exc))
+    status_label = "已恢復" if updated.is_active else "已暫停"
+    return _render_accounts_page_content(
+        request,
+        db,
+        recurring_flash_message=f"{status_label}定期規則「{updated.name}」。",
+    )
+
+
+@router.post("/recurring/{rule_id}/delete", response_class=HTMLResponse)
+def delete_recurring_rule_action(
+    rule_id: int,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+) -> HTMLResponse:
+    """Handle HTMX Recurring Rule deletion."""
+    try:
+        recurring_service.delete_recurring_rule(db, rule_id)
+    except DomainError as exc:
+        return _render_accounts_page_content(request, db, recurring_flash_error=str(exc))
+    return _render_accounts_page_content(request, db, recurring_flash_message="已刪除定期規則。")
+
+
+@router.post("/recurring/run-due", response_class=HTMLResponse)
+def run_due_recurring_rules_action(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+) -> HTMLResponse:
+    """Manually trigger due recurring transaction generation from PWA settings."""
+    count = recurring_service.process_due_recurring_rules(db)
+    msg = f"已自動補入 {count} 筆到期定期交易。" if count > 0 else "目前沒有已到期的定期收支項目。"
+    return _render_accounts_page_content(request, db, recurring_flash_message=msg)

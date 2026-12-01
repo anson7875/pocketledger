@@ -23,6 +23,7 @@ from pocketledger.services import accounts as account_service
 from pocketledger.services import categories as category_service
 from pocketledger.services import transactions as tx_service
 from pocketledger.services.overview import get_monthly_overview
+from pocketledger.services.recurring import process_due_recurring_rules
 
 PACKAGE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = PACKAGE_DIR / "templates"
@@ -117,6 +118,7 @@ def overview_page(
 ) -> HTMLResponse:
     """Render the Monthly Overview PWA tab with live Account total and monthly stats."""
     settings = _get_settings(request)
+    process_due_recurring_rules(db)
     try:
         overview = get_monthly_overview(db, month=month, currency=settings.default_currency)
         flash_error: str | None = None
@@ -150,6 +152,7 @@ def transactions_page(
 ) -> HTMLResponse:
     """Render the Transactions browser PWA tab."""
     settings = _get_settings(request)
+    process_due_recurring_rules(db)
     context: dict[str, object] = {
         "active_tab": "transactions",
         "page_title": "交易紀錄",

@@ -15,6 +15,8 @@ from pocketledger.db.models import (
     ExpenseSplit,
     GroupExpense,
     GroupMember,
+    RecurringFrequency,
+    RecurringRule,
     RoundingMode,
     SettlementRecord,
     SplitGroup,
@@ -26,6 +28,7 @@ from pocketledger.domain.overview import format_month_key
 from pocketledger.domain.splitting import SplitInput
 from pocketledger.services import accounts as account_service
 from pocketledger.services import groups as group_service
+from pocketledger.services import recurring as recurring_service
 from pocketledger.services import settlements as settlement_service
 from pocketledger.services import transactions as tx_service
 from pocketledger.services.categories import seed_default_categories
@@ -59,6 +62,7 @@ def _month_day(today: date, day: int) -> date:
 def _clear_all_ledger_data(db: Session) -> None:
     """Delete all ledger data in foreign-key safe order."""
     db.execute(delete(Transaction))
+    db.execute(delete(RecurringRule))
     db.execute(delete(SettlementRecord))
     db.execute(delete(ExpenseSplit))
     db.execute(delete(GroupExpense))
@@ -271,6 +275,21 @@ def reset_and_load_demo_data(
         amount=Decimal("150.00"),
         settled_on=today,
         note="PayMe 先還部分款項",
+    )
+
+    next_month_year = today.year + 1 if today.month == 12 else today.year
+    next_month_num = 1 if today.month == 12 else today.month + 1
+    recurring_service.create_recurring_rule(
+        db,
+        name="每月發薪",
+        transaction_type=TransactionType.INCOME,
+        account_id=bank.id,
+        category_id=salary_cat_id,
+        amount=Decimal("26500.00"),
+        frequency=RecurringFrequency.MONTHLY_NTH_WEEKDAY,
+        weekday=0,
+        nth_weekday=1,
+        start_on=date(next_month_year, next_month_num, 1),
     )
 
     return DemoResetSummary(

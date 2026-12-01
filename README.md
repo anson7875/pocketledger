@@ -22,7 +22,8 @@ A local-first, privacy-by-design personal finance and expense-splitting Mobile-f
 - **Personal Bookkeeping & Quick Entry (`總覽` / `交易` / `+`)**: Record `Expense`, `Income`, and `Transfer` transactions via structured forms or single-line shorthand (`晚餐 240 #餐飲 @<帳戶>`, `+薪水 26500 #薪資`), filter by month/type/category/account, and inspect `Monthly Overview` totals and category breakdown bars.
 - **Multi-Person Expense Splitting (`分帳`)**: Create `Split Group`s, record `Group Expense`s in `Equal`, `Exact`, or `Shares` mode with whole-dollar default rounding (and optional `0.01` precision), view minimum-transfer `Settlement Plan`s with one-tap copyable Traditional Chinese summaries, and log `Settlement Record`s.
 - **Bi-directional Synced Personal Share**: Optionally sync `Self Member`'s share from any `Group Expense` into a personal `Expense` `Transaction` (updated and deleted atomically with the source group expense).
-- **Synthetic HK Demo Reset**: Populate realistic Hong Kong Traditional Chinese demo accounts, transactions, split group expenses, synced shares, and settlement records via CLI or the `帳戶` settings card behind a confirmation guard.
+- **Recurring Income & Expense Rules (`定期收支`)**: Configure recurring salaries or fixed bills directly when creating an Account or from the `帳戶` panel (`monthly day` with month-end clamping, `monthly Nth weekday` such as the 1st Monday, or `weekly`), automatically materialized idempotently without duplicate entries.
+- **Local JSON Backup & Demo/Factory Reset**: Export full JSON backups or restore atomically in memory, reset to a clean empty ledger (`clear-all`), or populate realistic synthetic Hong Kong Traditional Chinese demo records via CLI, API, or the `帳戶` settings page.
 
 ## Quickstart (Local Setup)
 

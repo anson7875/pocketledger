@@ -31,6 +31,7 @@ class TransactionView:
     note: str
     source_group_expense_id: int | None
     source_group_id: int | None
+    recurring_rule_id: int | None
     created_at: datetime
     updated_at: datetime
 
@@ -132,6 +133,7 @@ def _to_view(
             if tx.source_group_expense_id is not None
             else None
         ),
+        recurring_rule_id=tx.recurring_rule_id,
         created_at=tx.created_at,
         updated_at=tx.updated_at,
     )

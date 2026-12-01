@@ -9,6 +9,7 @@ from pocketledger.api.v1.demo import router as demo_router
 from pocketledger.api.v1.groups import router as groups_router
 from pocketledger.api.v1.health import router as health_router
 from pocketledger.api.v1.overview import router as overview_router
+from pocketledger.api.v1.recurring import router as recurring_router
 from pocketledger.api.v1.transactions import router as transactions_router
 
 api_v1_router = APIRouter(prefix="/api/v1")
@@ -20,3 +21,4 @@ api_v1_router.include_router(overview_router)
 api_v1_router.include_router(groups_router)
 api_v1_router.include_router(demo_router)
 api_v1_router.include_router(backup_router)
+api_v1_router.include_router(recurring_router)

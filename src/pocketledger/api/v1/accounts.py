@@ -16,6 +16,7 @@ from pocketledger.domain.errors import (
 )
 from pocketledger.schemas.accounts import AccountCreate, AccountResponse, AccountUpdate
 from pocketledger.services import accounts as account_service
+from pocketledger.services.recurring import process_due_recurring_rules
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
 
@@ -40,6 +41,7 @@ def list_accounts_endpoint(
     include_archived: Annotated[bool, Query()] = False,
 ) -> list[AccountResponse]:
     """Return Accounts with live balances computed via initial_balance + inflows - outflows."""
+    process_due_recurring_rules(db)
     items = account_service.list_accounts(db, include_archived=include_archived)
     return [AccountResponse.model_validate(item) for item in items]
 

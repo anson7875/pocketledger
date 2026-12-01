@@ -18,6 +18,7 @@ from pocketledger.schemas.transactions import (
 )
 from pocketledger.services import quick_entry as quick_entry_service
 from pocketledger.services import transactions as tx_service
+from pocketledger.services.recurring import process_due_recurring_rules
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
 
@@ -41,6 +42,7 @@ def list_transactions_endpoint(
     account_id: Annotated[int | None, Query()] = None,
 ) -> list[TransactionResponse]:
     """List personal Transactions filtered by month, type, Category, and Account."""
+    process_due_recurring_rules(db)
     try:
         rows = tx_service.list_transactions(
             db,

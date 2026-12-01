@@ -220,6 +220,52 @@ class SettlementRecord(Base):
     )
 
 
+class RecurringFrequency(StrEnum):
+    """Supported repeat cadences for Recurring Income and Expense rules."""
+
+    MONTHLY_DAY = "monthly_day"
+    MONTHLY_NTH_WEEKDAY = "monthly_nth_weekday"
+    WEEKLY = "weekly"
+
+
+RECURRING_FREQUENCY_LABELS: dict[RecurringFrequency, str] = {
+    RecurringFrequency.MONTHLY_DAY: "每月固定幾號",
+    RecurringFrequency.MONTHLY_NTH_WEEKDAY: "每月第幾個星期幾",
+    RecurringFrequency.WEEKLY: "每週固定星期幾",
+}
+
+
+class RecurringRule(Base):
+    """Rule defining an automatic recurring Income or Expense Transaction schedule."""
+
+    __tablename__ = "recurring_rules"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    transaction_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    account_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    category_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("categories.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    amount: Mapped[Decimal] = mapped_column(DecimalString(), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="HKD")
+    frequency: Mapped[str] = mapped_column(String(30), nullable=False)
+    day_of_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    weekday: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    nth_weekday: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    start_on: Mapped[date] = mapped_column(Date, nullable=False)
+    next_run_on: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now, onupdate=_utc_now
+    )
+
+
 class TransactionType(StrEnum):
     """Supported personal Transaction classifications."""
 
@@ -239,6 +285,13 @@ class Transaction(Base):
     """A recorded personal financial movement of type Expense, Income, or Transfer."""
 
     __tablename__ = "transactions"
+    __table_args__ = (
+        UniqueConstraint(
+            "recurring_rule_id",
+            "occurred_on",
+            name="uq_transactions_recurring_rule_date",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     transaction_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
@@ -260,6 +313,12 @@ class Transaction(Base):
         ForeignKey("group_expenses.id", ondelete="CASCADE"),
         nullable=True,
         unique=True,
+        index=True,
+    )
+    recurring_rule_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("recurring_rules.id", ondelete="SET NULL"),
+        nullable=True,
         index=True,
     )
     created_at: Mapped[datetime] = mapped_column(

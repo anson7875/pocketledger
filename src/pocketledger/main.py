@@ -12,6 +12,7 @@ from pocketledger.api.v1 import api_v1_router
 from pocketledger.config import Settings
 from pocketledger.db.session import create_db_engine, create_session_factory
 from pocketledger.services.categories import seed_default_categories
+from pocketledger.services.recurring import process_due_recurring_rules
 from pocketledger.web.routes import router as web_router
 
 PACKAGE_DIR = Path(__file__).resolve().parent
@@ -26,9 +27,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        if inspect(engine).has_table("categories"):
+        inspector = inspect(engine)
+        if inspector.has_table("categories"):
             with session_factory() as db:
                 seed_default_categories(db)
+                if inspector.has_table("recurring_rules"):
+                    process_due_recurring_rules(db)
         try:
             yield
         finally:

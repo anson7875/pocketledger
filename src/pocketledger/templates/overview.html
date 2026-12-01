@@ -121,6 +121,11 @@
               來自分帳
             </span>
             {% endif %}
+            {% if tx.recurring_rule_id %}
+            <span class="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">
+              定期重複
+            </span>
+            {% endif %}
           </div>
           <p class="mt-0.5 text-[11px] text-slate-400">
             {% if tx.transaction_type.value == 'transfer' %}

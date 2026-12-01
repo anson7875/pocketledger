@@ -15,6 +15,8 @@ from pocketledger.db.models import (
     ExpenseSplit,
     GroupExpense,
     GroupMember,
+    RecurringFrequency,
+    RecurringRule,
     RoundingMode,
     SettlementRecord,
     SplitGroup,
@@ -49,6 +51,7 @@ class BackupRestoreSummary:
     groups_restored: int
     group_expenses_restored: int
     settlements_restored: int
+    recurring_rules_restored: int = 0
 
 
 def _parse_strict_decimal(value: object, label: str) -> Decimal:
@@ -117,6 +120,9 @@ def export_backup_payload(db: Session, *, currency: str = "HKD") -> dict[str, ob
     splits = db.execute(select(ExpenseSplit).order_by(ExpenseSplit.id.asc())).scalars().all()
     settlements = (
         db.execute(select(SettlementRecord).order_by(SettlementRecord.id.asc())).scalars().all()
+    )
+    recurring_rules = (
+        db.execute(select(RecurringRule).order_by(RecurringRule.id.asc())).scalars().all()
     )
     transactions = db.execute(select(Transaction).order_by(Transaction.id.asc())).scalars().all()
 
@@ -200,6 +206,25 @@ def export_backup_payload(db: Session, *, currency: str = "HKD") -> dict[str, ob
             }
             for r in settlements
         ],
+        "recurring_rules": [
+            {
+                "id": rr.id,
+                "name": rr.name,
+                "transaction_type": rr.transaction_type,
+                "account_id": rr.account_id,
+                "category_id": rr.category_id,
+                "amount": str(quantize_money(rr.amount)),
+                "currency": rr.currency,
+                "frequency": rr.frequency,
+                "day_of_month": rr.day_of_month,
+                "weekday": rr.weekday,
+                "nth_weekday": rr.nth_weekday,
+                "start_on": rr.start_on.isoformat(),
+                "next_run_on": rr.next_run_on.isoformat(),
+                "is_active": rr.is_active,
+            }
+            for rr in recurring_rules
+        ],
         "transactions": [
             {
                 "transaction_type": t.transaction_type,
@@ -211,6 +236,7 @@ def export_backup_payload(db: Session, *, currency: str = "HKD") -> dict[str, ob
                 "occurred_on": t.occurred_on.isoformat(),
                 "note": t.note,
                 "source_group_expense_id": t.source_group_expense_id,
+                "recurring_rule_id": t.recurring_rule_id,
             }
             for t in transactions
         ],
@@ -227,7 +253,8 @@ def _validate_and_parse_payload(
     list[tuple[int, int, int, GroupExpense]],
     list[tuple[int, int, ExpenseSplit]],
     list[tuple[int, int, int, SettlementRecord]],
-    list[tuple[int, int | None, int | None, int | None, Transaction]],
+    list[tuple[int, int, int, RecurringRule]],
+    list[tuple[int, int | None, int | None, int | None, int | None, Transaction]],
 ]:
     if not isinstance(payload, dict):
         raise ValidationError("備份檔案格式無效：最外層必須為 JSON 物件。")
@@ -359,25 +386,65 @@ def _validate_and_parse_payload(
         )
         settlements.append((old_gid, old_from, old_to, row_set))
 
-    transactions: list[tuple[int, int | None, int | None, int | None, Transaction]] = []
+    recurring_rules: list[tuple[int, int, int, RecurringRule]] = []
+    recurring_rule_ids: set[int] = set()
+    raw_rules = payload.get("recurring_rules", [])
+    if not isinstance(raw_rules, list) or not all(isinstance(item, dict) for item in raw_rules):
+        raise ValidationError("備份檔案的「recurring_rules」格式無效。")
+    for item in raw_rules:
+        old_id = _parse_int(item.get("id"), "recurring_rules.id")
+        rr_type = TransactionType(
+            _parse_str(item.get("transaction_type"), "recurring_rules.transaction_type")
+        )
+        old_acc = _parse_int(item.get("account_id"), "recurring_rules.account_id")
+        old_cat = _parse_int(item.get("category_id"), "recurring_rules.category_id")
+        if old_acc not in account_ids or old_cat not in category_ids:
+            raise ValidationError("備份定期規則參照了不存在的帳戶或分類 ID。")
+        freq = RecurringFrequency(_parse_str(item.get("frequency"), "recurring_rules.frequency"))
+        row_rr = RecurringRule(
+            name=_parse_str(item.get("name"), "recurring_rules.name"),
+            transaction_type=rr_type.value,
+            account_id=0,
+            category_id=0,
+            amount=_parse_strict_decimal(item.get("amount"), "recurring_rules.amount"),
+            currency=_parse_str(item.get("currency"), "recurring_rules.currency"),
+            frequency=freq.value,
+            day_of_month=_parse_optional_int(
+                item.get("day_of_month"), "recurring_rules.day_of_month"
+            ),
+            weekday=_parse_optional_int(item.get("weekday"), "recurring_rules.weekday"),
+            nth_weekday=_parse_optional_int(item.get("nth_weekday"), "recurring_rules.nth_weekday"),
+            start_on=_parse_date(item.get("start_on"), "recurring_rules.start_on"),
+            next_run_on=_parse_date(item.get("next_run_on"), "recurring_rules.next_run_on"),
+            is_active=_parse_bool(item.get("is_active"), "recurring_rules.is_active"),
+        )
+        recurring_rules.append((old_id, old_acc, old_cat, row_rr))
+        recurring_rule_ids.add(old_id)
+
+    transactions: list[tuple[int, int | None, int | None, int | None, int | None, Transaction]] = []
     for item in _as_dict_list(payload, "transactions"):
         tx_type = TransactionType(
             _parse_str(item.get("transaction_type"), "transactions.transaction_type")
         )
         old_acc = _parse_int(item.get("account_id"), "transactions.account_id")
         old_to_acc = _parse_optional_int(item.get("to_account_id"), "transactions.to_account_id")
-        old_cat = _parse_optional_int(item.get("category_id"), "transactions.category_id")
+        old_tx_cat = _parse_optional_int(item.get("category_id"), "transactions.category_id")
         old_src_exp = _parse_optional_int(
             item.get("source_group_expense_id"), "transactions.source_group_expense_id"
+        )
+        old_rr_id = _parse_optional_int(
+            item.get("recurring_rule_id"), "transactions.recurring_rule_id"
         )
         if old_acc not in account_ids:
             raise ValidationError("備份交易參照了不存在的帳戶 ID。")
         if old_to_acc is not None and old_to_acc not in account_ids:
             raise ValidationError("備份交易參照了不存在的轉入帳戶 ID。")
-        if old_cat is not None and old_cat not in category_ids:
+        if old_tx_cat is not None and old_tx_cat not in category_ids:
             raise ValidationError("備份交易參照了不存在的分類 ID。")
         if old_src_exp is not None and old_src_exp not in expense_ids:
             raise ValidationError("備份交易參照了不存在的群組支出 ID。")
+        if old_rr_id is not None and old_rr_id not in recurring_rule_ids:
+            raise ValidationError("備份交易參照了不存在的定期規則 ID。")
 
         row_tx = Transaction(
             transaction_type=tx_type.value,
@@ -389,8 +456,9 @@ def _validate_and_parse_payload(
             occurred_on=_parse_date(item.get("occurred_on"), "transactions.occurred_on"),
             note=_parse_str(item.get("note"), "transactions.note"),
             source_group_expense_id=None,
+            recurring_rule_id=None,
         )
-        transactions.append((old_acc, old_to_acc, old_cat, old_src_exp, row_tx))
+        transactions.append((old_acc, old_to_acc, old_tx_cat, old_src_exp, old_rr_id, row_tx))
 
     return (
         categories,
@@ -400,6 +468,7 @@ def _validate_and_parse_payload(
         expenses,
         splits,
         settlements,
+        recurring_rules,
         transactions,
     )
 
@@ -415,6 +484,7 @@ def restore_backup_payload(db: Session, payload: object) -> BackupRestoreSummary
             expenses,
             splits,
             settlements,
+            recurring_rules,
             transactions,
         ) = _validate_and_parse_payload(payload)
     except ValueError as exc:
@@ -422,6 +492,7 @@ def restore_backup_payload(db: Session, payload: object) -> BackupRestoreSummary
 
     try:
         db.execute(delete(Transaction))
+        db.execute(delete(RecurringRule))
         db.execute(delete(SettlementRecord))
         db.execute(delete(ExpenseSplit))
         db.execute(delete(GroupExpense))
@@ -475,13 +546,22 @@ def restore_backup_payload(db: Session, payload: object) -> BackupRestoreSummary
             set_row.to_member_id = mem_map[old_to]
             db.add(set_row)
 
-        for old_acc, old_to_acc, old_cat, old_src_exp, tx_row in transactions:
+        rr_map: dict[int, int] = {}
+        for old_id, old_acc, old_cat, rr_row in recurring_rules:
+            rr_row.account_id = acc_map[old_acc]
+            rr_row.category_id = cat_map[old_cat]
+            db.add(rr_row)
+            db.flush()
+            rr_map[old_id] = rr_row.id
+
+        for old_acc, old_to_acc, old_tx_cat, old_src_exp, old_rr_id, tx_row in transactions:
             tx_row.account_id = acc_map[old_acc]
             tx_row.to_account_id = acc_map[old_to_acc] if old_to_acc is not None else None
-            tx_row.category_id = cat_map[old_cat] if old_cat is not None else None
+            tx_row.category_id = cat_map[old_tx_cat] if old_tx_cat is not None else None
             tx_row.source_group_expense_id = (
                 exp_map[old_src_exp] if old_src_exp is not None else None
             )
+            tx_row.recurring_rule_id = rr_map[old_rr_id] if old_rr_id is not None else None
             db.add(tx_row)
 
         db.commit()
@@ -496,4 +576,5 @@ def restore_backup_payload(db: Session, payload: object) -> BackupRestoreSummary
         groups_restored=len(groups),
         group_expenses_restored=len(expenses),
         settlements_restored=len(settlements),
+        recurring_rules_restored=len(recurring_rules),
     )
