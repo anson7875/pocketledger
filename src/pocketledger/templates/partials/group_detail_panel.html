@@ -1,0 +1,434 @@
+<section id="group-detail-panel" class="space-y-4">
+  {% if detail_flash_error %}
+  <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700" role="alert">
+    {{ detail_flash_error }}
+  </div>
+  {% elif detail_flash_message %}
+  <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-700" role="status">
+    {{ detail_flash_message }}
+  </div>
+  {% endif %}
+
+  <!-- Group Header Card -->
+  <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+    <div class="flex items-center justify-between">
+      <a href="/groups" class="text-xs font-semibold text-slate-500 hover:text-slate-800">
+        ← 返回群組
+      </a>
+      <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+        {{ group.members | length }} 人
+      </span>
+    </div>
+    <div class="mt-2 flex items-baseline justify-between gap-2">
+      <h1 class="text-lg font-bold text-slate-900">{{ group.name }}</h1>
+      <p class="text-sm font-bold tabular-nums text-emerald-600">
+        累計 {{ format_money(group.total_spent, group.currency) }}
+      </p>
+    </div>
+
+    <details class="mt-2">
+      <summary class="cursor-pointer text-[11px] text-slate-400 hover:text-slate-700">
+        修改群組名稱
+      </summary>
+      <form
+        hx-post="/groups/{{ group.id }}/rename"
+        hx-target="#group-detail-panel"
+        hx-swap="outerHTML"
+        class="mt-2 flex gap-2"
+      >
+        <input
+          type="text"
+          name="name"
+          value="{{ group.name }}"
+          required
+          maxlength="80"
+          class="flex-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs"
+        />
+        <button type="submit" class="rounded-lg bg-slate-800 px-3 py-1 text-xs font-semibold text-white">
+          儲存
+        </button>
+      </form>
+    </details>
+  </div>
+
+  <!-- Members Management -->
+  <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+    <h2 class="text-sm font-bold text-slate-900">群組成員</h2>
+    <ul class="mt-2.5 divide-y divide-slate-100">
+      {% for m in group.members %}
+      <li class="py-2 first:pt-1 last:pb-1">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-semibold text-slate-800">{{ m.name }}</span>
+            {% if m.is_self %}
+            <span class="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+              本人
+            </span>
+            {% endif %}
+          </div>
+          {% if not m.is_self %}
+          <button
+            type="button"
+            hx-post="/groups/{{ group.id }}/members/{{ m.id }}/delete"
+            hx-target="#group-detail-panel"
+            hx-swap="outerHTML"
+            class="rounded-md border border-rose-200 px-2 py-0.5 text-[11px] text-rose-600 hover:bg-rose-50"
+          >
+            移除
+          </button>
+          {% endif %}
+        </div>
+        <details class="mt-1">
+          <summary class="cursor-pointer text-[11px] text-slate-400 hover:text-slate-700">
+            改名
+          </summary>
+          <form
+            hx-post="/groups/{{ group.id }}/members/{{ m.id }}/rename"
+            hx-target="#group-detail-panel"
+            hx-swap="outerHTML"
+            class="mt-1.5 flex gap-2"
+          >
+            <input
+              type="text"
+              name="name"
+              value="{{ m.name }}"
+              required
+              maxlength="60"
+              class="flex-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs"
+            />
+            <button type="submit" class="rounded-lg bg-slate-800 px-3 py-1 text-xs font-semibold text-white">
+              儲存
+            </button>
+          </form>
+        </details>
+      </li>
+      {% endfor %}
+    </ul>
+
+    <form
+      hx-post="/groups/{{ group.id }}/members/add"
+      hx-target="#group-detail-panel"
+      hx-swap="outerHTML"
+      class="mt-3 flex gap-2 border-t border-slate-100 pt-3"
+    >
+      <input
+        type="text"
+        name="name"
+        required
+        maxlength="60"
+        placeholder="新增朋友名稱"
+        class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900"
+      />
+      <button
+        type="submit"
+        class="rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-600"
+      >
+        加入
+      </button>
+    </form>
+  </div>
+
+  <!-- Create Group Expense Form -->
+  <form
+    hx-post="/groups/{{ group.id }}/expenses/create"
+    hx-target="#group-detail-panel"
+    hx-swap="outerHTML"
+    class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"
+  >
+    <h2 class="text-sm font-bold text-slate-900">新增群組支出</h2>
+    <div class="mt-3 space-y-2.5">
+      <input
+        type="text"
+        name="description"
+        required
+        maxlength="200"
+        placeholder="項目說明（例：燒肉晚餐、車資）"
+        class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+      />
+      <div class="grid grid-cols-2 gap-2">
+        <input
+          type="text"
+          inputmode="decimal"
+          name="total_amount"
+          required
+          placeholder="總金額（例：600）"
+          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+        />
+        <select
+          name="payer_member_id"
+          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+        >
+          {% for m in group.members %}
+          <option value="{{ m.id }}">{{ m.name }} 先付</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <select
+          name="split_mode"
+          onchange="toggleSplitInputs(this.closest('form'))"
+          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+        >
+          {% for mode in split_modes %}
+          <option value="{{ mode.value }}">{{ split_mode_labels[mode] }}</option>
+          {% endfor %}
+        </select>
+        <input
+          type="date"
+          name="occurred_on"
+          value="{{ today_iso }}"
+          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+        />
+      </div>
+
+      <label data-role="rounding-toggle" class="flex items-center gap-2 text-xs text-slate-600">
+        <input type="checkbox" name="use_exact_cent" value="true" class="rounded border-slate-300 text-emerald-600" />
+        <span>精確到小數 2 位（0.01）— 未勾選則採預設整數進位</span>
+      </label>
+
+      <div class="space-y-1.5 rounded-xl bg-slate-50 p-3">
+        <p class="text-[11px] font-semibold text-slate-600">參與分帳成員</p>
+        {% for m in group.members %}
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <label class="flex items-center gap-2">
+            <input
+              type="checkbox"
+              name="participant_ids"
+              value="{{ m.id }}"
+              checked
+              class="rounded border-slate-300 text-emerald-600"
+            />
+            <span class="text-slate-800">{{ m.name }}</span>
+          </label>
+          <input
+            type="text"
+            inputmode="decimal"
+            name="exact_{{ m.id }}"
+            data-role="exact-input"
+            placeholder="指定金額"
+            class="hidden w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-right text-xs"
+          />
+          <input
+            type="text"
+            inputmode="decimal"
+            name="shares_{{ m.id }}"
+            value="1"
+            data-role="shares-input"
+            placeholder="份數"
+            class="hidden w-20 rounded-lg border border-slate-200 bg-white px-2 py-1 text-right text-xs"
+          />
+        </div>
+        {% endfor %}
+      </div>
+
+      <button
+        type="submit"
+        class="w-full rounded-xl bg-emerald-500 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600"
+      >
+        儲存群組支出
+      </button>
+    </div>
+  </form>
+
+  <!-- Group Expenses List -->
+  <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm font-bold text-slate-900">群組支出明細</h2>
+      <span class="text-xs text-slate-400">共 {{ group.expenses | length }} 筆</span>
+    </div>
+
+    {% if group.expenses %}
+    <ul class="mt-3 divide-y divide-slate-100">
+      {% for exp in group.expenses %}
+      <li class="py-3 first:pt-1 last:pb-1">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="truncate text-sm font-semibold text-slate-900">{{ exp.description }}</span>
+              <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                {{ split_mode_labels[exp.split_mode] }}
+                {% if exp.split_mode.value != 'exact' %}
+                · {{ rounding_mode_labels[exp.rounding_mode] }}
+                {% endif %}
+              </span>
+            </div>
+            <p class="mt-0.5 text-[11px] text-slate-400">
+              {{ exp.payer_name }} 先付 · {{ exp.occurred_on }}
+            </p>
+          </div>
+          <p class="shrink-0 text-sm font-bold tabular-nums text-slate-900">
+            {{ format_money(exp.total_amount, exp.currency) }}
+          </p>
+        </div>
+
+        <div class="mt-2 flex flex-wrap gap-1.5">
+          {% for sp in exp.splits %}
+          <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700 tabular-nums">
+            {{ sp.member_name }} {{ format_money(sp.share_amount, exp.currency) }}
+          </span>
+          {% endfor %}
+        </div>
+
+        <div class="mt-2 flex items-center justify-between">
+          <details class="flex-1">
+            <summary class="cursor-pointer text-[11px] font-medium text-slate-500 hover:text-slate-800">
+              編輯
+            </summary>
+            <form
+              hx-post="/groups/{{ group.id }}/expenses/{{ exp.id }}/edit"
+              hx-target="#group-detail-panel"
+              hx-swap="outerHTML"
+              class="mt-2 space-y-2 rounded-xl bg-slate-50 p-3"
+            >
+              <input
+                type="text"
+                name="description"
+                value="{{ exp.description }}"
+                required
+                maxlength="200"
+                class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+              />
+              <div class="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  name="total_amount"
+                  value="{{ exp.total_amount }}"
+                  required
+                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <select
+                  name="payer_member_id"
+                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  {% for m in group.members %}
+                  <option value="{{ m.id }}" {{ 'selected' if exp.payer_member_id == m.id else '' }}>
+                    {{ m.name }} 先付
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <select
+                  name="split_mode"
+                  onchange="toggleSplitInputs(this.closest('form'))"
+                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  {% for mode in split_modes %}
+                  <option value="{{ mode.value }}" {{ 'selected' if exp.split_mode == mode else '' }}>
+                    {{ split_mode_labels[mode] }}
+                  </option>
+                  {% endfor %}
+                </select>
+                <input
+                  type="date"
+                  name="occurred_on"
+                  value="{{ exp.occurred_on }}"
+                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                />
+              </div>
+              <label
+                data-role="rounding-toggle"
+                class="flex items-center gap-2 text-[11px] text-slate-600 {{ 'hidden' if exp.split_mode.value == 'exact' else '' }}"
+              >
+                <input
+                  type="checkbox"
+                  name="use_exact_cent"
+                  value="true"
+                  {{ 'checked' if exp.rounding_mode.value == 'exact_cent' else '' }}
+                  class="rounded border-slate-300 text-emerald-600"
+                />
+                <span>精確到 0.01</span>
+              </label>
+
+              {% set split_map = {} %}
+              {% for sp in exp.splits %}
+                {% set _ = split_map.update({sp.member_id: sp}) %}
+              {% endfor %}
+              <div class="space-y-1.5 rounded-lg bg-white p-2.5">
+                {% for m in group.members %}
+                {% set cur_sp = split_map.get(m.id) %}
+                <div class="flex items-center justify-between gap-2 text-xs">
+                  <label class="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      name="participant_ids"
+                      value="{{ m.id }}"
+                      {{ 'checked' if cur_sp else '' }}
+                      class="rounded border-slate-300 text-emerald-600"
+                    />
+                    <span>{{ m.name }}</span>
+                  </label>
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    name="exact_{{ m.id }}"
+                    value="{{ cur_sp.share_amount if cur_sp else '' }}"
+                    data-role="exact-input"
+                    class="{{ '' if exp.split_mode.value == 'exact' else 'hidden' }} w-24 rounded border border-slate-200 px-2 py-0.5 text-right text-xs"
+                  />
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    name="shares_{{ m.id }}"
+                    value="{{ cur_sp.share_weight if (cur_sp and cur_sp.share_weight) else '1' }}"
+                    data-role="shares-input"
+                    class="{{ '' if exp.split_mode.value == 'shares' else 'hidden' }} w-20 rounded border border-slate-200 px-2 py-0.5 text-right text-xs"
+                  />
+                </div>
+                {% endfor %}
+              </div>
+
+              <button
+                type="submit"
+                class="w-full rounded-lg bg-slate-800 py-1.5 text-xs font-semibold text-white hover:bg-slate-900"
+              >
+                儲存變更
+              </button>
+            </form>
+          </details>
+
+          <form
+            hx-post="/groups/{{ group.id }}/expenses/{{ exp.id }}/delete"
+            hx-target="#group-detail-panel"
+            hx-swap="outerHTML"
+            class="ml-3 shrink-0"
+          >
+            <button
+              type="submit"
+              class="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-medium text-rose-600 hover:bg-rose-50"
+            >
+              刪除
+            </button>
+          </form>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mt-3 rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500">
+      此群組尚未記錄共同支出，從上方新增第一筆分帳吧。
+    </p>
+    {% endif %}
+  </div>
+
+  <script>
+    function toggleSplitInputs(form) {
+      if (!form) return;
+      const select = form.querySelector('select[name="split_mode"]');
+      if (!select) return;
+      const mode = select.value;
+      const roundingBox = form.querySelector('[data-role="rounding-toggle"]');
+      if (roundingBox) {
+        roundingBox.classList.toggle("hidden", mode === "exact");
+      }
+      form.querySelectorAll('[data-role="exact-input"]').forEach((el) => {
+        el.classList.toggle("hidden", mode !== "exact");
+      });
+      form.querySelectorAll('[data-role="shares-input"]').forEach((el) => {
+        el.classList.toggle("hidden", mode !== "shares");
+      });
+    }
+  </script>
+</section>

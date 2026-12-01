@@ -85,6 +85,117 @@ class Category(Base):
     )
 
 
+class SplitMode(StrEnum):
+    """Supported Group Expense split distribution modes."""
+
+    EQUAL = "equal"
+    EXACT = "exact"
+    SHARES = "shares"
+
+
+SPLIT_MODE_LABELS: dict[SplitMode, str] = {
+    SplitMode.EQUAL: "均分",
+    SplitMode.EXACT: "指定金額",
+    SplitMode.SHARES: "份數",
+}
+
+
+class RoundingMode(StrEnum):
+    """Supported rounding modes for Equal and Shares splits."""
+
+    INTEGER = "integer"
+    EXACT_CENT = "exact_cent"
+
+
+ROUNDING_MODE_LABELS: dict[RoundingMode, str] = {
+    RoundingMode.INTEGER: "整數進位",
+    RoundingMode.EXACT_CENT: "精確 0.01",
+}
+
+
+class SplitGroup(Base):
+    """A named collection of people tracking shared expenses and balances."""
+
+    __tablename__ = "split_groups"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="HKD")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now, onupdate=_utc_now
+    )
+
+
+class GroupMember(Base):
+    """A lightweight named participant within a Split Group."""
+
+    __tablename__ = "group_members"
+    __table_args__ = (UniqueConstraint("group_id", "name", name="uq_group_members_group_name"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    group_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("split_groups.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    is_self: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now, onupdate=_utc_now
+    )
+
+
+class GroupExpense(Base):
+    """A shared purchase recorded inside a Split Group."""
+
+    __tablename__ = "group_expenses"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    group_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("split_groups.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    payer_member_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("group_members.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    description: Mapped[str] = mapped_column(String(200), nullable=False)
+    total_amount: Mapped[Decimal] = mapped_column(DecimalString(), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="HKD")
+    split_mode: Mapped[str] = mapped_column(String(20), nullable=False)
+    rounding_mode: Mapped[str] = mapped_column(
+        String(20), nullable=False, default=RoundingMode.INTEGER.value
+    )
+    occurred_on: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now, onupdate=_utc_now
+    )
+
+
+class ExpenseSplit(Base):
+    """An individual Group Member's owed portion of a Group Expense."""
+
+    __tablename__ = "expense_splits"
+    __table_args__ = (
+        UniqueConstraint("group_expense_id", "member_id", name="uq_expense_splits_expense_member"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    group_expense_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("group_expenses.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    member_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("group_members.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    share_amount: Mapped[Decimal] = mapped_column(DecimalString(), nullable=False)
+    share_weight: Mapped[Decimal | None] = mapped_column(DecimalString(), nullable=True)
+
+
 class TransactionType(StrEnum):
     """Supported personal Transaction classifications."""
 

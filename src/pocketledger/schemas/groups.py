@@ -1,0 +1,192 @@
+"""Pydantic schemas for Split Group, Group Member, and Group Expense APIs."""
+
+from datetime import date, datetime
+from decimal import Decimal
+
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
+
+from pocketledger.db.models import RoundingMode, SplitMode
+from pocketledger.domain.money import quantize_money
+
+
+def _parse_decimal_input(value: object) -> Decimal:
+    if isinstance(value, float) or isinstance(value, bool):
+        raise ValueError(
+            "Monetary values must use Decimal, string, or integer; float is forbidden."
+        )
+    if not isinstance(value, Decimal | str | int):
+        raise ValueError("Invalid monetary value type.")
+    return quantize_money(value)
+
+
+class SplitGroupCreate(BaseModel):
+    """Request payload for creating a Split Group."""
+
+    name: str
+    member_names: list[str] = Field(default_factory=list)
+    self_name: str = "我"
+    currency: str | None = None
+
+
+class SplitGroupUpdate(BaseModel):
+    """Request payload for renaming a Split Group."""
+
+    name: str
+
+
+class GroupMemberCreate(BaseModel):
+    """Request payload for adding a Group Member."""
+
+    name: str
+
+
+class GroupMemberUpdate(BaseModel):
+    """Request payload for renaming a Group Member."""
+
+    name: str
+
+
+class ExpenseSplitInput(BaseModel):
+    """Participant split specification for creating or updating a Group Expense."""
+
+    member_id: int
+    exact_amount: Decimal | None = None
+    shares: Decimal | None = None
+
+    @field_validator("exact_amount", "shares", mode="before")
+    @classmethod
+    def validate_decimal_fields(cls, value: object) -> Decimal | None:
+        if value is None:
+            return None
+        return _parse_decimal_input(value)
+
+
+class GroupExpenseCreate(BaseModel):
+    """Request payload for creating a Group Expense."""
+
+    payer_member_id: int
+    description: str
+    total_amount: Decimal
+    split_mode: SplitMode = SplitMode.EQUAL
+    rounding_mode: RoundingMode = RoundingMode.INTEGER
+    occurred_on: date | None = None
+    splits: list[ExpenseSplitInput]
+
+    @field_validator("total_amount", mode="before")
+    @classmethod
+    def validate_total_amount(cls, value: object) -> Decimal:
+        return _parse_decimal_input(value)
+
+
+class GroupExpenseUpdate(BaseModel):
+    """Request payload for updating a Group Expense."""
+
+    payer_member_id: int | None = None
+    description: str | None = None
+    total_amount: Decimal | None = None
+    split_mode: SplitMode | None = None
+    rounding_mode: RoundingMode | None = None
+    occurred_on: date | None = None
+    splits: list[ExpenseSplitInput] | None = None
+
+    @field_validator("total_amount", mode="before")
+    @classmethod
+    def validate_total_amount(cls, value: object) -> Decimal | None:
+        if value is None:
+            return None
+        return _parse_decimal_input(value)
+
+
+class GroupMemberResponse(BaseModel):
+    """Response representation of a Group Member."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    group_id: int
+    name: str
+    is_self: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class ExpenseSplitResponse(BaseModel):
+    """Response representation of an Expense Split."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    member_id: int
+    member_name: str
+    is_self: bool
+    share_amount: Decimal
+    share_weight: Decimal | None
+
+    @field_serializer("share_amount")
+    def serialize_share_amount(self, value: Decimal) -> str:
+        return str(quantize_money(value))
+
+    @field_serializer("share_weight")
+    def serialize_share_weight(self, value: Decimal | None) -> str | None:
+        return str(quantize_money(value)) if value is not None else None
+
+
+class GroupExpenseResponse(BaseModel):
+    """Response representation of a Group Expense with computed splits."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    group_id: int
+    payer_member_id: int
+    payer_name: str
+    description: str
+    total_amount: Decimal
+    currency: str
+    split_mode: SplitMode
+    rounding_mode: RoundingMode
+    occurred_on: date
+    splits: list[ExpenseSplitResponse]
+    created_at: datetime
+    updated_at: datetime
+
+    @field_serializer("total_amount")
+    def serialize_total_amount(self, value: Decimal) -> str:
+        return str(quantize_money(value))
+
+
+class SplitGroupSummaryResponse(BaseModel):
+    """Summary response for listing Split Groups."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    currency: str
+    member_count: int
+    expense_count: int
+    total_spent: Decimal
+    created_at: datetime
+    updated_at: datetime
+
+    @field_serializer("total_spent")
+    def serialize_total_spent(self, value: Decimal) -> str:
+        return str(quantize_money(value))
+
+
+class SplitGroupDetailResponse(BaseModel):
+    """Full Split Group detail response with members and Group Expenses."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    currency: str
+    members: list[GroupMemberResponse]
+    expenses: list[GroupExpenseResponse]
+    total_spent: Decimal
+    created_at: datetime
+    updated_at: datetime
+
+    @field_serializer("total_spent")
+    def serialize_total_spent(self, value: Decimal) -> str:
+        return str(quantize_money(value))

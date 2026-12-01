@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from pocketledger.api.v1.accounts import router as accounts_router
 from pocketledger.api.v1.categories import router as categories_router
+from pocketledger.api.v1.groups import router as groups_router
 from pocketledger.api.v1.health import router as health_router
 from pocketledger.api.v1.overview import router as overview_router
 from pocketledger.api.v1.transactions import router as transactions_router
@@ -14,3 +15,4 @@ api_v1_router.include_router(accounts_router)
 api_v1_router.include_router(categories_router)
 api_v1_router.include_router(transactions_router)
 api_v1_router.include_router(overview_router)
+api_v1_router.include_router(groups_router)
