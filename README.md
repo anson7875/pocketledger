@@ -18,8 +18,9 @@ A local-first, privacy-by-design personal finance and expense-splitting Mobile-f
 
 ## Phase 1 Features (Implemented)
 
-- **Accounts & Categories (`帳戶`)**: Track `Cash`, `Bank`, `E-Wallet`, and `Credit Card` accounts (`initial_balance + inflows - outflows`), manage custom Expense/Income categories, and archive referenced items instead of breaking historical records.
-- **Personal Bookkeeping & Quick Entry (`總覽` / `交易` / `+`)**: Record `Expense`, `Income`, and `Transfer` transactions via structured forms or single-line shorthand (`晚餐 240 #餐飲 @<帳戶>`, `+薪水 26500 #薪資`), filter by month/type/category/account, and inspect `Monthly Overview` totals and category breakdown bars.
+- **Accounts & Recurring Rules (`帳戶`)**: Track `Cash`, `Bank`, `E-Wallet`, and `Credit Card` accounts (`initial_balance + inflows - outflows`) and manage Recurring Income & Expense rules directly without clutter.
+- **Personal Bookkeeping, Monthly Budget & Quick Entry (`總覽` / `交易` / `+`)**: Record `Expense`, `Income`, and `Transfer` transactions via structured forms or single-line shorthand (`晚餐 240 #餐飲 @<帳戶>`, `+薪水 26500 #薪資`), track Monthly Budget progress & overspend alerts, and inspect `Monthly Overview` category spending via a Zero-CDN inline SVG donut chart and breakdown bars.
+- **Settings (`設定`)**: Dedicated `/settings` page for configuring Monthly Budget, custom Expense/Income Categories (with archive protection), local JSON Backup/Restore, Factory Reset (`clear-all`), and synthetic HK Demo Reset.
 - **Multi-Person Expense Splitting (`分帳`)**: Create `Split Group`s, record `Group Expense`s in `Equal`, `Exact`, or `Shares` mode with whole-dollar default rounding (and optional `0.01` precision), view minimum-transfer `Settlement Plan`s with one-tap copyable Traditional Chinese summaries, and log `Settlement Record`s.
 - **Bi-directional Synced Personal Share**: Optionally sync `Self Member`'s share from any `Group Expense` into a personal `Expense` `Transaction` (updated and deleted atomically with the source group expense).
 - **Recurring Income & Expense Rules (`定期收支`)**: Configure recurring salaries or fixed bills directly when creating an Account or from the `帳戶` panel (`monthly day` with month-end clamping, `monthly Nth weekday` such as the 1st Monday, or `weekly`), automatically materialized idempotently without duplicate entries.

@@ -140,15 +140,16 @@ def test_pwa_demo_reset_guard_and_full_offline_zero_cdn_verification(
     unconfirmed = client.post("/settings/demo/reset", data={})
     assert unconfirmed.status_code == 200
     assert "請先勾選確認框" in unconfirmed.text
-    assert "保留帳戶" in unconfirmed.text
+    assert "保留帳戶" in client.get("/accounts").text
 
     # Confirmed POST replaces data and returns populated settings panel
     confirmed = client.post("/settings/demo/reset", data={"confirm_reset": "true"})
     assert confirmed.status_code == 200
     assert "已成功載入香港繁中 Demo 假資料" in confirmed.text
-    assert "現金錢包" in confirmed.text
-    assert "恆生銀行" in confirmed.text
-    assert "保留帳戶" not in confirmed.text
+    accounts_html = client.get("/accounts").text
+    assert "現金錢包" in accounts_html
+    assert "恆生銀行" in accounts_html
+    assert "保留帳戶" not in accounts_html
 
     group_id = client.get("/api/v1/groups").json()[0]["id"]
     month_key = date.today().strftime("%Y-%m")
@@ -160,6 +161,7 @@ def test_pwa_demo_reset_guard_and_full_offline_zero_cdn_verification(
         "/groups",
         f"/groups/{group_id}",
         "/accounts",
+        "/settings",
         "/partials/quick-entry-modal",
     ]
     for route in html_routes:

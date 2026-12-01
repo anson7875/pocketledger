@@ -11,6 +11,18 @@ from pocketledger.domain.money import ZERO, quantize_money
 
 PERCENT_SCALE = Decimal("0.1")
 HUNDRED = Decimal("100")
+RING_TOTAL = Decimal("100.0")
+
+CATEGORY_CHART_COLORS: tuple[str, ...] = (
+    "#10B981",
+    "#0EA5E9",
+    "#F59E0B",
+    "#8B5CF6",
+    "#F43F5E",
+    "#14B8A6",
+    "#6366F1",
+    "#64748B",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,6 +33,10 @@ class CategoryBreakdownItem:
     category_name: str
     total: Decimal
     percentage: Decimal
+    color: str
+    dash_length: Decimal
+    dash_gap: Decimal
+    dash_offset: Decimal
 
 
 def parse_month_param(month: str | None, today: date | None = None) -> tuple[int, int]:
@@ -79,19 +95,34 @@ def compute_category_breakdown(
         else:
             totals_by_cat[cat_id] = (cat_name, q_amount)
 
+    sorted_rows = sorted(totals_by_cat.items(), key=lambda pair: (-pair[1][1], pair[1][0]))
+
     items: list[CategoryBreakdownItem] = []
-    for cat_id, (cat_name, cat_total) in totals_by_cat.items():
+    cumulative = Decimal("0.0")
+    last_idx = len(sorted_rows) - 1
+    for idx, (cat_id, (cat_name, cat_total)) in enumerate(sorted_rows):
         pct = ((cat_total * HUNDRED) / total_expenses).quantize(
             PERCENT_SCALE, rounding=ROUND_HALF_UP
         )
+        if idx == last_idx:
+            dash_length = max(Decimal("0.0"), RING_TOTAL - cumulative)
+        else:
+            dash_length = pct
+        dash_gap = max(Decimal("0.0"), RING_TOTAL - dash_length)
+        dash_offset = -cumulative
+        cumulative += dash_length
+
         items.append(
             CategoryBreakdownItem(
                 category_id=cat_id,
                 category_name=cat_name,
                 total=quantize_money(cat_total),
                 percentage=pct,
+                color=CATEGORY_CHART_COLORS[idx % len(CATEGORY_CHART_COLORS)],
+                dash_length=dash_length,
+                dash_gap=dash_gap,
+                dash_offset=dash_offset,
             )
         )
 
-    items.sort(key=lambda item: (-item.total, item.category_name))
     return items

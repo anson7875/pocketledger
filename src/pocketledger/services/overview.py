@@ -7,6 +7,7 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from pocketledger.db.models import TransactionType
+from pocketledger.domain.budget import MonthlyBudgetSummary, compute_budget_summary
 from pocketledger.domain.money import ZERO, quantize_money
 from pocketledger.domain.overview import (
     CategoryBreakdownItem,
@@ -16,6 +17,7 @@ from pocketledger.domain.overview import (
     shift_month,
 )
 from pocketledger.services.accounts import list_accounts
+from pocketledger.services.budget import get_monthly_budget
 from pocketledger.services.transactions import TransactionView, list_transactions
 
 
@@ -31,6 +33,7 @@ class MonthlyOverviewView:
     total_income: Decimal
     total_expenses: Decimal
     net_cash_flow: Decimal
+    budget: MonthlyBudgetSummary | None
     category_breakdown: list[CategoryBreakdownItem]
     recent_transactions: list[TransactionView]
 
@@ -70,6 +73,10 @@ def get_monthly_overview(
     total_expenses = quantize_money(total_expenses)
     net_cash_flow = quantize_money(total_income - total_expenses)
     breakdown = compute_category_breakdown(expense_rows, total_expenses)
+    budget_amount = get_monthly_budget(db)
+    budget_summary = (
+        compute_budget_summary(budget_amount, total_expenses) if budget_amount is not None else None
+    )
 
     return MonthlyOverviewView(
         month=month_key,
@@ -80,6 +87,7 @@ def get_monthly_overview(
         total_income=total_income,
         total_expenses=total_expenses,
         net_cash_flow=net_cash_flow,
+        budget=budget_summary,
         category_breakdown=breakdown,
         recent_transactions=month_txs[:recent_limit],
     )

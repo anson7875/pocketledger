@@ -7,6 +7,7 @@ from decimal import Decimal
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from pocketledger.db.base import AppSetting
 from pocketledger.db.models import (
     Account,
     AccountType,
@@ -26,6 +27,7 @@ from pocketledger.db.models import (
 )
 from pocketledger.domain.errors import ValidationError
 from pocketledger.domain.money import quantize_money
+from pocketledger.services.budget import MONTHLY_BUDGET_KEY, get_monthly_budget
 
 BACKUP_SCHEMA_VERSION = 1
 
@@ -125,11 +127,13 @@ def export_backup_payload(db: Session, *, currency: str = "HKD") -> dict[str, ob
         db.execute(select(RecurringRule).order_by(RecurringRule.id.asc())).scalars().all()
     )
     transactions = db.execute(select(Transaction).order_by(Transaction.id.asc())).scalars().all()
+    monthly_budget = get_monthly_budget(db)
 
     return {
         "schema_version": BACKUP_SCHEMA_VERSION,
         "exported_at": datetime.now(UTC).isoformat(),
         "currency": currency.strip().upper() or "HKD",
+        "monthly_budget": str(monthly_budget) if monthly_budget is not None else None,
         "categories": [
             {
                 "id": c.id,
@@ -563,6 +567,15 @@ def restore_backup_payload(db: Session, payload: object) -> BackupRestoreSummary
             )
             tx_row.recurring_rule_id = rr_map[old_rr_id] if old_rr_id is not None else None
             db.add(tx_row)
+
+        if isinstance(payload, dict) and "monthly_budget" in payload:
+            raw_budget = payload.get("monthly_budget")
+            db.execute(delete(AppSetting).where(AppSetting.key == MONTHLY_BUDGET_KEY))
+            if raw_budget is not None:
+                parsed_budget = _parse_strict_decimal(raw_budget, "monthly_budget")
+                if parsed_budget <= Decimal("0"):
+                    raise ValidationError("備份欄位「monthly_budget」必須大於 0。")
+                db.add(AppSetting(key=MONTHLY_BUDGET_KEY, value=str(parsed_budget)))
 
         db.commit()
     except Exception:

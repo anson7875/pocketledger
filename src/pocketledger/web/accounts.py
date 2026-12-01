@@ -26,6 +26,7 @@ from pocketledger.domain.money import ZERO, format_money, quantize_money
 from pocketledger.domain.recurring import NTH_LABELS, WEEKDAY_LABELS
 from pocketledger.services import accounts as account_service
 from pocketledger.services import backup as backup_service
+from pocketledger.services import budget as budget_service
 from pocketledger.services import categories as category_service
 from pocketledger.services import demo as demo_service
 from pocketledger.services import recurring as recurring_service
@@ -135,21 +136,94 @@ def accounts_page(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
 ) -> HTMLResponse:
-    """Render the Accounts and Categories management PWA tab."""
+    """Render the clean Accounts and Recurring Rules management PWA tab."""
     settings = _get_settings(request)
     recurring_service.process_due_recurring_rules(db)
     context: dict[str, object] = {
         "active_tab": "accounts",
-        "page_title": "帳戶與設定",
+        "page_title": "帳戶",
         **_accounts_context(db, settings),
-        **_categories_context(db),
         **_recurring_context(db),
-        "demo_flash_message": None,
-        "demo_flash_error": None,
-        "backup_flash_message": None,
-        "backup_flash_error": None,
     }
     return templates.TemplateResponse(request, "accounts.html", context=context)
+
+
+def _settings_context(
+    db: Session,
+    settings: Settings,
+    *,
+    budget_flash_message: str | None = None,
+    budget_flash_error: str | None = None,
+    category_flash_message: str | None = None,
+    category_flash_error: str | None = None,
+    demo_flash_message: str | None = None,
+    demo_flash_error: str | None = None,
+    backup_flash_message: str | None = None,
+    backup_flash_error: str | None = None,
+) -> dict[str, object]:
+    return {
+        "default_currency": settings.default_currency,
+        "format_money": format_money,
+        "monthly_budget": budget_service.get_monthly_budget(db),
+        "budget_flash_message": budget_flash_message,
+        "budget_flash_error": budget_flash_error,
+        **_categories_context(
+            db,
+            flash_message=category_flash_message,
+            flash_error=category_flash_error,
+        ),
+        "demo_flash_message": demo_flash_message,
+        "demo_flash_error": demo_flash_error,
+        "backup_flash_message": backup_flash_message,
+        "backup_flash_error": backup_flash_error,
+    }
+
+
+@router.get("/settings", response_class=HTMLResponse)
+def settings_page(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+) -> HTMLResponse:
+    """Render the dedicated Settings PWA page (budget, categories, backup, and demo reset)."""
+    settings = _get_settings(request)
+    context: dict[str, object] = {
+        "active_tab": "settings",
+        "page_title": "設定",
+        **_settings_context(db, settings),
+    }
+    return templates.TemplateResponse(request, "settings.html", context=context)
+
+
+def _render_settings_page_content(
+    request: Request,
+    db: Session,
+    *,
+    budget_flash_message: str | None = None,
+    budget_flash_error: str | None = None,
+    category_flash_message: str | None = None,
+    category_flash_error: str | None = None,
+    demo_flash_message: str | None = None,
+    demo_flash_error: str | None = None,
+    backup_flash_message: str | None = None,
+    backup_flash_error: str | None = None,
+) -> HTMLResponse:
+    settings = _get_settings(request)
+    return templates.TemplateResponse(
+        request,
+        "partials/settings_page_content.html",
+        context=_settings_context(
+            db,
+            settings,
+            budget_flash_message=budget_flash_message,
+            budget_flash_error=budget_flash_error,
+            category_flash_message=category_flash_message,
+            category_flash_error=category_flash_error,
+            demo_flash_message=demo_flash_message,
+            demo_flash_error=demo_flash_error,
+            backup_flash_message=backup_flash_message,
+            backup_flash_error=backup_flash_error,
+        ),
+    )
 
 
 def _render_accounts_page_content(
@@ -160,10 +234,6 @@ def _render_accounts_page_content(
     account_flash_error: str | None = None,
     recurring_flash_message: str | None = None,
     recurring_flash_error: str | None = None,
-    demo_flash_message: str | None = None,
-    demo_flash_error: str | None = None,
-    backup_flash_message: str | None = None,
-    backup_flash_error: str | None = None,
 ) -> HTMLResponse:
     settings = _get_settings(request)
     context: dict[str, object] = {
@@ -173,16 +243,11 @@ def _render_accounts_page_content(
             flash_message=account_flash_message,
             flash_error=account_flash_error,
         ),
-        **_categories_context(db),
         **_recurring_context(
             db,
             flash_message=recurring_flash_message,
             flash_error=recurring_flash_error,
         ),
-        "demo_flash_message": demo_flash_message,
-        "demo_flash_error": demo_flash_error,
-        "backup_flash_message": backup_flash_message,
-        "backup_flash_error": backup_flash_error,
     }
     return templates.TemplateResponse(
         request,
@@ -480,6 +545,36 @@ def delete_category_action(
     return _render_categories_panel(request, db, flash_message="已刪除分類。")
 
 
+@router.post("/settings/budget/update", response_class=HTMLResponse)
+def update_settings_budget_action(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    amount: Annotated[str, Form()],
+) -> HTMLResponse:
+    """Set Monthly Budget from the dedicated Settings page."""
+    settings = _get_settings(request)
+    try:
+        parsed_amount = quantize_money(amount)
+        saved = budget_service.set_monthly_budget(db, parsed_amount)
+    except (DomainError, ValueError, TypeError) as exc:
+        return _render_settings_page_content(request, db, budget_flash_error=str(exc))
+    return _render_settings_page_content(
+        request,
+        db,
+        budget_flash_message=f"已更新每月預算為 {format_money(saved, settings.default_currency)}。",
+    )
+
+
+@router.post("/settings/budget/clear", response_class=HTMLResponse)
+def clear_settings_budget_action(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+) -> HTMLResponse:
+    """Clear Monthly Budget from the dedicated Settings page."""
+    budget_service.clear_monthly_budget(db)
+    return _render_settings_page_content(request, db, budget_flash_message="已清除每月預算。")
+
+
 @router.post("/settings/demo/reset", response_class=HTMLResponse)
 def reset_demo_data_action(
     request: Request,
@@ -490,14 +585,14 @@ def reset_demo_data_action(
     settings = _get_settings(request)
     confirmed = str(confirm_reset or "").lower() in ("true", "on", "1")
     if not confirmed:
-        return _render_accounts_page_content(
+        return _render_settings_page_content(
             request,
             db,
             demo_flash_error="請先勾選確認框，再執行 Demo 假資料重置。",
         )
 
     summary = demo_service.reset_and_load_demo_data(db, currency=settings.default_currency)
-    return _render_accounts_page_content(
+    return _render_settings_page_content(
         request,
         db,
         demo_flash_message=(
@@ -516,14 +611,14 @@ def clear_all_data_action(
     """Erase all user ledger data and restore default Categories behind confirmation guard."""
     confirmed = str(confirm_clear or "").lower() in ("true", "on", "1")
     if not confirmed:
-        return _render_accounts_page_content(
+        return _render_settings_page_content(
             request,
             db,
             demo_flash_error="請先勾選確認框，再執行清空所有資料操作。",
         )
 
     summary = demo_service.clear_all_data_to_default(db)
-    return _render_accounts_page_content(
+    return _render_settings_page_content(
         request,
         db,
         demo_flash_message=(
@@ -542,13 +637,13 @@ async def restore_backup_action(
     """Parse an uploaded JSON backup in memory and atomically restore local data."""
     confirmed = str(confirm_restore or "").lower() in ("true", "on", "1")
     if not confirmed:
-        return _render_accounts_page_content(
+        return _render_settings_page_content(
             request,
             db,
             backup_flash_error="請先勾選確認框，再執行備份還原。",
         )
     if backup_file is None or not backup_file.filename:
-        return _render_accounts_page_content(
+        return _render_settings_page_content(
             request,
             db,
             backup_flash_error="請先選擇有效的 JSON 備份檔案。",
@@ -556,13 +651,13 @@ async def restore_backup_action(
 
     raw_bytes = await backup_file.read(_MAX_BACKUP_BYTES + 1)
     if len(raw_bytes) > _MAX_BACKUP_BYTES:
-        return _render_accounts_page_content(
+        return _render_settings_page_content(
             request,
             db,
             backup_flash_error="備份檔案過大（上限 10 MB）。",
         )
     if not raw_bytes:
-        return _render_accounts_page_content(
+        return _render_settings_page_content(
             request,
             db,
             backup_flash_error="備份檔案內容為空。",
@@ -572,19 +667,19 @@ async def restore_backup_action(
         payload = json.loads(raw_bytes.decode("utf-8"))
         summary = backup_service.restore_backup_payload(db, payload)
     except (UnicodeDecodeError, json.JSONDecodeError):
-        return _render_accounts_page_content(
+        return _render_settings_page_content(
             request,
             db,
             backup_flash_error="備份檔案不是有效的 UTF-8 JSON 格式，未更動任何本地資料。",
         )
     except DomainError as exc:
-        return _render_accounts_page_content(
+        return _render_settings_page_content(
             request,
             db,
             backup_flash_error=f"還原失敗（未更動本地資料）：{exc}",
         )
 
-    return _render_accounts_page_content(
+    return _render_settings_page_content(
         request,
         db,
         backup_flash_message=(

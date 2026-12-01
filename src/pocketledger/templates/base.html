@@ -36,6 +36,17 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" />
           </svg>
         </button>
+        <a
+          href="/settings"
+          aria-label="設定"
+          title="設定"
+          class="flex h-7 w-7 items-center justify-center rounded-full border transition active:scale-95 {{ 'border-emerald-200 bg-emerald-50 text-emerald-600' if active_tab == 'settings' else 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800' }}"
+        >
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317a1 1 0 0 1 1.35-.936 1 1 0 0 0 .65 0 1 1 0 0 1 1.35.936l.153 1.07a1 1 0 0 0 .692.828l1.028.343a1 1 0 0 1 .56 1.434l-.507.957a1 1 0 0 0 0 .934l.507.957a1 1 0 0 1-.56 1.434l-1.028.343a1 1 0 0 0-.692.828l-.153 1.07a1 1 0 0 1-1.35.936 1 1 0 0 0-.65 0 1 1 0 0 1-1.35-.936l-.153-1.07a1 1 0 0 0-.692-.828l-1.028-.343a1 1 0 0 1-.56-1.434l.507-.957a1 1 0 0 0 0-.934l-.507-.957a1 1 0 0 1 .56-1.434l1.028-.343a1 1 0 0 0 .692-.828l.153-1.07Z" />
+            <circle cx="12" cy="12" r="2.5" />
+          </svg>
+        </a>
       </div>
     </header>
 

@@ -27,6 +27,7 @@ from pocketledger.db.models import (
 from pocketledger.domain.overview import format_month_key
 from pocketledger.domain.splitting import SplitInput
 from pocketledger.services import accounts as account_service
+from pocketledger.services import budget as budget_service
 from pocketledger.services import groups as group_service
 from pocketledger.services import recurring as recurring_service
 from pocketledger.services import settlements as settlement_service
@@ -70,7 +71,7 @@ def _clear_all_ledger_data(db: Session) -> None:
     db.execute(delete(SplitGroup))
     db.execute(delete(Account))
     db.execute(delete(Category))
-    db.commit()
+    budget_service.clear_monthly_budget(db)
 
 
 def _category_id_map(db: Session) -> dict[tuple[str, str], int]:
@@ -291,6 +292,7 @@ def reset_and_load_demo_data(
         nth_weekday=1,
         start_on=date(next_month_year, next_month_num, 1),
     )
+    budget_service.set_monthly_budget(db, Decimal("8000.00"))
 
     return DemoResetSummary(
         accounts_created=4,

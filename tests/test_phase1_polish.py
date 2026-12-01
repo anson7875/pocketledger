@@ -184,5 +184,5 @@ def test_backup_export_and_atomic_restore_api_and_pwa(client: TestClient) -> Non
     )
     assert good_upload.status_code == 200
     assert "已成功從備份檔還原" in good_upload.text
-    assert "現金錢包" in good_upload.text
+    assert "現金錢包" in client.get("/accounts").text
     assert not EXTERNAL_URL_RE.search(good_upload.text)

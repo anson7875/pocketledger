@@ -14,7 +14,8 @@ EXTERNAL_URL_RE = re.compile(r"""(?:src|href)\s*=\s*["']https?://""", re.IGNOREC
         ("/", "本月總覽"),
         ("/transactions", "交易紀錄"),
         ("/groups", "分帳群組"),
-        ("/accounts", "帳戶與設定"),
+        ("/accounts", "帳戶"),
+        ("/settings", "設定"),
     ],
 )
 def test_pwa_shell_pages_render_zero_cdn_assets(

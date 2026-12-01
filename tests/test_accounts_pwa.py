@@ -11,11 +11,22 @@ def test_accounts_page_renders_seeded_categories_and_zero_cdn(client: TestClient
     resp = client.get("/accounts")
     assert resp.status_code == 200
     html = resp.text
-    assert "餐飲" in html
-    assert "薪資" in html
     assert "新增帳戶" in html
-    assert "新增自訂分類" in html
+    assert "定期收支規則" in html
+    assert "新增自訂分類" not in html
+    assert "Demo 假資料與恢復預設" not in html
     assert EXTERNAL_URL_RE.search(html) is None
+
+    settings_resp = client.get("/settings")
+    assert settings_resp.status_code == 200
+    settings_html = settings_resp.text
+    assert "餐飲" in settings_html
+    assert "薪資" in settings_html
+    assert "每月預算設定" in settings_html
+    assert "新增自訂分類" in settings_html
+    assert "本地備份與還原" in settings_html
+    assert "Demo 假資料與恢復預設" in settings_html
+    assert EXTERNAL_URL_RE.search(settings_html) is None
 
 
 def test_accounts_and_categories_htmx_lifecycle(client: TestClient) -> None:

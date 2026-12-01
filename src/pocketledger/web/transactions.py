@@ -4,8 +4,8 @@ from datetime import date
 from pathlib import Path
 from typing import Annotated, cast
 
-from fastapi import APIRouter, Depends, Form, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, Form, Query, Request, status
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
@@ -20,6 +20,7 @@ from pocketledger.domain.errors import DomainError
 from pocketledger.domain.money import format_money, quantize_money
 from pocketledger.domain.overview import format_month_key, parse_month_param, shift_month
 from pocketledger.services import accounts as account_service
+from pocketledger.services import budget as budget_service
 from pocketledger.services import categories as category_service
 from pocketledger.services import transactions as tx_service
 from pocketledger.services.overview import get_monthly_overview
@@ -339,3 +340,45 @@ def delete_transaction_action(
             flash_error=err,
         ),
     )
+
+
+@router.post("/overview/budget", response_model=None)
+def update_overview_budget_action(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    amount: Annotated[str, Form()],
+    month: Annotated[str | None, Form()] = None,
+) -> HTMLResponse | RedirectResponse:
+    """Set Monthly Budget from the Monthly Overview page."""
+    settings = _get_settings(request)
+    try:
+        parsed_amount = quantize_money(amount)
+        budget_service.set_monthly_budget(db, parsed_amount)
+    except (DomainError, ValueError, TypeError) as exc:
+        overview = get_monthly_overview(db, month=month, currency=settings.default_currency)
+        return templates.TemplateResponse(
+            request,
+            "overview.html",
+            context={
+                "active_tab": "overview",
+                "page_title": "本月總覽",
+                "default_currency": settings.default_currency,
+                "overview": overview,
+                "transaction_type_labels": TRANSACTION_TYPE_LABELS,
+                "format_money": format_money,
+                "overview_flash_error": str(exc),
+            },
+        )
+    target = f"/?month={month}" if month and month.strip() else "/"
+    return RedirectResponse(url=target, status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/overview/budget/clear")
+def clear_overview_budget_action(
+    db: Annotated[Session, Depends(get_db)],
+    month: Annotated[str | None, Form()] = None,
+) -> RedirectResponse:
+    """Clear Monthly Budget from the Monthly Overview page."""
+    budget_service.clear_monthly_budget(db)
+    target = f"/?month={month}" if month and month.strip() else "/"
+    return RedirectResponse(url=target, status_code=status.HTTP_303_SEE_OTHER)
