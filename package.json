@@ -1,0 +1,11 @@
+{
+  "name": "pocketledger-frontend",
+  "private": true,
+  "scripts": {
+    "build:css": "tailwindcss -i frontend/input.css -o src/pocketledger/static/css/app.css --minify"
+  },
+  "devDependencies": {
+    "htmx.org": "^2.0.4",
+    "tailwindcss": "^3.4.17"
+  }
+}

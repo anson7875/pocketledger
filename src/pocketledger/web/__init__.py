@@ -1,0 +1,1 @@
+"""Web PWA package."""

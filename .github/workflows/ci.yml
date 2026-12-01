@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv and Python 3.11
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run Ruff lint
+        run: uv run ruff check .
+
+      - name: Run Ruff format check
+        run: uv run ruff format --check .
+
+      - name: Run mypy strict type check
+        run: uv run mypy src tests
+
+      - name: Run pytest suite
+        run: uv run pytest -v
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t pocketledger:ci .
+
+      - name: Smoke-test container health endpoint
+        run: |
+          docker run -d --name pocketledger-ci -p 127.0.0.1:8000:8000 pocketledger:ci
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8000/api/v1/health | grep -q '"database":"ok"'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs pocketledger-ci
+          exit 1
+
+      - name: Stop and remove test container
+        if: always()
+        run: docker rm -f pocketledger-ci || true

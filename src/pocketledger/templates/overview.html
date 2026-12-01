@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-4">
+  <section class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+    <p class="text-xs font-medium text-slate-500">本月結餘</p>
+    <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">HK$ 0.00</p>
+    <div class="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3">
+      <div>
+        <p class="text-xs text-slate-500">收入</p>
+        <p class="mt-0.5 text-base font-semibold text-emerald-600">HK$ 0.00</p>
+      </div>
+      <div>
+        <p class="text-xs text-slate-500">支出</p>
+        <p class="mt-0.5 text-base font-semibold text-rose-500">HK$ 0.00</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-center">
+    <p class="text-sm font-semibold text-slate-800">PocketLedger 已就緒</p>
+    <p class="mt-1 text-xs leading-relaxed text-slate-500">
+      此為本機離線資源（Zero-CDN）PWA 基礎骨架。接下來將依序加入帳戶管理、收支轉帳與快速記帳功能。
+    </p>
+  </section>
+</div>
+{% endblock %}

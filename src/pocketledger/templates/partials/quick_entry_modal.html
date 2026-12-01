@@ -1,0 +1,39 @@
+<div
+  class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-sm"
+  role="dialog"
+  aria-modal="true"
+  aria-label="快速記帳"
+>
+  <div class="w-full max-w-md rounded-t-3xl bg-white p-5 shadow-2xl">
+    <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-slate-200"></div>
+
+    <div class="flex items-center justify-between">
+      <h2 class="text-base font-bold text-slate-900">快速記帳</h2>
+      <button
+        type="button"
+        onclick="document.getElementById('modal-root').innerHTML = ''"
+        class="rounded-full px-2.5 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+      >
+        關閉
+      </button>
+    </div>
+
+    <div class="mt-4 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-center text-xs font-semibold">
+      <span class="rounded-lg bg-white py-2 text-slate-900 shadow-sm">快捷輸入</span>
+      <span class="py-2 text-slate-500">表單輸入</span>
+    </div>
+
+    <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
+      <p class="font-medium text-slate-800">支援單手語法（即將啟用）：</p>
+      <p class="mt-1">例如：<code class="rounded bg-white px-1.5 py-0.5 text-emerald-700">晚餐 240 #餐飲 @現金</code></p>
+    </div>
+
+    <button
+      type="button"
+      onclick="document.getElementById('modal-root').innerHTML = ''"
+      class="mt-4 w-full rounded-xl bg-emerald-500 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-600"
+    >
+      知道了
+    </button>
+  </div>
+</div>

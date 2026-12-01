@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bg-emerald" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#18D489"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="coin-rim" x1="44" y1="22" x2="84" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCD34D"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <clipPath id="coin-peek">
+      <rect x="20" y="12" width="88" height="34"/>
+    </clipPath>
+  </defs>
+
+  <!-- Rounded-square app icon background -->
+  <rect width="128" height="128" rx="28" fill="url(#bg-emerald)"/>
+
+  <!-- Gold-rimmed mint coin peeking out of the wallet -->
+  <g clip-path="url(#coin-peek)">
+    <circle cx="64" cy="46" r="21" fill="url(#coin-rim)"/>
+    <circle cx="64" cy="46" r="14.5" fill="#A7F3D0"/>
+  </g>
+
+  <!-- Crisp white wallet body with top-left fold lip -->
+  <path
+    d="M24 44C24 38.477 28.477 34 34 34H42C45.314 34 48 36.686 48 40C48 42.209 49.791 44 52 44H92C97.523 44 102 48.477 102 54V88C102 93.523 97.523 98 92 98H34C28.477 98 24 93.523 24 88V44Z"
+    fill="#FFFFFF"
+  />
+  <path
+    d="M24 44C24 38.477 28.477 34 34 34H42C45.314 34 48 36.686 48 40C48 42.209 49.791 44 52 44H34C28.477 44 24 46.239 24 49V44Z"
+    fill="#ECFDF5"
+    opacity="0.9"
+  />
+
+  <!-- Wallet clasp strap cutout and clasp dot -->
+  <rect x="76" y="60" width="30" height="22" rx="11" fill="#059669"/>
+  <rect x="79" y="63" width="27" height="16" rx="8" fill="#FFFFFF"/>
+  <circle cx="88" cy="71" r="4" fill="#059669"/>
+</svg>

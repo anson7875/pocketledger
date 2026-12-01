@@ -13,10 +13,14 @@ env/
 .env.*
 !.env.example
 
-# Local databases
+# Local databases and runtime data
 *.db
 *.sqlite
 *.sqlite3
+data/
+
+# Frontend build dependencies
+node_modules/
 
 # Test / lint / type-check caches and coverage
 .pytest_cache/

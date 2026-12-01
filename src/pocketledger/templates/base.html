@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#10B981" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>{{ page_title }} · PocketLedger</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/static/icons/icon.svg" />
+  <link rel="stylesheet" href="/static/css/app.css" />
+  <script src="/static/js/htmx.min.js" defer></script>
+</head>
+<body class="bg-slate-100 text-slate-900">
+  <div class="mx-auto flex min-h-dvh max-w-md flex-col bg-slate-50 shadow-sm">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur">
+      <div class="flex items-center gap-2.5">
+        <img src="/static/icons/icon.svg" alt="App Icon" class="h-8 w-8 rounded-lg shadow-sm" />
+        <span class="text-base font-bold tracking-tight text-slate-900">{{ page_title }}</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+          {{ default_currency }}
+        </span>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="flex-1 px-4 pb-24 pt-4">
+      {% block content %}{% endblock %}
+    </main>
+
+    <!-- Bottom 4+1 Navigation Bar -->
+    <nav
+      aria-label="主導覽列"
+      class="pb-safe fixed bottom-0 left-1/2 z-30 w-full max-w-md -translate-x-1/2 border-t border-slate-200 bg-white/95 backdrop-blur"
+    >
+      <div class="grid h-16 grid-cols-5 items-center px-2">
+        <a
+          href="/"
+          class="flex flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors {{ 'text-emerald-600' if active_tab == 'overview' else 'text-slate-500 hover:text-slate-800' }}"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z" />
+          </svg>
+          <span>總覽</span>
+        </a>
+
+        <a
+          href="/transactions"
+          class="flex flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors {{ 'text-emerald-600' if active_tab == 'transactions' else 'text-slate-500 hover:text-slate-800' }}"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4 4 4m6 0v12m0 0 4-4m-4 4-4-4" />
+          </svg>
+          <span>交易</span>
+        </a>
+
+        <div class="flex items-center justify-center">
+          <button
+            type="button"
+            aria-label="快速記帳"
+            hx-get="/partials/quick-entry-modal"
+            hx-target="#modal-root"
+            hx-swap="innerHTML"
+            class="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-500/30 transition hover:bg-emerald-600 active:scale-95"
+          >
+            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+        </div>
+
+        <a
+          href="/groups"
+          class="flex flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors {{ 'text-emerald-600' if active_tab == 'groups' else 'text-slate-500 hover:text-slate-800' }}"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1m18 0v-1a4 4 0 0 0-3-3.87M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm6 1a3 3 0 1 1-6 0" />
+          </svg>
+          <span>分帳</span>
+        </a>
+
+        <a
+          href="/accounts"
+          class="flex flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors {{ 'text-emerald-600' if active_tab == 'accounts' else 'text-slate-500 hover:text-slate-800' }}"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm14 5h2" />
+          </svg>
+          <span>帳戶</span>
+        </a>
+      </div>
+    </nav>
+  </div>
+
+  <!-- HTMX Modal Mount -->
+  <div id="modal-root"></div>
+</body>
+</html>
