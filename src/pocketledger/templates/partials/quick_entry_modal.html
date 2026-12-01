@@ -27,7 +27,7 @@
         onclick="switchQuickEntryTab('shorthand')"
         class="rounded-lg bg-white py-2 text-slate-900 shadow-sm transition"
       >
-        快捷輸入
+        快速輸入
       </button>
       <button
         type="button"
@@ -64,7 +64,7 @@
           name="text"
           autocomplete="off"
           autofocus
-          placeholder="晚餐 240 #餐飲 @{{ default_account_name or '現金' }}"
+          placeholder="晚餐 240 #餐飲 @<帳戶>"
           hx-post="/partials/quick-entry-preview"
           hx-trigger="input changed delay:180ms"
           hx-target="#quick-entry-preview"

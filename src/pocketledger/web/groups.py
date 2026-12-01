@@ -23,6 +23,7 @@ from pocketledger.domain.errors import DomainError, NotFoundError
 from pocketledger.domain.money import format_money, quantize_money
 from pocketledger.domain.splitting import SplitInput
 from pocketledger.services import groups as group_service
+from pocketledger.services import settlements as settlement_service
 
 PACKAGE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = PACKAGE_DIR / "templates"
@@ -73,9 +74,11 @@ def _group_detail_context(
     flash_error: str | None = None,
 ) -> dict[str, object]:
     detail = group_service.get_group(db, group_id)
+    settlements = settlement_service.get_group_settlements(db, group_id)
     return {
         "default_currency": settings.default_currency,
         "group": detail,
+        "settlements": settlements,
         "split_modes": list(SplitMode),
         "split_mode_labels": SPLIT_MODE_LABELS,
         "rounding_mode_labels": ROUNDING_MODE_LABELS,
@@ -375,3 +378,47 @@ def delete_group_expense_action(
     except DomainError as exc:
         return _render_group_detail_panel(request, db, group_id, flash_error=str(exc))
     return _render_group_detail_panel(request, db, group_id, flash_message="已刪除群組支出。")
+
+
+@router.post("/groups/{group_id}/settlements/create", response_class=HTMLResponse)
+def create_settlement_action(
+    group_id: int,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    from_member_id: Annotated[int, Form()],
+    to_member_id: Annotated[int, Form()],
+    amount: Annotated[str, Form()],
+    settled_on: Annotated[str | None, Form()] = None,
+    note: Annotated[str, Form()] = "",
+) -> HTMLResponse:
+    """Handle HTMX Settlement Record creation."""
+    try:
+        parsed_amount = quantize_money(amount)
+        parsed_date = _parse_optional_date(settled_on)
+        settlement_service.create_settlement_record(
+            db,
+            group_id,
+            from_member_id=from_member_id,
+            to_member_id=to_member_id,
+            amount=parsed_amount,
+            settled_on=parsed_date,
+            note=note,
+        )
+    except (DomainError, ValueError, TypeError) as exc:
+        return _render_group_detail_panel(request, db, group_id, flash_error=str(exc))
+    return _render_group_detail_panel(request, db, group_id, flash_message="已記錄結算還款。")
+
+
+@router.post("/groups/{group_id}/settlements/{settlement_id}/delete", response_class=HTMLResponse)
+def delete_settlement_action(
+    group_id: int,
+    settlement_id: int,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+) -> HTMLResponse:
+    """Handle HTMX Settlement Record deletion."""
+    try:
+        settlement_service.delete_settlement_record(db, group_id, settlement_id)
+    except DomainError as exc:
+        return _render_group_detail_panel(request, db, group_id, flash_error=str(exc))
+    return _render_group_detail_panel(request, db, group_id, flash_message="已撤銷結算紀錄。")

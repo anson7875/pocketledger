@@ -92,7 +92,7 @@ def test_quick_entry_modal_and_htmx_flows(client: TestClient) -> None:
 
     modal = client.get("/partials/quick-entry-modal")
     assert modal.status_code == 200
-    assert "快捷輸入" in modal.text
+    assert "快速輸入" in modal.text
     assert "表單輸入" in modal.text
     assert "轉帳" in modal.text
     assert EXTERNAL_URL_RE.search(modal.text) is None
@@ -100,7 +100,7 @@ def test_quick_entry_modal_and_htmx_flows(client: TestClient) -> None:
     # Empty preview shows syntax hint
     empty_prev = client.post("/partials/quick-entry-preview", data={"text": ""})
     assert empty_prev.status_code == 200
-    assert "晚餐 240 #餐飲 @現金" in empty_prev.text
+    assert "@&lt;帳戶&gt;" in empty_prev.text
 
     # Live preview shows pills + auto-create indicator
     live_prev = client.post(

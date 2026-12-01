@@ -26,8 +26,9 @@
   {% endif %}
 </div>
 {% else %}
-<div class="rounded-xl bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
-  <span>支出：<code class="rounded bg-white px-1 py-0.5 text-slate-700">晚餐 240 #餐飲 @現金</code></span>
-  <span class="ml-2">收入：<code class="rounded bg-white px-1 py-0.5 text-emerald-700">+薪水 18000 #薪資</code></span>
+<div class="space-y-1 rounded-xl bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
+  <p>支出：<code class="rounded bg-white px-1 py-0.5 text-slate-700">晚餐 240 #餐飲 @&lt;帳戶&gt;</code></p>
+  <p>收入：<code class="rounded bg-white px-1 py-0.5 text-emerald-700">+薪水 18000 #薪資 @&lt;帳戶&gt;</code></p>
+  <p class="text-[10px] text-slate-400">#分類 與 @&lt;帳戶&gt; 皆為選填，省略 @&lt;帳戶&gt; 會自動記在預設帳戶。</p>
 </div>
 {% endif %}

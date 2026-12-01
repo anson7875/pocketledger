@@ -37,12 +37,13 @@ def test_transactions_pwa_create_filter_edit_delete_lifecycle(client: TestClient
 
     page = client.get("/transactions", params={"month": "2026-12"})
     assert page.status_code == 200
-    assert "新增交易" in page.text
+    assert "明細列表" in page.text
+    assert "新增交易" not in page.text
     assert EXTERNAL_URL_RE.search(page.text) is None
 
-    # Create expense via HTMX
+    # Create expense via center '+' form endpoint, then verify on /transactions & /
     created = client.post(
-        "/transactions/create",
+        "/quick-entry/form-submit",
         data={
             "transaction_type": "expense",
             "account_id": str(bank["id"]),
@@ -50,12 +51,15 @@ def test_transactions_pwa_create_filter_edit_delete_lifecycle(client: TestClient
             "amount": "180.50",
             "occurred_on": "2026-12-01",
             "note": "港式茶餐廳",
-            "filter_month": "2026-12",
         },
     )
     assert created.status_code == 200
-    assert "港式茶餐廳" in created.text
-    assert "-HK$ 180.50" in created.text
+    assert created.headers.get("HX-Refresh") == "true"
+
+    panel = client.get("/transactions/panel", params={"month": "2026-12"})
+    assert panel.status_code == 200
+    assert "港式茶餐廳" in panel.text
+    assert "-HK$ 180.50" in panel.text
 
     # Overview immediately shows updated total balance and category breakdown
     ov = client.get("/", params={"month": "2026-12"})

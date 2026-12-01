@@ -22,12 +22,16 @@ from pocketledger.schemas.groups import (
     GroupMemberCreate,
     GroupMemberResponse,
     GroupMemberUpdate,
+    GroupSettlementOverviewResponse,
+    SettlementRecordCreate,
+    SettlementRecordResponse,
     SplitGroupCreate,
     SplitGroupDetailResponse,
     SplitGroupSummaryResponse,
     SplitGroupUpdate,
 )
 from pocketledger.services import groups as group_service
+from pocketledger.services import settlements as settlement_service
 
 router = APIRouter(prefix="/groups", tags=["groups"])
 
@@ -279,6 +283,68 @@ def delete_group_expense_endpoint(
     """Delete a Group Expense."""
     try:
         group_service.delete_group_expense(db, group_id, expense_id)
+    except DomainError as exc:
+        _raise_http_error(exc)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/{group_id}/settlements",
+    response_model=GroupSettlementOverviewResponse,
+    summary="Get group Net Balances, minimum-transfer Settlement Plan, and Settlement Records",
+)
+def get_group_settlements_endpoint(
+    group_id: int,
+    db: Annotated[Session, Depends(get_db)],
+) -> GroupSettlementOverviewResponse:
+    """Compute Net Balances, minimal transfers, copyable summary, and settled records."""
+    try:
+        overview = settlement_service.get_group_settlements(db, group_id)
+    except DomainError as exc:
+        _raise_http_error(exc)
+    return GroupSettlementOverviewResponse.model_validate(overview)
+
+
+@router.post(
+    "/{group_id}/settlements",
+    response_model=SettlementRecordResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Record a settlement repayment",
+)
+def create_settlement_record_endpoint(
+    group_id: int,
+    payload: SettlementRecordCreate,
+    db: Annotated[Session, Depends(get_db)],
+) -> SettlementRecordResponse:
+    """Log a confirmed Settlement Record between two Group Members."""
+    try:
+        created = settlement_service.create_settlement_record(
+            db,
+            group_id,
+            from_member_id=payload.from_member_id,
+            to_member_id=payload.to_member_id,
+            amount=payload.amount,
+            settled_on=payload.settled_on,
+            note=payload.note,
+        )
+    except DomainError as exc:
+        _raise_http_error(exc)
+    return SettlementRecordResponse.model_validate(created)
+
+
+@router.delete(
+    "/{group_id}/settlements/{settlement_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a settlement record",
+)
+def delete_settlement_record_endpoint(
+    group_id: int,
+    settlement_id: int,
+    db: Annotated[Session, Depends(get_db)],
+) -> Response:
+    """Delete a Settlement Record to restore prior balances."""
+    try:
+        settlement_service.delete_settlement_record(db, group_id, settlement_id)
     except DomainError as exc:
         _raise_http_error(exc)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from pocketledger.db.models import (
@@ -13,6 +13,7 @@ from pocketledger.db.models import (
     GroupExpense,
     GroupMember,
     RoundingMode,
+    SettlementRecord,
     SplitGroup,
     SplitMode,
 )
@@ -337,9 +338,9 @@ def rename_group(db: Session, group_id: int, *, name: str) -> SplitGroupDetail:
 
 
 def delete_group(db: Session, group_id: int) -> None:
-    """Delete a Split Group and its expenses/members cleanly under FK RESTRICT."""
+    """Delete a Split Group and its settlements, expenses, and members cleanly under FK RESTRICT."""
     group = _get_group_row(db, group_id)
-    # Delete expenses (which cascade expense_splits) before group_members cascade
+    db.execute(delete(SettlementRecord).where(SettlementRecord.group_id == group_id))
     db.execute(delete(GroupExpense).where(GroupExpense.group_id == group_id))
     db.flush()
     db.delete(group)
@@ -406,8 +407,19 @@ def delete_member(db: Session, group_id: int, member_id: int) -> None:
         db.execute(select(ExpenseSplit.id).where(ExpenseSplit.member_id == member_id)).first()
         is not None
     )
-    if in_use_as_payer or in_use_in_split:
-        raise ResourceInUseError("此成員已有分帳紀錄，無法刪除。")
+    in_use_in_settlement = (
+        db.execute(
+            select(SettlementRecord.id).where(
+                or_(
+                    SettlementRecord.from_member_id == member_id,
+                    SettlementRecord.to_member_id == member_id,
+                )
+            )
+        ).first()
+        is not None
+    )
+    if in_use_as_payer or in_use_in_split or in_use_in_settlement:
+        raise ResourceInUseError("此成員已有分帳或結算紀錄，無法刪除。")
 
     db.delete(member)
     db.commit()

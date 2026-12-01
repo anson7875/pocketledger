@@ -196,6 +196,30 @@ class ExpenseSplit(Base):
     share_weight: Mapped[Decimal | None] = mapped_column(DecimalString(), nullable=True)
 
 
+class SettlementRecord(Base):
+    """A confirmed repayment logged between two Group Members."""
+
+    __tablename__ = "settlement_records"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    group_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("split_groups.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    from_member_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("group_members.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    to_member_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("group_members.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    amount: Mapped[Decimal] = mapped_column(DecimalString(), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="HKD")
+    settled_on: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    note: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+
+
 class TransactionType(StrEnum):
     """Supported personal Transaction classifications."""
 

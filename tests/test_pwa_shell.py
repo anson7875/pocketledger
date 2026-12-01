@@ -46,7 +46,7 @@ def test_pwa_shell_pages_render_zero_cdn_assets(
 def test_quick_entry_modal_partial_renders(client: TestClient) -> None:
     response = client.get("/partials/quick-entry-modal")
     assert response.status_code == 200
-    assert "快捷輸入" in response.text
+    assert "快速輸入" in response.text
     assert "表單輸入" in response.text
 
 

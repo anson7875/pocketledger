@@ -173,6 +173,93 @@ class SplitGroupSummaryResponse(BaseModel):
         return str(quantize_money(value))
 
 
+class SettlementRecordCreate(BaseModel):
+    """Request payload for logging a Settlement Record."""
+
+    from_member_id: int
+    to_member_id: int
+    amount: Decimal
+    settled_on: date | None = None
+    note: str = ""
+
+    @field_validator("amount", mode="before")
+    @classmethod
+    def validate_amount(cls, value: object) -> Decimal:
+        return _parse_decimal_input(value)
+
+
+class MemberBalanceResponse(BaseModel):
+    """Response representation of a member's Net Balance."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    member_id: int
+    member_name: str
+    is_self: bool
+    net_balance: Decimal
+
+    @field_serializer("net_balance")
+    def serialize_net_balance(self, value: Decimal) -> str:
+        return str(quantize_money(value))
+
+
+class SuggestedTransferResponse(BaseModel):
+    """Response representation of a suggested settlement transfer."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    from_member_id: int
+    from_member_name: str
+    to_member_id: int
+    to_member_name: str
+    amount: Decimal
+
+    @field_serializer("amount")
+    def serialize_amount(self, value: Decimal) -> str:
+        return str(quantize_money(value))
+
+
+class SettlementRecordResponse(BaseModel):
+    """Response representation of a persisted Settlement Record."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    group_id: int
+    from_member_id: int
+    from_member_name: str
+    to_member_id: int
+    to_member_name: str
+    amount: Decimal
+    currency: str
+    settled_on: date
+    note: str
+    created_at: datetime
+
+    @field_serializer("amount")
+    def serialize_amount(self, value: Decimal) -> str:
+        return str(quantize_money(value))
+
+
+class GroupSettlementOverviewResponse(BaseModel):
+    """Complete settlement overview for a Split Group."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    group_id: int
+    group_name: str
+    currency: str
+    total_spent: Decimal
+    balances: list[MemberBalanceResponse]
+    suggested_transfers: list[SuggestedTransferResponse]
+    records: list[SettlementRecordResponse]
+    summary_text: str
+
+    @field_serializer("total_spent")
+    def serialize_total_spent(self, value: Decimal) -> str:
+        return str(quantize_money(value))
+
+
 class SplitGroupDetailResponse(BaseModel):
     """Full Split Group detail response with members and Group Expenses."""
 
