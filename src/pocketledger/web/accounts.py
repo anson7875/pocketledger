@@ -20,6 +20,7 @@ from pocketledger.domain.errors import DomainError
 from pocketledger.domain.money import ZERO, format_money, quantize_money
 from pocketledger.services import accounts as account_service
 from pocketledger.services import categories as category_service
+from pocketledger.services import demo as demo_service
 
 PACKAGE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = PACKAGE_DIR / "templates"
@@ -98,6 +99,8 @@ def accounts_page(
         "page_title": "帳戶與設定",
         **_accounts_context(db, settings),
         **_categories_context(db),
+        "demo_flash_message": None,
+        "demo_flash_error": None,
     }
     return templates.TemplateResponse(request, "accounts.html", context=context)
 
@@ -311,3 +314,42 @@ def delete_category_action(
     except DomainError as exc:
         return _render_categories_panel(request, db, flash_error=str(exc))
     return _render_categories_panel(request, db, flash_message="已刪除分類。")
+
+
+@router.post("/settings/demo/reset", response_class=HTMLResponse)
+def reset_demo_data_action(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    confirm_reset: Annotated[str | None, Form()] = None,
+) -> HTMLResponse:
+    """Handle HTMX Demo dataset reset behind explicit confirmation guard."""
+    settings = _get_settings(request)
+    confirmed = str(confirm_reset or "").lower() in ("true", "on", "1")
+    if not confirmed:
+        context: dict[str, object] = {
+            **_accounts_context(db, settings),
+            **_categories_context(db),
+            "demo_flash_message": None,
+            "demo_flash_error": "請先勾選確認框，再執行 Demo 假資料重置。",
+        }
+        return templates.TemplateResponse(
+            request,
+            "partials/accounts_page_content.html",
+            context=context,
+        )
+
+    summary = demo_service.reset_and_load_demo_data(db, currency=settings.default_currency)
+    context = {
+        **_accounts_context(db, settings),
+        **_categories_context(db),
+        "demo_flash_message": (
+            f"已成功載入香港繁中 Demo 假資料（{summary.accounts_created} 個帳戶、"
+            f"{summary.transactions_created} 筆交易、{summary.groups_created} 個分帳群組）。"
+        ),
+        "demo_flash_error": None,
+    }
+    return templates.TemplateResponse(
+        request,
+        "partials/accounts_page_content.html",
+        context=context,
+    )
