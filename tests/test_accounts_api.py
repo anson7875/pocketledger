@@ -1,56 +1,53 @@
 """Integration tests for /api/v1/accounts, live balances, and archive protection."""
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
 
 
-def _seed_transactions_table(test_db_url: str, bank_id: int, card_id: int) -> None:
-    engine = create_engine(test_db_url)
-    try:
-        with engine.begin() as conn:
-            conn.execute(
-                text(
-                    """
-                    CREATE TABLE transactions (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        transaction_type VARCHAR(20) NOT NULL,
-                        account_id INTEGER NOT NULL,
-                        to_account_id INTEGER NULL,
-                        category_id INTEGER NULL,
-                        amount VARCHAR(32) NOT NULL
-                    )
-                    """
-                )
-            )
-            # Income +18000.00 to bank
-            conn.execute(
-                text(
-                    "INSERT INTO transactions "
-                    "(transaction_type, account_id, to_account_id, amount) "
-                    "VALUES ('income', :bank_id, NULL, '18000.00')"
-                ),
-                {"bank_id": bank_id},
-            )
-            # Expense -1200.50 on credit card
-            conn.execute(
-                text(
-                    "INSERT INTO transactions "
-                    "(transaction_type, account_id, to_account_id, amount) "
-                    "VALUES ('expense', :card_id, NULL, '1200.50')"
-                ),
-                {"card_id": card_id},
-            )
-            # Transfer 500.25 from bank to credit card
-            conn.execute(
-                text(
-                    "INSERT INTO transactions "
-                    "(transaction_type, account_id, to_account_id, amount) "
-                    "VALUES ('transfer', :bank_id, :card_id, '500.25')"
-                ),
-                {"bank_id": bank_id, "card_id": card_id},
-            )
-    finally:
-        engine.dispose()
+def _seed_sample_transactions(client: TestClient, bank_id: int, card_id: int) -> None:
+    expense_cats = client.get("/api/v1/categories", params={"category_type": "expense"}).json()
+    income_cats = client.get("/api/v1/categories", params={"category_type": "income"}).json()
+    dining_id = next(c["id"] for c in expense_cats if c["name"] == "餐飲")
+    salary_id = next(c["id"] for c in income_cats if c["name"] == "薪資")
+
+    # Income +18000.00 to bank
+    assert (
+        client.post(
+            "/api/v1/transactions",
+            json={
+                "transaction_type": "income",
+                "account_id": bank_id,
+                "category_id": salary_id,
+                "amount": "18000.00",
+            },
+        ).status_code
+        == 201
+    )
+    # Expense -1200.50 on credit card
+    assert (
+        client.post(
+            "/api/v1/transactions",
+            json={
+                "transaction_type": "expense",
+                "account_id": card_id,
+                "category_id": dining_id,
+                "amount": "1200.50",
+            },
+        ).status_code
+        == 201
+    )
+    # Transfer 500.25 from bank to credit card
+    assert (
+        client.post(
+            "/api/v1/transactions",
+            json={
+                "transaction_type": "transfer",
+                "account_id": bank_id,
+                "to_account_id": card_id,
+                "amount": "500.25",
+            },
+        ).status_code
+        == 201
+    )
 
 
 def test_accounts_crud_and_default_promotion(client: TestClient) -> None:
@@ -132,7 +129,7 @@ def test_accounts_crud_and_default_promotion(client: TestClient) -> None:
     assert del_resp.status_code == 204
 
 
-def test_account_live_balance_and_archive_protection(client: TestClient, test_db_url: str) -> None:
+def test_account_live_balance_and_archive_protection(client: TestClient) -> None:
     bank = client.post(
         "/api/v1/accounts",
         json={"name": "銀行戶口", "account_type": "bank", "initial_balance": "1000.00"},
@@ -142,7 +139,7 @@ def test_account_live_balance_and_archive_protection(client: TestClient, test_db
         json={"name": "信用卡", "account_type": "credit_card", "initial_balance": "0.00"},
     ).json()
 
-    _seed_transactions_table(test_db_url, bank_id=bank["id"], card_id=card["id"])
+    _seed_sample_transactions(client, bank_id=bank["id"], card_id=card["id"])
 
     # Bank: 1000.00 + 18000.00 - 500.25 = 18499.75
     bank_live = client.get(f"/api/v1/accounts/{bank['id']}").json()

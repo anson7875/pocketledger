@@ -1,10 +1,10 @@
 """SQLAlchemy ORM models for PocketLedger."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import StrEnum
 
-from sqlalchemy import Boolean, DateTime, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pocketledger.db.base import Base
@@ -77,6 +77,49 @@ class Category(Base):
     category_type: Mapped[str] = mapped_column(String(20), nullable=False)
     is_system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_archived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now, onupdate=_utc_now
+    )
+
+
+class TransactionType(StrEnum):
+    """Supported personal Transaction classifications."""
+
+    EXPENSE = "expense"
+    INCOME = "income"
+    TRANSFER = "transfer"
+
+
+TRANSACTION_TYPE_LABELS: dict[TransactionType, str] = {
+    TransactionType.EXPENSE: "支出",
+    TransactionType.INCOME: "收入",
+    TransactionType.TRANSFER: "轉帳",
+}
+
+
+class Transaction(Base):
+    """A recorded personal financial movement of type Expense, Income, or Transfer."""
+
+    __tablename__ = "transactions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    transaction_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    account_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    to_account_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    category_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("categories.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    amount: Mapped[Decimal] = mapped_column(DecimalString(), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="HKD")
+    occurred_on: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    note: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utc_now
     )

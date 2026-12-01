@@ -1,0 +1,379 @@
+<section id="transactions-panel" class="space-y-4">
+  {% if tx_flash_error %}
+  <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700" role="alert">
+    {{ tx_flash_error }}
+  </div>
+  {% elif tx_flash_message %}
+  <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-700" role="status">
+    {{ tx_flash_message }}
+  </div>
+  {% endif %}
+
+  <!-- Month Switcher & Filters -->
+  <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+    <div class="flex items-center justify-between">
+      <a
+        href="/transactions?month={{ prev_month }}"
+        class="rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+      >
+        ← 上月
+      </a>
+      <span class="text-sm font-bold text-slate-900">{{ selected_month }}</span>
+      <a
+        href="/transactions?month={{ next_month }}"
+        class="rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+      >
+        下月 →
+      </a>
+    </div>
+
+    <form
+      hx-get="/transactions/panel"
+      hx-target="#transactions-panel"
+      hx-swap="outerHTML"
+      class="mt-3 grid grid-cols-3 gap-2"
+    >
+      <input type="hidden" name="month" value="{{ selected_month }}" />
+      <select
+        name="transaction_type"
+        hx-get="/transactions/panel"
+        hx-target="#transactions-panel"
+        hx-swap="outerHTML"
+        hx-include="closest form"
+        class="rounded-xl border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+      >
+        <option value="">全部類型</option>
+        {% for t in transaction_types %}
+        <option value="{{ t.value }}" {{ 'selected' if selected_type == t.value else '' }}>
+          {{ transaction_type_labels[t] }}
+        </option>
+        {% endfor %}
+      </select>
+
+      <select
+        name="category_id"
+        hx-get="/transactions/panel"
+        hx-target="#transactions-panel"
+        hx-swap="outerHTML"
+        hx-include="closest form"
+        class="rounded-xl border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+      >
+        <option value="">全部分類</option>
+        {% for cat in all_categories %}
+        <option value="{{ cat.id }}" {{ 'selected' if selected_category_id == cat.id else '' }}>
+          {{ cat.name }} ({{ '支' if cat.category_type == 'expense' else '收' }})
+        </option>
+        {% endfor %}
+      </select>
+
+      <select
+        name="account_id"
+        hx-get="/transactions/panel"
+        hx-target="#transactions-panel"
+        hx-swap="outerHTML"
+        hx-include="closest form"
+        class="rounded-xl border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+      >
+        <option value="">全部帳戶</option>
+        {% for acct in active_accounts %}
+        <option value="{{ acct.id }}" {{ 'selected' if selected_account_id == acct.id else '' }}>
+          {{ acct.name }}
+        </option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <!-- Create Transaction Form -->
+  {% if active_accounts %}
+  <form
+    hx-post="/transactions/create"
+    hx-target="#transactions-panel"
+    hx-swap="outerHTML"
+    class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"
+  >
+    <input type="hidden" name="filter_month" value="{{ selected_month }}" />
+    <input type="hidden" name="filter_type" value="{{ selected_type }}" />
+    <input type="hidden" name="filter_category_id" value="{{ selected_category_id or '' }}" />
+    <input type="hidden" name="filter_account_id" value="{{ selected_account_id or '' }}" />
+
+    <h2 class="text-sm font-bold text-slate-900">新增交易</h2>
+
+    <div class="mt-3 space-y-2.5">
+      <div class="grid grid-cols-2 gap-2">
+        <select
+          name="transaction_type"
+          onchange="toggleTxFields(this.closest('form'))"
+          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+        >
+          {% for t in transaction_types %}
+          <option value="{{ t.value }}">{{ transaction_type_labels[t] }}</option>
+          {% endfor %}
+        </select>
+
+        <input
+          type="text"
+          inputmode="decimal"
+          name="amount"
+          required
+          placeholder="金額（例：120.00）"
+          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+        />
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <select
+          name="account_id"
+          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+        >
+          {% for acct in active_accounts %}
+          <option value="{{ acct.id }}" {{ 'selected' if acct.is_default else '' }}>
+            {{ acct.name }}
+          </option>
+          {% endfor %}
+        </select>
+
+        <div data-role="category-field">
+          <select
+            name="category_id"
+            class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+          >
+            <optgroup label="支出分類">
+              {% for cat in expense_categories %}
+              <option value="{{ cat.id }}">{{ cat.name }}</option>
+              {% endfor %}
+            </optgroup>
+            <optgroup label="收入分類">
+              {% for cat in income_categories %}
+              <option value="{{ cat.id }}">{{ cat.name }}</option>
+              {% endfor %}
+            </optgroup>
+          </select>
+        </div>
+
+        <div data-role="to-account-field" class="hidden">
+          <select
+            name="to_account_id"
+            class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+          >
+            <option value="">選擇轉入帳戶</option>
+            {% for acct in active_accounts %}
+            <option value="{{ acct.id }}">{{ acct.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <input
+          type="date"
+          name="occurred_on"
+          value="{{ today_iso }}"
+          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+        />
+        <input
+          type="text"
+          name="note"
+          maxlength="200"
+          placeholder="備註（選填）"
+          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+        />
+      </div>
+
+      <button
+        type="submit"
+        class="w-full rounded-xl bg-emerald-500 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600"
+      >
+        儲存交易
+      </button>
+    </div>
+  </form>
+  {% else %}
+  <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-center">
+    <p class="text-xs text-slate-600">請先建立至少一個帳戶再開始記帳。</p>
+    <a href="/accounts" class="mt-2 inline-block text-xs font-semibold text-emerald-600">
+      前往新增帳戶 →
+    </a>
+  </div>
+  {% endif %}
+
+  <!-- Transaction List -->
+  <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm font-bold text-slate-900">明細列表</h2>
+      <span class="text-xs text-slate-400">共 {{ transactions | length }} 筆</span>
+    </div>
+
+    {% if transactions %}
+    <ul class="mt-3 divide-y divide-slate-100">
+      {% for tx in transactions %}
+      <li class="py-3 first:pt-1 last:pb-1">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="truncate text-sm font-semibold text-slate-900">
+                {{ tx.note or (tx.category_name if tx.category_name else '帳戶轉帳') }}
+              </span>
+              <span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                {{ transaction_type_labels[tx.transaction_type] }}
+              </span>
+            </div>
+            <p class="mt-0.5 text-[11px] text-slate-400">
+              {% if tx.transaction_type.value == 'transfer' %}
+              {{ tx.account_name }} → {{ tx.to_account_name }} · {{ tx.occurred_on }}
+              {% else %}
+              {{ tx.category_name }} · {{ tx.account_name }} · {{ tx.occurred_on }}
+              {% endif %}
+            </p>
+          </div>
+
+          <p class="shrink-0 text-sm font-bold tabular-nums {{ 'text-emerald-600' if tx.transaction_type.value == 'income' else ('text-rose-500' if tx.transaction_type.value == 'expense' else 'text-slate-700') }}">
+            {% if tx.transaction_type.value == 'income' %}+{% elif tx.transaction_type.value == 'expense' %}-{% endif %}{{ format_money(tx.amount, tx.currency) }}
+          </p>
+        </div>
+
+        <div class="mt-2 flex items-center justify-between">
+          <details class="flex-1">
+            <summary class="cursor-pointer text-[11px] font-medium text-slate-500 hover:text-slate-800">
+              編輯
+            </summary>
+            <form
+              hx-post="/transactions/{{ tx.id }}/edit"
+              hx-target="#transactions-panel"
+              hx-swap="outerHTML"
+              class="mt-2 space-y-2 rounded-xl bg-slate-50 p-3"
+            >
+              <input type="hidden" name="filter_month" value="{{ selected_month }}" />
+              <input type="hidden" name="filter_type" value="{{ selected_type }}" />
+              <input type="hidden" name="filter_category_id" value="{{ selected_category_id or '' }}" />
+              <input type="hidden" name="filter_account_id" value="{{ selected_account_id or '' }}" />
+
+              <div class="grid grid-cols-2 gap-2">
+                <select
+                  name="transaction_type"
+                  onchange="toggleTxFields(this.closest('form'))"
+                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  {% for t in transaction_types %}
+                  <option value="{{ t.value }}" {{ 'selected' if tx.transaction_type == t else '' }}>
+                    {{ transaction_type_labels[t] }}
+                  </option>
+                  {% endfor %}
+                </select>
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  name="amount"
+                  value="{{ tx.amount }}"
+                  required
+                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <select
+                  name="account_id"
+                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  {% for acct in active_accounts %}
+                  <option value="{{ acct.id }}" {{ 'selected' if tx.account_id == acct.id else '' }}>
+                    {{ acct.name }}
+                  </option>
+                  {% endfor %}
+                </select>
+
+                <div data-role="category-field" class="{{ 'hidden' if tx.transaction_type.value == 'transfer' else '' }}">
+                  <select
+                    name="category_id"
+                    class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    {% for cat in all_categories %}
+                    <option value="{{ cat.id }}" {{ 'selected' if tx.category_id == cat.id else '' }}>
+                      {{ cat.name }} ({{ '支' if cat.category_type == 'expense' else '收' }})
+                    </option>
+                    {% endfor %}
+                  </select>
+                </div>
+
+                <div data-role="to-account-field" class="{{ '' if tx.transaction_type.value == 'transfer' else 'hidden' }}">
+                  <select
+                    name="to_account_id"
+                    class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    <option value="">選擇轉入帳戶</option>
+                    {% for acct in active_accounts %}
+                    <option value="{{ acct.id }}" {{ 'selected' if tx.to_account_id == acct.id else '' }}>
+                      {{ acct.name }}
+                    </option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <input
+                  type="date"
+                  name="occurred_on"
+                  value="{{ tx.occurred_on }}"
+                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <input
+                  type="text"
+                  name="note"
+                  value="{{ tx.note }}"
+                  maxlength="200"
+                  placeholder="備註"
+                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                />
+              </div>
+
+              <button
+                type="submit"
+                class="w-full rounded-lg bg-slate-800 py-1.5 text-xs font-semibold text-white hover:bg-slate-900"
+              >
+                儲存變更
+              </button>
+            </form>
+          </details>
+
+          <form
+            hx-post="/transactions/{{ tx.id }}/delete"
+            hx-target="#transactions-panel"
+            hx-swap="outerHTML"
+            class="ml-3 shrink-0"
+          >
+            <input type="hidden" name="filter_month" value="{{ selected_month }}" />
+            <input type="hidden" name="filter_type" value="{{ selected_type }}" />
+            <input type="hidden" name="filter_category_id" value="{{ selected_category_id or '' }}" />
+            <input type="hidden" name="filter_account_id" value="{{ selected_account_id or '' }}" />
+            <button
+              type="submit"
+              class="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-medium text-rose-600 hover:bg-rose-50"
+            >
+              刪除
+            </button>
+          </form>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mt-3 rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500">
+      此條件下沒有符合的交易紀錄。
+    </p>
+    {% endif %}
+  </div>
+
+  <script>
+    function toggleTxFields(form) {
+      if (!form) return;
+      const typeSelect = form.querySelector('select[name="transaction_type"]');
+      const catBox = form.querySelector('[data-role="category-field"]');
+      const toBox = form.querySelector('[data-role="to-account-field"]');
+      if (!typeSelect || !catBox || !toBox) return;
+      const isTransfer = typeSelect.value === "transfer";
+      catBox.classList.toggle("hidden", isTransfer);
+      toBox.classList.toggle("hidden", !isTransfer);
+    }
+  </script>
+</section>

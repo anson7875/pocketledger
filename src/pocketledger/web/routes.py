@@ -9,6 +9,7 @@ from fastapi.templating import Jinja2Templates
 
 from pocketledger.config import Settings
 from pocketledger.web.accounts import router as accounts_router
+from pocketledger.web.transactions import router as transactions_router
 
 PACKAGE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = PACKAGE_DIR / "templates"
@@ -16,6 +17,7 @@ STATIC_DIR = PACKAGE_DIR / "static"
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 router = APIRouter(include_in_schema=False)
+router.include_router(transactions_router)
 router.include_router(accounts_router)
 
 
@@ -26,26 +28,6 @@ def _base_context(request: Request, active_tab: str, page_title: str) -> dict[st
         "page_title": page_title,
         "default_currency": settings.default_currency,
     }
-
-
-@router.get("/", response_class=HTMLResponse)
-def overview_page(request: Request) -> HTMLResponse:
-    """Render the Monthly Overview PWA tab."""
-    return templates.TemplateResponse(
-        request,
-        "overview.html",
-        context=_base_context(request, active_tab="overview", page_title="本月總覽"),
-    )
-
-
-@router.get("/transactions", response_class=HTMLResponse)
-def transactions_page(request: Request) -> HTMLResponse:
-    """Render the Transactions browser PWA tab."""
-    return templates.TemplateResponse(
-        request,
-        "transactions.html",
-        context=_base_context(request, active_tab="transactions", page_title="交易紀錄"),
-    )
 
 
 @router.get("/groups", response_class=HTMLResponse)

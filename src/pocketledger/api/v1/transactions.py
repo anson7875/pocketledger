@@ -1,0 +1,139 @@
+"""Transactions JSON REST API endpoints."""
+
+from typing import Annotated, NoReturn
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy.orm import Session
+
+from pocketledger.db.models import TransactionType
+from pocketledger.db.session import get_db
+from pocketledger.domain.errors import ConflictError, DomainError, NotFoundError, ValidationError
+from pocketledger.schemas.transactions import (
+    TransactionCreate,
+    TransactionResponse,
+    TransactionUpdate,
+)
+from pocketledger.services import transactions as tx_service
+
+router = APIRouter(prefix="/transactions", tags=["transactions"])
+
+
+def _raise_http_error(exc: DomainError) -> NoReturn:
+    if isinstance(exc, NotFoundError):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    if isinstance(exc, ConflictError):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    if isinstance(exc, ValidationError):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.get("", response_model=list[TransactionResponse], summary="List personal transactions")
+def list_transactions_endpoint(
+    db: Annotated[Session, Depends(get_db)],
+    month: Annotated[str | None, Query()] = None,
+    transaction_type: Annotated[TransactionType | None, Query()] = None,
+    category_id: Annotated[int | None, Query()] = None,
+    account_id: Annotated[int | None, Query()] = None,
+) -> list[TransactionResponse]:
+    """List personal Transactions filtered by month, type, Category, and Account."""
+    try:
+        rows = tx_service.list_transactions(
+            db,
+            month=month,
+            transaction_type=transaction_type,
+            category_id=category_id,
+            account_id=account_id,
+        )
+    except DomainError as exc:
+        _raise_http_error(exc)
+    return [TransactionResponse.model_validate(item) for item in rows]
+
+
+@router.post(
+    "",
+    response_model=TransactionResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a personal transaction",
+)
+def create_transaction_endpoint(
+    payload: TransactionCreate,
+    db: Annotated[Session, Depends(get_db)],
+) -> TransactionResponse:
+    """Create an Expense, Income, or Transfer Transaction."""
+    try:
+        created = tx_service.create_transaction(
+            db,
+            transaction_type=payload.transaction_type,
+            account_id=payload.account_id,
+            to_account_id=payload.to_account_id,
+            category_id=payload.category_id,
+            amount=payload.amount,
+            occurred_on=payload.occurred_on,
+            note=payload.note,
+        )
+    except DomainError as exc:
+        _raise_http_error(exc)
+    return TransactionResponse.model_validate(created)
+
+
+@router.get(
+    "/{transaction_id}",
+    response_model=TransactionResponse,
+    summary="Get a single transaction",
+)
+def get_transaction_endpoint(
+    transaction_id: int,
+    db: Annotated[Session, Depends(get_db)],
+) -> TransactionResponse:
+    """Fetch a single Transaction by ID."""
+    try:
+        item = tx_service.get_transaction(db, transaction_id)
+    except DomainError as exc:
+        _raise_http_error(exc)
+    return TransactionResponse.model_validate(item)
+
+
+@router.patch(
+    "/{transaction_id}",
+    response_model=TransactionResponse,
+    summary="Update a transaction",
+)
+def update_transaction_endpoint(
+    transaction_id: int,
+    payload: TransactionUpdate,
+    db: Annotated[Session, Depends(get_db)],
+) -> TransactionResponse:
+    """Update an existing Transaction."""
+    try:
+        updated = tx_service.update_transaction(
+            db,
+            transaction_id,
+            transaction_type=payload.transaction_type,
+            account_id=payload.account_id,
+            to_account_id=payload.to_account_id,
+            category_id=payload.category_id,
+            amount=payload.amount,
+            occurred_on=payload.occurred_on,
+            note=payload.note,
+        )
+    except DomainError as exc:
+        _raise_http_error(exc)
+    return TransactionResponse.model_validate(updated)
+
+
+@router.delete(
+    "/{transaction_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a transaction",
+)
+def delete_transaction_endpoint(
+    transaction_id: int,
+    db: Annotated[Session, Depends(get_db)],
+) -> Response:
+    """Delete a personal Transaction by ID."""
+    try:
+        tx_service.delete_transaction(db, transaction_id)
+    except DomainError as exc:
+        _raise_http_error(exc)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

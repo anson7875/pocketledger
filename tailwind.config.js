@@ -2,7 +2,8 @@
 module.exports = {
   content: [
     "./src/pocketledger/templates/**/*.html",
-    "./src/pocketledger/web/**/*.py"
+    "./src/pocketledger/web/**/*.py",
+    "./src/pocketledger/static/js/**/*.js"
   ],
   theme: {
     extend: {}

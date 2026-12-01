@@ -3,12 +3,11 @@
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from typing import cast
 
-from sqlalchemy import inspect, select, text, update
+from sqlalchemy import func, inspect, or_, select, update
 from sqlalchemy.orm import Session
 
-from pocketledger.db.models import Account, AccountType
+from pocketledger.db.models import Account, AccountType, Transaction, TransactionType
 from pocketledger.domain.balances import calculate_account_balance
 from pocketledger.domain.errors import (
     ConflictError,
@@ -53,19 +52,23 @@ def _compute_flows_by_account(db: Session) -> dict[int, tuple[Decimal, Decimal]]
             bucket[1] += amount
 
     rows = db.execute(
-        text("SELECT transaction_type, account_id, to_account_id, amount FROM transactions")
+        select(
+            Transaction.transaction_type,
+            Transaction.account_id,
+            Transaction.to_account_id,
+            Transaction.amount,
+        )
     ).all()
     for tx_type, account_id, to_account_id, raw_amount in rows:
-        amount = quantize_money(str(raw_amount))
-        src_id = cast(int, account_id)
-        if tx_type == "income":
-            _add_flow(src_id, True, amount)
-        elif tx_type == "expense":
-            _add_flow(src_id, False, amount)
-        elif tx_type == "transfer":
-            _add_flow(src_id, False, amount)
+        amount = quantize_money(raw_amount)
+        if tx_type == TransactionType.INCOME.value:
+            _add_flow(account_id, True, amount)
+        elif tx_type == TransactionType.EXPENSE.value:
+            _add_flow(account_id, False, amount)
+        elif tx_type == TransactionType.TRANSFER.value:
+            _add_flow(account_id, False, amount)
             if to_account_id is not None:
-                _add_flow(cast(int, to_account_id), True, amount)
+                _add_flow(to_account_id, True, amount)
 
     return {aid: (vals[0], vals[1]) for aid, vals in flows.items()}
 
@@ -74,16 +77,16 @@ def count_account_transactions(db: Session, account_id: int) -> int:
     """Return how many transactions reference this Account as source or destination."""
     if not _has_transactions_table(db):
         return 0
-    result = cast(
-        int,
-        db.execute(
-            text(
-                "SELECT COUNT(*) FROM transactions "
-                "WHERE account_id = :account_id OR to_account_id = :account_id"
-            ),
-            {"account_id": account_id},
-        ).scalar_one(),
-    )
+    result = db.execute(
+        select(func.count())
+        .select_from(Transaction)
+        .where(
+            or_(
+                Transaction.account_id == account_id,
+                Transaction.to_account_id == account_id,
+            )
+        )
+    ).scalar_one()
     return int(result)
 
 

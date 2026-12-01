@@ -1,11 +1,9 @@
 """Application service layer for Category management and default seeding."""
 
-from typing import cast
-
-from sqlalchemy import inspect, select, text
+from sqlalchemy import func, inspect, select
 from sqlalchemy.orm import Session
 
-from pocketledger.db.models import Category, CategoryType
+from pocketledger.db.models import Category, CategoryType, Transaction
 from pocketledger.domain.errors import (
     ConflictError,
     NotFoundError,
@@ -63,13 +61,9 @@ def count_category_transactions(db: Session, category_id: int) -> int:
     """Return how many transactions reference this Category."""
     if not inspect(db.get_bind()).has_table("transactions"):
         return 0
-    result = cast(
-        int,
-        db.execute(
-            text("SELECT COUNT(*) FROM transactions WHERE category_id = :category_id"),
-            {"category_id": category_id},
-        ).scalar_one(),
-    )
+    result = db.execute(
+        select(func.count()).select_from(Transaction).where(Transaction.category_id == category_id)
+    ).scalar_one()
     return int(result)
 
 

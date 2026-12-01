@@ -3,7 +3,6 @@
 import re
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
 
 EXTERNAL_URL_RE = re.compile(r"""(?:src|href)\s*=\s*["']https?://""", re.IGNORECASE)
 
@@ -19,7 +18,7 @@ def test_accounts_page_renders_seeded_categories_and_zero_cdn(client: TestClient
     assert EXTERNAL_URL_RE.search(html) is None
 
 
-def test_accounts_and_categories_htmx_lifecycle(client: TestClient, test_db_url: str) -> None:
+def test_accounts_and_categories_htmx_lifecycle(client: TestClient) -> None:
     # Create two accounts via HTMX form posts
     r1 = client.post(
         "/accounts/create",
@@ -75,33 +74,19 @@ def test_accounts_and_categories_htmx_lifecycle(client: TestClient, test_db_url:
     assert c_edit.status_code == 200
     assert "技術書籍" in c_edit.text
 
-    # Simulate transaction referencing octopus & study category -> delete shows conflict notice
-    engine = create_engine(test_db_url)
-    try:
-        with engine.begin() as conn:
-            conn.execute(
-                text(
-                    """
-                    CREATE TABLE transactions (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        transaction_type VARCHAR(20) NOT NULL,
-                        account_id INTEGER NOT NULL,
-                        to_account_id INTEGER NULL,
-                        category_id INTEGER NULL,
-                        amount VARCHAR(32) NOT NULL
-                    )
-                    """
-                )
-            )
-            conn.execute(
-                text(
-                    "INSERT INTO transactions (transaction_type, account_id, category_id, amount) "
-                    "VALUES ('expense', :aid, :cid, '50.00')"
-                ),
-                {"aid": octopus["id"], "cid": study["id"]},
-            )
-    finally:
-        engine.dispose()
+    # Create real transaction referencing octopus & study category -> delete shows conflict notice
+    assert (
+        client.post(
+            "/api/v1/transactions",
+            json={
+                "transaction_type": "expense",
+                "account_id": octopus["id"],
+                "category_id": study["id"],
+                "amount": "50.00",
+            },
+        ).status_code
+        == 201
+    )
 
     del_acc = client.post(f"/accounts/{octopus['id']}/delete")
     assert del_acc.status_code == 200

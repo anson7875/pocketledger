@@ -1,7 +1,7 @@
 """Integration tests for /api/v1/categories, seeding, and archive protection."""
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from pocketledger.services.categories import (
@@ -78,38 +78,26 @@ def test_category_crud_rename_archive_and_delete(client: TestClient) -> None:
     assert del_resp.status_code == 204
 
 
-def test_category_referenced_by_transaction_cannot_be_deleted(
-    client: TestClient, test_db_url: str
-) -> None:
+def test_category_referenced_by_transaction_cannot_be_deleted(client: TestClient) -> None:
+    account = client.post(
+        "/api/v1/accounts",
+        json={"name": "現金", "account_type": "cash", "initial_balance": "500.00"},
+    ).json()
     categories = client.get("/api/v1/categories", params={"category_type": "expense"}).json()
     dining = next(item for item in categories if item["name"] == "餐飲")
 
-    engine = create_engine(test_db_url)
-    try:
-        with engine.begin() as conn:
-            conn.execute(
-                text(
-                    """
-                    CREATE TABLE transactions (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        transaction_type VARCHAR(20) NOT NULL,
-                        account_id INTEGER NOT NULL,
-                        to_account_id INTEGER NULL,
-                        category_id INTEGER NULL,
-                        amount VARCHAR(32) NOT NULL
-                    )
-                    """
-                )
-            )
-            conn.execute(
-                text(
-                    "INSERT INTO transactions (transaction_type, account_id, category_id, amount) "
-                    "VALUES ('expense', 1, :cat_id, '65.00')"
-                ),
-                {"cat_id": dining["id"]},
-            )
-    finally:
-        engine.dispose()
+    assert (
+        client.post(
+            "/api/v1/transactions",
+            json={
+                "transaction_type": "expense",
+                "account_id": account["id"],
+                "category_id": dining["id"],
+                "amount": "65.00",
+            },
+        ).status_code
+        == 201
+    )
 
     del_resp = client.delete(f"/api/v1/categories/{dining['id']}")
     assert del_resp.status_code == 409
