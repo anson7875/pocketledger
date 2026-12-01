@@ -78,3 +78,36 @@ class TransactionResponse(BaseModel):
     @field_serializer("amount")
     def serialize_amount(self, value: Decimal) -> str:
         return str(quantize_money(value))
+
+
+class QuickParseRequest(BaseModel):
+    """Request payload for Quick Entry text preview parsing."""
+
+    text: str
+
+
+class QuickEntryRequest(BaseModel):
+    """Request payload for creating a Transaction from Quick Entry shorthand."""
+
+    text: str
+    occurred_on: date | None = None
+
+
+class QuickParseResponse(BaseModel):
+    """Resolved preview payload for Quick Entry shorthand."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    transaction_type: TransactionType
+    amount: Decimal
+    currency: str
+    note: str
+    category_name: str
+    category_id: int | None
+    category_will_be_created: bool
+    account_id: int
+    account_name: str
+
+    @field_serializer("amount")
+    def serialize_amount(self, value: Decimal) -> str:
+        return str(quantize_money(value))

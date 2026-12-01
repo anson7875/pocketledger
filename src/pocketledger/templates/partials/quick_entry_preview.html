@@ -1,0 +1,33 @@
+{% if preview_error %}
+<div class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+  {{ preview_error }}
+</div>
+{% elif preview %}
+<div class="flex flex-wrap items-center gap-1.5">
+  <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ 'bg-emerald-50 text-emerald-700' if preview.transaction_type.value == 'income' else 'bg-rose-50 text-rose-600' }}">
+    {{ transaction_type_labels[preview.transaction_type] }}
+  </span>
+  <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-800">
+    {{ format_money(preview.amount, preview.currency) }}
+  </span>
+  <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+    #{{ preview.category_name }}
+    {% if preview.category_will_be_created %}
+    <span class="ml-0.5 text-[10px] font-semibold text-emerald-600">(將自動建立)</span>
+    {% endif %}
+  </span>
+  <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+    @{{ preview.account_name }}
+  </span>
+  {% if preview.note %}
+  <span class="rounded-full bg-slate-50 px-2.5 py-1 text-xs text-slate-500">
+    {{ preview.note }}
+  </span>
+  {% endif %}
+</div>
+{% else %}
+<div class="rounded-xl bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
+  <span>支出：<code class="rounded bg-white px-1 py-0.5 text-slate-700">晚餐 240 #餐飲 @現金</code></span>
+  <span class="ml-2">收入：<code class="rounded bg-white px-1 py-0.5 text-emerald-700">+薪水 18000 #薪資</code></span>
+</div>
+{% endif %}

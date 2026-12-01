@@ -9,10 +9,14 @@ from pocketledger.db.models import TransactionType
 from pocketledger.db.session import get_db
 from pocketledger.domain.errors import ConflictError, DomainError, NotFoundError, ValidationError
 from pocketledger.schemas.transactions import (
+    QuickEntryRequest,
+    QuickParseRequest,
+    QuickParseResponse,
     TransactionCreate,
     TransactionResponse,
     TransactionUpdate,
 )
+from pocketledger.services import quick_entry as quick_entry_service
 from pocketledger.services import transactions as tx_service
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
@@ -71,6 +75,43 @@ def create_transaction_endpoint(
             amount=payload.amount,
             occurred_on=payload.occurred_on,
             note=payload.note,
+        )
+    except DomainError as exc:
+        _raise_http_error(exc)
+    return TransactionResponse.model_validate(created)
+
+
+@router.post(
+    "/quick-parse",
+    response_model=QuickParseResponse,
+    summary="Preview parsed Quick Entry text without saving",
+)
+def quick_parse_endpoint(
+    payload: QuickParseRequest,
+    db: Annotated[Session, Depends(get_db)],
+) -> QuickParseResponse:
+    """Parse Quick Entry shorthand and resolve Account and Category without side effects."""
+    try:
+        preview = quick_entry_service.preview_quick_entry(db, payload.text)
+    except DomainError as exc:
+        _raise_http_error(exc)
+    return QuickParseResponse.model_validate(preview)
+
+
+@router.post(
+    "/quick",
+    response_model=TransactionResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a transaction from Quick Entry text",
+)
+def quick_create_endpoint(
+    payload: QuickEntryRequest,
+    db: Annotated[Session, Depends(get_db)],
+) -> TransactionResponse:
+    """Parse Quick Entry shorthand, auto-create unknown #Category, and persist Transaction."""
+    try:
+        created = quick_entry_service.create_quick_entry(
+            db, payload.text, occurred_on=payload.occurred_on
         )
     except DomainError as exc:
         _raise_http_error(exc)

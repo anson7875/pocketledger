@@ -3,6 +3,7 @@
   role="dialog"
   aria-modal="true"
   aria-label="快速記帳"
+  onclick="if (event.target === this) document.getElementById('modal-root').innerHTML = ''"
 >
   <div class="w-full max-w-md rounded-t-3xl bg-white p-5 shadow-2xl">
     <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-slate-200"></div>
@@ -18,22 +19,214 @@
       </button>
     </div>
 
+    <!-- Segmented Mode Toggle -->
     <div class="mt-4 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-center text-xs font-semibold">
-      <span class="rounded-lg bg-white py-2 text-slate-900 shadow-sm">快捷輸入</span>
-      <span class="py-2 text-slate-500">表單輸入</span>
+      <button
+        type="button"
+        id="qe-tab-shorthand"
+        onclick="switchQuickEntryTab('shorthand')"
+        class="rounded-lg bg-white py-2 text-slate-900 shadow-sm transition"
+      >
+        快捷輸入
+      </button>
+      <button
+        type="button"
+        id="qe-tab-form"
+        onclick="switchQuickEntryTab('form')"
+        class="rounded-lg py-2 text-slate-500 transition"
+      >
+        表單輸入
+      </button>
     </div>
 
-    <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
-      <p class="font-medium text-slate-800">支援單手語法（即將啟用）：</p>
-      <p class="mt-1">例如：<code class="rounded bg-white px-1.5 py-0.5 text-emerald-700">晚餐 240 #餐飲 @現金</code></p>
+    {% if not active_accounts %}
+    <div class="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center">
+      <p class="text-xs text-slate-600">尚未建立任何可用帳戶，請先新增帳戶後再記帳。</p>
+      <a href="/accounts" class="mt-2 inline-block text-xs font-semibold text-emerald-600">
+        前往新增帳戶 →
+      </a>
     </div>
+    {% else %}
 
-    <button
-      type="button"
-      onclick="document.getElementById('modal-root').innerHTML = ''"
-      class="mt-4 w-full rounded-xl bg-emerald-500 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-600"
+    <!-- Shorthand Quick Entry Panel -->
+    <form
+      id="qe-panel-shorthand"
+      hx-post="/quick-entry/submit"
+      hx-target="#quick-entry-feedback"
+      hx-swap="innerHTML"
+      class="mt-4 space-y-3"
     >
-      知道了
-    </button>
+      <div id="quick-entry-feedback"></div>
+
+      <div>
+        <input
+          type="text"
+          name="text"
+          autocomplete="off"
+          autofocus
+          placeholder="晚餐 240 #餐飲 @{{ default_account_name or '現金' }}"
+          hx-post="/partials/quick-entry-preview"
+          hx-trigger="input changed delay:180ms"
+          hx-target="#quick-entry-preview"
+          hx-swap="innerHTML"
+          class="w-full rounded-xl border-2 border-emerald-400 bg-white px-3.5 py-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+        />
+      </div>
+
+      <div id="quick-entry-preview">
+        {% include "partials/quick_entry_preview.html" %}
+      </div>
+
+      <div class="flex items-center justify-between gap-2 text-xs text-slate-500">
+        <span>日期</span>
+        <input
+          type="date"
+          name="occurred_on"
+          value="{{ today_iso }}"
+          class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-800"
+        />
+      </div>
+
+      <button
+        type="submit"
+        class="w-full rounded-xl bg-emerald-500 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-600 active:scale-[0.99]"
+      >
+        立即記帳
+      </button>
+    </form>
+
+    <!-- Structured Form Panel -->
+    <form
+      id="qe-panel-form"
+      hx-post="/quick-entry/form-submit"
+      hx-target="#quick-entry-form-feedback"
+      hx-swap="innerHTML"
+      class="mt-4 hidden space-y-2.5"
+    >
+      <div id="quick-entry-form-feedback"></div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <select
+          name="transaction_type"
+          onchange="toggleQuickModalTxFields(this.closest('form'))"
+          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+        >
+          {% for t in transaction_types %}
+          <option value="{{ t.value }}">{{ transaction_type_labels[t] }}</option>
+          {% endfor %}
+        </select>
+
+        <input
+          type="text"
+          inputmode="decimal"
+          name="amount"
+          required
+          placeholder="金額（例：240）"
+          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+        />
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <select
+          name="account_id"
+          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+        >
+          {% for acct in active_accounts %}
+          <option value="{{ acct.id }}" {{ 'selected' if acct.is_default else '' }}>
+            {{ acct.name }}
+          </option>
+          {% endfor %}
+        </select>
+
+        <div data-role="category-field">
+          <select
+            name="category_id"
+            class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+          >
+            <optgroup label="支出分類">
+              {% for cat in expense_categories %}
+              <option value="{{ cat.id }}">{{ cat.name }}</option>
+              {% endfor %}
+            </optgroup>
+            <optgroup label="收入分類">
+              {% for cat in income_categories %}
+              <option value="{{ cat.id }}">{{ cat.name }}</option>
+              {% endfor %}
+            </optgroup>
+          </select>
+        </div>
+
+        <div data-role="to-account-field" class="hidden">
+          <select
+            name="to_account_id"
+            class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+          >
+            <option value="">選擇轉入帳戶</option>
+            {% for acct in active_accounts %}
+            <option value="{{ acct.id }}">{{ acct.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <input
+          type="date"
+          name="occurred_on"
+          value="{{ today_iso }}"
+          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+        />
+        <input
+          type="text"
+          name="note"
+          maxlength="200"
+          placeholder="備註（選填）"
+          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+        />
+      </div>
+
+      <button
+        type="submit"
+        class="w-full rounded-xl bg-emerald-500 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-600 active:scale-[0.99]"
+      >
+        儲存交易
+      </button>
+    </form>
+    {% endif %}
   </div>
+
+  <script>
+    function switchQuickEntryTab(mode) {
+      const shortBtn = document.getElementById("qe-tab-shorthand");
+      const formBtn = document.getElementById("qe-tab-form");
+      const shortPanel = document.getElementById("qe-panel-shorthand");
+      const formPanel = document.getElementById("qe-panel-form");
+      if (!shortBtn || !formBtn || !shortPanel || !formPanel) return;
+
+      const isShort = mode === "shorthand";
+      shortPanel.classList.toggle("hidden", !isShort);
+      formPanel.classList.toggle("hidden", isShort);
+
+      shortBtn.classList.toggle("bg-white", isShort);
+      shortBtn.classList.toggle("text-slate-900", isShort);
+      shortBtn.classList.toggle("shadow-sm", isShort);
+      shortBtn.classList.toggle("text-slate-500", !isShort);
+
+      formBtn.classList.toggle("bg-white", !isShort);
+      formBtn.classList.toggle("text-slate-900", !isShort);
+      formBtn.classList.toggle("shadow-sm", !isShort);
+      formBtn.classList.toggle("text-slate-500", isShort);
+    }
+
+    function toggleQuickModalTxFields(form) {
+      if (!form) return;
+      const typeSelect = form.querySelector('select[name="transaction_type"]');
+      const catBox = form.querySelector('[data-role="category-field"]');
+      const toBox = form.querySelector('[data-role="to-account-field"]');
+      if (!typeSelect || !catBox || !toBox) return;
+      const isTransfer = typeSelect.value === "transfer";
+      catBox.classList.toggle("hidden", isTransfer);
+      toBox.classList.toggle("hidden", !isTransfer);
+    }
+  </script>
 </div>
