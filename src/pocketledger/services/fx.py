@@ -2,6 +2,7 @@
 
 import http.client
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -23,6 +24,8 @@ from pocketledger.domain.fx import (
 
 _PUBLIC_ER_API_HOST = "open.er-api.com"
 _PUBLIC_ER_API_PATH = "/v6/latest/{base_currency}"
+_COINBASE_API_HOST = "api.coinbase.com"
+_COINBASE_API_PATH = "/v2/exchange-rates?currency={base_currency}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +103,87 @@ class OpenErApiFetcher:
             raise ValidationError("外部匯率回應中沒有可用的貨幣匯率。")
 
         return date.today(), rates_to_base
+
+
+def _invert_rates_map(raw_rates: dict[object, object], *, norm_base: str) -> dict[str, Decimal]:
+    rates_to_base: dict[str, Decimal] = {}
+    for code, val in raw_rates.items():
+        if not isinstance(code, str) or code.upper() not in SUPPORTED_CURRENCY_CODES:
+            continue
+        if code.upper() == norm_base or isinstance(val, bool) or val is None:
+            continue
+        try:
+            per_base = quantize_rate(val if isinstance(val, Decimal | int | str) else str(val))
+            # Provider returns 1 base = X foreign; invert to store 1 foreign = Y base
+            rates_to_base[code.upper()] = quantize_rate(ONE_RATE / per_base)
+        except (TypeError, ValueError, ZeroDivisionError):
+            continue
+    return rates_to_base
+
+
+class CoinbaseFxFetcher:
+    """Primary real-time FX fetcher using Coinbase v2 exchange-rates (zero PII, zero API key)."""
+
+    def __init__(self, *, timeout_seconds: float = 5.0) -> None:
+        self._timeout = timeout_seconds
+
+    def fetch_rates_to_base(self, base_currency: str) -> tuple[date, dict[str, Decimal]]:
+        norm_base = normalize_currency(base_currency)
+        path = _COINBASE_API_PATH.format(base_currency=norm_base)
+        conn: http.client.HTTPSConnection | None = None
+        try:
+            conn = http.client.HTTPSConnection(_COINBASE_API_HOST, timeout=self._timeout)
+            conn.request("GET", path, headers={"User-Agent": "PocketLedger/0.1"})
+            resp = conn.getresponse()
+            if resp.status != 200:
+                raise ValidationError(f"即時匯率服務回應異常（HTTP {resp.status}）。")
+            raw_text = resp.read().decode("utf-8")
+        except ValidationError:
+            raise
+        except (http.client.HTTPException, TimeoutError, OSError, UnicodeDecodeError) as exc:
+            raise ValidationError("無法連線取得即時匯率，將改用備援或快取匯率。") from exc
+        finally:
+            if conn is not None:
+                conn.close()
+
+        try:
+            payload = json.loads(raw_text, parse_float=Decimal)
+        except json.JSONDecodeError as exc:
+            raise ValidationError("即時匯率回應格式無效。") from exc
+
+        data = payload.get("data") if isinstance(payload, dict) else None
+        raw_rates = data.get("rates") if isinstance(data, dict) else None
+        if not isinstance(raw_rates, dict):
+            raise ValidationError("即時匯率回應缺少有效 rates 欄位。")
+
+        rates_to_base = _invert_rates_map(raw_rates, norm_base=norm_base)
+        if not rates_to_base:
+            raise ValidationError("即時匯率回應中沒有可用的貨幣匯率。")
+
+        return date.today(), rates_to_base
+
+
+class FallbackFxFetcher:
+    """Try multiple FX fetchers in order and return the first successful snapshot."""
+
+    def __init__(self, fetchers: Sequence[FxRateFetcher]) -> None:
+        if not fetchers:
+            raise ValueError("FallbackFxFetcher requires at least one fetcher.")
+        self._fetchers = tuple(fetchers)
+
+    def fetch_rates_to_base(self, base_currency: str) -> tuple[date, dict[str, Decimal]]:
+        last_error: ValidationError | None = None
+        for fetcher in self._fetchers:
+            try:
+                return fetcher.fetch_rates_to_base(base_currency)
+            except ValidationError as exc:
+                last_error = exc
+        raise last_error or ValidationError("無法取得最新匯率，請稍後再試或手動設定。")
+
+
+def get_default_fx_fetcher() -> FxRateFetcher:
+    """Return dual-source FX fetcher: Coinbase real-time primary + open.er-api fallback."""
+    return FallbackFxFetcher((CoinbaseFxFetcher(), OpenErApiFetcher()))
 
 
 def _to_view(row: ExchangeRate) -> ExchangeRateView:
@@ -321,7 +405,7 @@ def refresh_exchange_rates(
 ) -> list[ExchangeRateView]:
     """Fetch latest public FX rates into local snapshot storage and return updated table."""
     norm_base = normalize_currency(base_currency)
-    active_fetcher = fetcher or OpenErApiFetcher()
+    active_fetcher = fetcher or get_default_fx_fetcher()
     as_of_date, rates = active_fetcher.fetch_rates_to_base(norm_base)
     for from_code, rate_val in rates.items():
         if normalize_currency(from_code) == norm_base:

@@ -216,3 +216,37 @@ def test_fx_api_endpoints_list_upsert_convert_and_refresh(client: TestClient) ->
     assert refreshed_map["USD"]["rate"] == "7.777000"
     assert refreshed_map["USD"]["source"] == "api"
     assert refreshed_map["SGD"]["rate"] == "5.820000"
+
+
+class _FailingFxFetcher:
+    def __init__(self, msg: str) -> None:
+        self.msg = msg
+
+    def fetch_rates_to_base(self, base_currency: str) -> tuple[date, dict[str, Decimal]]:
+        _ = base_currency
+        raise ValidationError(self.msg)
+
+
+def test_fallback_fx_fetcher_and_rate_inversion() -> None:
+    """Verify dual-source FallbackFxFetcher falls back cleanly and inverts rates."""
+    backup_fetcher = _FakeFxFetcher(date(2026, 12, 2), {"USD": Decimal("7.790000")})
+    chain = fx_service.FallbackFxFetcher((_FailingFxFetcher("primary down"), backup_fetcher))
+    fetched_date, rates = chain.fetch_rates_to_base("HKD")
+    assert fetched_date == date(2026, 12, 2)
+    assert rates["USD"] == Decimal("7.790000")
+    assert backup_fetcher.requested_bases == ["HKD"]
+
+    all_fail = fx_service.FallbackFxFetcher(
+        (_FailingFxFetcher("err 1"), _FailingFxFetcher("err 2"))
+    )
+    with pytest.raises(ValidationError, match="err 2"):
+        all_fail.fetch_rates_to_base("HKD")
+
+    inverted = fx_service._invert_rates_map(
+        {"USD": "0.128500", "JPY": "20.000000", "HKD": "1.0", "XYZ": "99"},
+        norm_base="HKD",
+    )
+    assert inverted["JPY"] == Decimal("0.050000")
+    assert inverted["USD"] == quantize_rate(ONE_RATE / Decimal("0.128500"))
+    assert "HKD" not in inverted
+    assert "XYZ" not in inverted

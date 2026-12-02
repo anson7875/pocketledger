@@ -1,10 +1,11 @@
 """Transactions JSON REST API endpoints."""
 
-from typing import Annotated, NoReturn
+from typing import Annotated, NoReturn, cast
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
+from pocketledger.config import Settings
 from pocketledger.db.models import TransactionType
 from pocketledger.db.session import get_db
 from pocketledger.domain.errors import ConflictError, DomainError, NotFoundError, ValidationError
@@ -21,6 +22,10 @@ from pocketledger.services import transactions as tx_service
 from pocketledger.services.recurring import process_due_recurring_rules
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
+
+
+def _get_settings(request: Request) -> Settings:
+    return cast(Settings, request.app.state.settings)
 
 
 def _raise_http_error(exc: DomainError) -> NoReturn:
@@ -64,19 +69,23 @@ def list_transactions_endpoint(
 )
 def create_transaction_endpoint(
     payload: TransactionCreate,
+    request: Request,
     db: Annotated[Session, Depends(get_db)],
 ) -> TransactionResponse:
     """Create an Expense, Income, or Transfer Transaction."""
+    settings = _get_settings(request)
     try:
         created = tx_service.create_transaction(
             db,
             transaction_type=payload.transaction_type,
             account_id=payload.account_id,
             to_account_id=payload.to_account_id,
+            to_amount=payload.to_amount,
             category_id=payload.category_id,
             amount=payload.amount,
             occurred_on=payload.occurred_on,
             note=payload.note,
+            base_currency=settings.default_currency,
         )
     except DomainError as exc:
         _raise_http_error(exc)
@@ -145,9 +154,11 @@ def get_transaction_endpoint(
 def update_transaction_endpoint(
     transaction_id: int,
     payload: TransactionUpdate,
+    request: Request,
     db: Annotated[Session, Depends(get_db)],
 ) -> TransactionResponse:
     """Update an existing Transaction."""
+    settings = _get_settings(request)
     try:
         updated = tx_service.update_transaction(
             db,
@@ -155,10 +166,12 @@ def update_transaction_endpoint(
             transaction_type=payload.transaction_type,
             account_id=payload.account_id,
             to_account_id=payload.to_account_id,
+            to_amount=payload.to_amount,
             category_id=payload.category_id,
             amount=payload.amount,
             occurred_on=payload.occurred_on,
             note=payload.note,
+            base_currency=settings.default_currency,
         )
     except DomainError as exc:
         _raise_http_error(exc)

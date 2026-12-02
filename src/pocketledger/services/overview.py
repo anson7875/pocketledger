@@ -16,7 +16,7 @@ from pocketledger.domain.overview import (
     parse_month_param,
     shift_month,
 )
-from pocketledger.services.accounts import list_accounts
+from pocketledger.services.accounts import convert_balance_to_base, list_accounts
 from pocketledger.services.budget import get_monthly_budget
 from pocketledger.services.transactions import TransactionView, list_transactions
 
@@ -52,7 +52,13 @@ def get_monthly_overview(
 
     active_accounts = list_accounts(db, include_archived=False)
     total_account_balance = quantize_money(
-        sum((acct.balance for acct in active_accounts), start=ZERO)
+        sum(
+            (
+                convert_balance_to_base(db, acct.balance, acct.currency, currency)
+                for acct in active_accounts
+            ),
+            start=ZERO,
+        )
     )
 
     month_txs = list_transactions(db, month=month_key)
@@ -63,11 +69,11 @@ def get_monthly_overview(
 
     for tx in month_txs:
         if tx.transaction_type == TransactionType.INCOME:
-            total_income += tx.amount
+            total_income += tx.base_amount
         elif tx.transaction_type == TransactionType.EXPENSE:
-            total_expenses += tx.amount
+            total_expenses += tx.base_amount
             if tx.category_id is not None:
-                expense_rows.append((tx.category_id, tx.category_name or "其他", tx.amount))
+                expense_rows.append((tx.category_id, tx.category_name or "其他", tx.base_amount))
 
     total_income = quantize_money(total_income)
     total_expenses = quantize_money(total_expenses)

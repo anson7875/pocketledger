@@ -1,0 +1,256 @@
+"""Integration tests for multi-currency Accounts, Transfers, Overview, and Settings FX UI."""
+
+import re
+from datetime import date
+from decimal import Decimal
+from typing import cast
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+EXTERNAL_URL_RE = re.compile(r"https?://", re.IGNORECASE)
+
+
+class _FakeFxFetcher:
+    def __init__(self, as_of_date: date, rates: dict[str, Decimal]) -> None:
+        self.as_of_date = as_of_date
+        self.rates = rates
+
+    def fetch_rates_to_base(self, base_currency: str) -> tuple[date, dict[str, Decimal]]:
+        _ = base_currency
+        return self.as_of_date, dict(self.rates)
+
+
+def test_multi_currency_accounts_cross_transfers_and_frozen_overview(client: TestClient) -> None:
+    """Verify multi-currency Accounts, Transfers, frozen FX snapshots, and Overview."""
+    # Set deterministic USD->HKD = 7.800000 and JPY->HKD = 0.050000
+    assert (
+        client.put(
+            "/api/v1/fx-rates",
+            json={
+                "from_currency": "USD",
+                "to_currency": "HKD",
+                "rate": "7.800000",
+                "as_of_date": "2026-12-02",
+            },
+        ).status_code
+        == 200
+    )
+    assert (
+        client.put(
+            "/api/v1/fx-rates",
+            json={
+                "from_currency": "JPY",
+                "to_currency": "HKD",
+                "rate": "0.050000",
+                "as_of_date": "2026-12-02",
+            },
+        ).status_code
+        == 200
+    )
+
+    # Create HKD Cash, JPY Cash, and USD Bank Accounts
+    hkd_acc = client.post(
+        "/api/v1/accounts",
+        json={
+            "name": "港幣錢包",
+            "account_type": "cash",
+            "currency": "HKD",
+            "initial_balance": "1000.00",
+            "is_default": True,
+        },
+    ).json()
+    jpy_acc = client.post(
+        "/api/v1/accounts",
+        json={
+            "name": "日本旅遊現金",
+            "account_type": "cash",
+            "currency": "JPY",
+            "initial_balance": "10000.00",
+        },
+    ).json()
+    usd_acc = client.post(
+        "/api/v1/accounts",
+        json={
+            "name": "美元儲蓄",
+            "account_type": "bank",
+            "currency": "USD",
+            "initial_balance": "100.00",
+        },
+    ).json()
+
+    food_cat_id = next(
+        c
+        for c in client.get("/api/v1/categories?category_type=expense").json()
+        if c["name"] == "餐飲"
+    )["id"]
+
+    # Record a JPY Expense (2000 JPY @ 0.05 = 100.00 HKD)
+    jpy_tx = client.post(
+        "/api/v1/transactions",
+        json={
+            "transaction_type": "expense",
+            "account_id": jpy_acc["id"],
+            "category_id": food_cat_id,
+            "amount": "2000.00",
+            "occurred_on": "2026-12-02",
+            "note": "拉麵晚餐",
+        },
+    )
+    assert jpy_tx.status_code == 201
+    jpy_tx_data = jpy_tx.json()
+    assert jpy_tx_data["currency"] == "JPY"
+    assert jpy_tx_data["fx_rate"] == "0.050000"
+    assert jpy_tx_data["base_amount"] == "100.00"
+
+    # Cross-currency Transfer with explicit bank rate (USD 50 -> HKD 388.00)
+    cross_tx = client.post(
+        "/api/v1/transactions",
+        json={
+            "transaction_type": "transfer",
+            "account_id": usd_acc["id"],
+            "to_account_id": hkd_acc["id"],
+            "amount": "50.00",
+            "to_amount": "388.00",
+            "occurred_on": "2026-12-02",
+            "note": "美元換港幣",
+        },
+    )
+    assert cross_tx.status_code == 201
+    cross_data = cross_tx.json()
+    assert cross_data["to_amount"] == "388.00"
+    assert cross_data["to_currency"] == "HKD"
+
+    # Cross-currency Transfer omitting to_amount resolves automatically (HKD 500 -> JPY 10000)
+    auto_cross = client.post(
+        "/api/v1/transactions",
+        json={
+            "transaction_type": "transfer",
+            "account_id": hkd_acc["id"],
+            "to_account_id": jpy_acc["id"],
+            "amount": "500.00",
+            "occurred_on": "2026-12-02",
+            "note": "港幣唱日圓",
+        },
+    )
+    assert auto_cross.status_code == 201
+    assert auto_cross.json()["to_amount"] == "10000.00"
+
+    # Reject mismatched to_amount on same-currency Transfer
+    bad_same = client.post(
+        "/api/v1/transactions",
+        json={
+            "transaction_type": "transfer",
+            "account_id": hkd_acc["id"],
+            "to_account_id": hkd_acc["id"],
+            "amount": "10.00",
+            "to_amount": "12.00",
+        },
+    )
+    assert bad_same.status_code == 400
+
+    # Check native balances:
+    # HKD: 1000 + 388 - 500 = 888.00
+    # JPY: 10000 - 2000 + 10000 = 18000.00 (18000 * 0.05 = 900.00 HKD)
+    # USD: 100 - 50 = 50.00 (50 * 7.80 = 390.00 HKD)
+    # Total Base Balance = 888 + 900 + 390 = 2178.00 HKD
+    accounts = {a["name"]: a for a in client.get("/api/v1/accounts").json()}
+    assert accounts["港幣錢包"]["balance"] == "888.00"
+    assert accounts["日本旅遊現金"]["balance"] == "18000.00"
+    assert accounts["美元儲蓄"]["balance"] == "50.00"
+
+    # Set budget to 500 HKD and check Monthly Overview aggregates strictly in Base Currency HKD
+    assert client.put("/api/v1/budget", json={"amount": "500.00"}).status_code == 200
+    ov = client.get("/api/v1/overview?month=2026-12").json()
+    assert ov["currency"] == "HKD"
+    assert ov["total_account_balance"] == "2178.00"
+    assert ov["total_expenses"] == "100.00"
+    assert ov["budget"]["spent_amount"] == "100.00"
+    assert ov["category_breakdown"][0]["total"] == "100.00"
+
+    # Changing JPY rate afterward must NOT mutate the frozen historical transaction base_amount!
+    client.put(
+        "/api/v1/fx-rates",
+        json={
+            "from_currency": "JPY",
+            "to_currency": "HKD",
+            "rate": "0.060000",
+            "as_of_date": "2026-12-03",
+        },
+    )
+    tx_after = client.get(f"/api/v1/transactions/{jpy_tx_data['id']}").json()
+    assert tx_after["base_amount"] == "100.00"
+    ov_after = client.get("/api/v1/overview?month=2026-12").json()
+    assert ov_after["total_expenses"] == "100.00"
+
+
+def test_pwa_multi_currency_accounts_transactions_and_settings_fx_ui(
+    client: TestClient,
+) -> None:
+    """Exercise PWA /accounts currency creation, /quick-entry cross-transfer, and /settings FX."""
+    hkd_html = client.post(
+        "/accounts/create",
+        data={
+            "name": "日常港幣",
+            "account_type": "cash",
+            "currency": "HKD",
+            "initial_balance": "1000.00",
+            "is_default": "true",
+        },
+    )
+    assert hkd_html.status_code == 200
+
+    usd_html = client.post(
+        "/accounts/create",
+        data={
+            "name": "外幣美金",
+            "account_type": "bank",
+            "currency": "USD",
+            "initial_balance": "100.00",
+        },
+    )
+    assert usd_html.status_code == 200
+    assert "外幣美金" in usd_html.text
+    assert "USD" in usd_html.text
+    assert "HK$ 778.00" in usd_html.text
+
+    accounts = {a["name"]: a for a in client.get("/api/v1/accounts").json()}
+    month_key = date.today().strftime("%Y-%m")
+
+    # Cross-currency transfer via /quick-entry/form-submit
+    qe_resp = client.post(
+        "/quick-entry/form-submit",
+        data={
+            "transaction_type": "transfer",
+            "account_id": str(accounts["外幣美金"]["id"]),
+            "to_account_id": str(accounts["日常港幣"]["id"]),
+            "amount": "10.00",
+            "to_amount": "77.50",
+            "occurred_on": date.today().isoformat(),
+            "note": "PWA 跨幣別轉帳",
+        },
+    )
+    assert qe_resp.status_code == 200
+    assert qe_resp.headers.get("HX-Refresh") == "true"
+
+    # Settings FX manual save & refresh with fake fetcher
+    save_fx = client.post(
+        "/settings/fx-rates/save",
+        data={"from_currency": "JPY", "rate": "0.051234"},
+    )
+    assert save_fx.status_code == 200
+    assert "1 JPY = 0.051234 HKD" in save_fx.text
+
+    app = cast(FastAPI, client.app)
+    app.state.fx_fetcher = _FakeFxFetcher(
+        date.today(),
+        {"USD": Decimal("7.791000"), "JPY": Decimal("0.052500")},
+    )
+    refresh_fx = client.post("/settings/fx-rates/refresh")
+    assert refresh_fx.status_code == 200
+    assert "已更新" in refresh_fx.text
+
+    for route in ("/", f"/transactions?month={month_key}", "/accounts", "/settings"):
+        resp = client.get(route)
+        assert resp.status_code == 200
+        assert not EXTERNAL_URL_RE.search(resp.text)

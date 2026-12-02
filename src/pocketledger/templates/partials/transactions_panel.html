@@ -132,9 +132,20 @@
             </p>
           </div>
 
-          <p class="shrink-0 text-sm font-bold tabular-nums {{ 'text-emerald-600' if tx.transaction_type.value == 'income' else ('text-rose-500' if tx.transaction_type.value == 'expense' else 'text-slate-700') }}">
-            {% if tx.transaction_type.value == 'income' %}+{% elif tx.transaction_type.value == 'expense' %}-{% endif %}{{ format_money(tx.amount, tx.currency) }}
-          </p>
+          <div class="shrink-0 text-right">
+            <p class="text-sm font-bold tabular-nums {{ 'text-emerald-600' if tx.transaction_type.value == 'income' else ('text-rose-500' if tx.transaction_type.value == 'expense' else 'text-slate-700') }}">
+              {% if tx.transaction_type.value == 'income' %}+{% elif tx.transaction_type.value == 'expense' %}-{% endif %}{{ format_money(tx.amount, tx.currency) }}
+            </p>
+            {% if tx.transaction_type.value == 'transfer' and tx.to_amount is not none and tx.to_currency %}
+            <p class="mt-0.5 text-[11px] tabular-nums text-slate-400">
+              → {{ format_money(tx.to_amount, tx.to_currency) }}
+            </p>
+            {% elif tx.currency != default_currency %}
+            <p class="mt-0.5 text-[11px] tabular-nums text-slate-400">
+              ≈ {{ format_money(tx.base_amount, default_currency) }}
+            </p>
+            {% endif %}
+          </div>
         </div>
 
         <div class="mt-2 flex items-center justify-between">
@@ -191,7 +202,7 @@
                 >
                   {% for acct in active_accounts %}
                   <option value="{{ acct.id }}" {{ 'selected' if tx.account_id == acct.id else '' }}>
-                    {{ acct.name }}
+                    {{ acct.name }}{% if acct.currency != default_currency %} ({{ acct.currency }}){% endif %}
                   </option>
                   {% endfor %}
                 </select>
@@ -217,11 +228,22 @@
                     <option value="">選擇轉入帳戶</option>
                     {% for acct in active_accounts %}
                     <option value="{{ acct.id }}" {{ 'selected' if tx.to_account_id == acct.id else '' }}>
-                      {{ acct.name }}
+                      {{ acct.name }}{% if acct.currency != default_currency %} ({{ acct.currency }}){% endif %}
                     </option>
                     {% endfor %}
                   </select>
                 </div>
+              </div>
+
+              <div data-role="to-amount-field" class="{{ '' if tx.transaction_type.value == 'transfer' else 'hidden' }}">
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  name="to_amount"
+                  value="{{ tx.to_amount if tx.to_amount is not none else '' }}"
+                  placeholder="實際轉入金額（跨幣別留空則按匯率換算）"
+                  class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                />
               </div>
 
               <div class="grid grid-cols-2 gap-2">
@@ -285,10 +307,14 @@
       const typeSelect = form.querySelector('select[name="transaction_type"]');
       const catBox = form.querySelector('[data-role="category-field"]');
       const toBox = form.querySelector('[data-role="to-account-field"]');
+      const toAmountBox = form.querySelector('[data-role="to-amount-field"]');
       if (!typeSelect || !catBox || !toBox) return;
       const isTransfer = typeSelect.value === "transfer";
       catBox.classList.toggle("hidden", isTransfer);
       toBox.classList.toggle("hidden", !isTransfer);
+      if (toAmountBox) {
+        toAmountBox.classList.toggle("hidden", !isTransfer);
+      }
     }
   </script>
 </section>

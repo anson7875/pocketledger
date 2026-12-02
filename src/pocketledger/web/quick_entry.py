@@ -136,18 +136,24 @@ def quick_entry_submit(
 
 @router.post("/quick-entry/form-submit", response_class=HTMLResponse)
 def quick_entry_form_submit(
+    request: Request,
     db: Annotated[Session, Depends(get_db)],
     transaction_type: Annotated[TransactionType, Form()],
     account_id: Annotated[int, Form()],
     amount: Annotated[str, Form()],
     to_account_id: Annotated[str | None, Form()] = None,
+    to_amount: Annotated[str | None, Form()] = None,
     category_id: Annotated[str | None, Form()] = None,
     occurred_on: Annotated[str | None, Form()] = None,
     note: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
     """Create a Transaction from the Quick Entry structured form and refresh."""
+    settings = _get_settings(request)
     try:
         parsed_amount = quantize_money(amount)
+        parsed_to_amount = (
+            quantize_money(to_amount) if to_amount is not None and to_amount.strip() else None
+        )
         parsed_to_id = _parse_optional_int(to_account_id)
         parsed_cat_id = _parse_optional_int(category_id)
         parsed_date = _parse_optional_date(occurred_on)
@@ -156,10 +162,12 @@ def quick_entry_form_submit(
             transaction_type=transaction_type,
             account_id=account_id,
             to_account_id=(parsed_to_id if transaction_type == TransactionType.TRANSFER else None),
+            to_amount=(parsed_to_amount if transaction_type == TransactionType.TRANSFER else None),
             category_id=(None if transaction_type == TransactionType.TRANSFER else parsed_cat_id),
             amount=parsed_amount,
             occurred_on=parsed_date,
             note=note,
+            base_currency=settings.default_currency,
         )
     except (DomainError, ValueError, TypeError) as exc:
         return _error_alert_html(str(exc))

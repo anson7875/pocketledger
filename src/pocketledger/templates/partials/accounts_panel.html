@@ -37,6 +37,11 @@
               <span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
                 {{ account_type_labels[acct.account_type] }}
               </span>
+              {% if acct.currency != default_currency %}
+              <span class="rounded-md bg-sky-100 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700">
+                {{ acct.currency }}
+              </span>
+              {% endif %}
               {% if acct.is_default %}
               <span class="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700">
                 預設
@@ -48,9 +53,16 @@
             </p>
           </div>
 
-          <p class="text-sm font-bold tabular-nums {{ 'text-rose-600' if acct.balance < 0 else 'text-slate-900' }}">
-            {{ format_money(acct.balance, acct.currency) }}
-          </p>
+          <div class="text-right">
+            <p class="text-sm font-bold tabular-nums {{ 'text-rose-600' if acct.balance < 0 else 'text-slate-900' }}">
+              {{ format_money(acct.balance, acct.currency) }}
+            </p>
+            {% if acct.currency != default_currency %}
+            <p class="mt-0.5 text-[11px] tabular-nums text-slate-400">
+              ≈ {{ format_money(account_base_balances[acct.id], default_currency) }}
+            </p>
+            {% endif %}
+          </div>
         </div>
 
         <div class="mt-2 flex flex-wrap items-center gap-2">
@@ -163,13 +175,23 @@
         placeholder="帳戶名稱（例：錢包、HSBC、八達通）"
         class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
       />
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-3 gap-2">
         <select
           name="account_type"
-          class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+          class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
         >
           {% for t in account_types %}
           <option value="{{ t.value }}">{{ account_type_labels[t] }}</option>
+          {% endfor %}
+        </select>
+        <select
+          name="currency"
+          class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+        >
+          {% for code, label in supported_currencies %}
+          <option value="{{ code }}" {{ 'selected' if code == default_currency else '' }}>
+            {{ code }}
+          </option>
           {% endfor %}
         </select>
         <input

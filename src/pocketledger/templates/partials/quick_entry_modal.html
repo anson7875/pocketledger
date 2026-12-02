@@ -140,7 +140,7 @@
         >
           {% for acct in active_accounts %}
           <option value="{{ acct.id }}" {{ 'selected' if acct.is_default else '' }}>
-            {{ acct.name }}
+            {{ acct.name }}{% if acct.currency != default_currency %} ({{ acct.currency }}){% endif %}
           </option>
           {% endfor %}
         </select>
@@ -170,10 +170,22 @@
           >
             <option value="">選擇轉入帳戶</option>
             {% for acct in active_accounts %}
-            <option value="{{ acct.id }}">{{ acct.name }}</option>
+            <option value="{{ acct.id }}">
+              {{ acct.name }}{% if acct.currency != default_currency %} ({{ acct.currency }}){% endif %}
+            </option>
             {% endfor %}
           </select>
         </div>
+      </div>
+
+      <div data-role="to-amount-field" class="hidden">
+        <input
+          type="text"
+          inputmode="decimal"
+          name="to_amount"
+          placeholder="實際轉入金額（跨幣別留空則按匯率換算）"
+          class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+        />
       </div>
 
       <div class="grid grid-cols-2 gap-2">
@@ -230,10 +242,14 @@
       const typeSelect = form.querySelector('select[name="transaction_type"]');
       const catBox = form.querySelector('[data-role="category-field"]');
       const toBox = form.querySelector('[data-role="to-account-field"]');
+      const toAmountBox = form.querySelector('[data-role="to-amount-field"]');
       if (!typeSelect || !catBox || !toBox) return;
       const isTransfer = typeSelect.value === "transfer";
       catBox.classList.toggle("hidden", isTransfer);
       toBox.classList.toggle("hidden", !isTransfer);
+      if (toAmountBox) {
+        toAmountBox.classList.toggle("hidden", !isTransfer);
+      }
     }
   </script>
 </div>

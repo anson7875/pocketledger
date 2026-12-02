@@ -284,9 +284,20 @@
           </p>
         </div>
 
-        <p class="shrink-0 text-xs font-bold tabular-nums {{ 'text-emerald-600' if tx.transaction_type.value == 'income' else ('text-rose-500' if tx.transaction_type.value == 'expense' else 'text-slate-700') }}">
-          {% if tx.transaction_type.value == 'income' %}+{% elif tx.transaction_type.value == 'expense' %}-{% endif %}{{ format_money(tx.amount, tx.currency) }}
-        </p>
+        <div class="shrink-0 text-right">
+          <p class="text-xs font-bold tabular-nums {{ 'text-emerald-600' if tx.transaction_type.value == 'income' else ('text-rose-500' if tx.transaction_type.value == 'expense' else 'text-slate-700') }}">
+            {% if tx.transaction_type.value == 'income' %}+{% elif tx.transaction_type.value == 'expense' %}-{% endif %}{{ format_money(tx.amount, tx.currency) }}
+          </p>
+          {% if tx.transaction_type.value == 'transfer' and tx.to_amount is not none and tx.to_currency %}
+          <p class="mt-0.5 text-[10px] tabular-nums text-slate-400">
+            → {{ format_money(tx.to_amount, tx.to_currency) }}
+          </p>
+          {% elif tx.currency != overview.currency %}
+          <p class="mt-0.5 text-[10px] tabular-nums text-slate-400">
+            ≈ {{ format_money(tx.base_amount, overview.currency) }}
+          </p>
+          {% endif %}
+        </div>
       </li>
       {% endfor %}
     </ul>
