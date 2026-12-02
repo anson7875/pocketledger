@@ -160,3 +160,47 @@ def test_parse_empty_or_unreadable_receipt_text_returns_safe_defaults() -> None:
     assert empty.items == ()
     assert empty.fingerprint is None
     assert empty.suggested_note == "掃描收據支出"
+
+
+def test_parse_wellcome_gross_discount_and_net_payable_with_divider_and_simplified_cjk() -> None:
+    sample = [
+        "惠康wellcome",
+        "啓鑽苑 電话：23815177",
+        "---",
+        "MP極尚料理吞拿白飯35GM  2  20.00",
+        "極尚料理嚴選吞拿35GM  2  20.00",
+        "金裝貓糧角切吞拿魚塊85G  12.00",
+        "---",
+        "總金额  294.00",
+        "促销侵惠金额  -73.00",
+        "際付金额  221.00",
+        "林零  0.00",
+    ]
+    parsed = parse_receipt_text(sample)
+
+    assert parsed.merchant == "惠康 Wellcome"
+    assert parsed.total_amount == Decimal("221.00")
+    assert "23815177" not in parsed.masked_text
+    assert len(parsed.items) == 3
+    assert parsed.items[0].description == "MP極尚料理吞拿白飯35GM"
+    assert parsed.items[0].quantity == 2
+    assert parsed.items[0].amount == Decimal("20.00")
+    descriptions = " ".join(item.description for item in parsed.items)
+    for leaked in ("總金额", "促销", "際付", "林零"):
+        assert leaked not in descriptions
+
+
+def test_parse_gross_minus_discount_reconciliation_when_net_label_missing() -> None:
+    sample = [
+        "惠康wellcome",
+        "鮮奶  40.00",
+        "雞肉罐頭  254.00",
+        "---",
+        "總金額  294.00",
+        "-73.00",
+        "221.00",
+    ]
+    parsed = parse_receipt_text(sample)
+
+    assert parsed.total_amount == Decimal("221.00")
+    assert len(parsed.items) == 2

@@ -110,3 +110,52 @@ def test_rapid_ocr_engine_extracts_synthetic_receipt_offline_and_parses_total() 
     assert parsed.merchant == "惠康 Wellcome"
     assert parsed.occurred_on == date(2026, 12, 2)
     assert parsed.total_amount == Decimal("57.50")
+
+
+def test_group_ocr_boxes_prevents_column_overlap_and_emits_section_divider() -> None:
+    boxes = [
+        OcrBox(text="ITEM A", x_left=20.0, x_right=180.0, y_center=40.0, height=16.0, score=0.95),
+        OcrBox(text="20.00", x_left=260.0, x_right=310.0, y_center=42.0, height=16.0, score=0.95),
+        OcrBox(text="ITEM B", x_left=20.0, x_right=180.0, y_center=56.0, height=16.0, score=0.95),
+        OcrBox(text="30.00", x_left=260.0, x_right=310.0, y_center=58.0, height=16.0, score=0.95),
+        OcrBox(text="ITEM C", x_left=20.0, x_right=180.0, y_center=72.0, height=16.0, score=0.95),
+        OcrBox(text="10.00", x_left=260.0, x_right=310.0, y_center=74.0, height=16.0, score=0.95),
+        # Close stacked labels in the same left column must NOT collapse into one line
+        OcrBox(text="TOTAL", x_left=20.0, x_right=110.0, y_center=106.0, height=16.0, score=0.95),
+        OcrBox(text="PAYABLE", x_left=20.0, x_right=120.0, y_center=115.0, height=16.0, score=0.95),
+        OcrBox(text="60.00", x_left=260.0, x_right=310.0, y_center=108.0, height=16.0, score=0.95),
+    ]
+    lines = group_ocr_boxes_into_lines(boxes)
+    assert "---" in lines
+    divider_idx = lines.index("---")
+    assert divider_idx == 3
+    assert "TOTAL  60.00" in lines[divider_idx + 1 :]
+    assert "PAYABLE" in lines[divider_idx + 1 :]
+
+
+def test_rapid_ocr_engine_deskews_tilted_receipt_image_offline() -> None:
+    font = ImageFont.load_default(size=28)
+    img = Image.new("RGB", (760, 420), (255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    draw.text((40, 35), "WELLCOME SUPERMARKET", fill=(0, 0, 0), font=font)
+    draw.text((40, 85), "APPLE FUJI               25.00", fill=(0, 0, 0), font=font)
+    draw.text((40, 125), "FRESH MILK               32.50", fill=(0, 0, 0), font=font)
+    # Leave a visible section gap before the total
+    draw.text((40, 215), "TOTAL                    57.50", fill=(0, 0, 0), font=font)
+
+    tilted = img.rotate(
+        -9.0,
+        resample=Image.Resampling.BICUBIC,
+        expand=True,
+        fillcolor=(255, 255, 255),
+    )
+    buf = io.BytesIO()
+    tilted.save(buf, format="PNG")
+
+    engine = RapidOcrEngine()
+    lines = engine.extract_text_lines(buf.getvalue())
+    parsed = parse_receipt_text(lines)
+
+    assert parsed.merchant == "惠康 Wellcome"
+    assert parsed.total_amount == Decimal("57.50")
+    assert all("TOTAL" not in item.description.upper() for item in parsed.items)

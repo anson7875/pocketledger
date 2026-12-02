@@ -29,6 +29,7 @@ class OcrBox:
     y_center: float
     height: float
     score: float
+    x_right: float | None = None
 
 
 class OcrEngine(Protocol):

@@ -30,63 +30,137 @@ _MERCHANT_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("UNIQLO", ("UNIQLO",)),
 )
 
-_TOTAL_KEYWORDS: tuple[str, ...] = (
+_NET_TOTAL_KEYWORDS: tuple[str, ...] = (
     "GRAND TOTAL",
     "NET TOTAL",
-    "TOTAL AMOUNT",
     "TOTAL DUE",
     "AMOUNT DUE",
-    "TOTAL",
+    "AMOUNT PAYABLE",
+    "PAYABLE",
+    "實際應付金額",
+    "实际应付金额",
+    "實際應付",
+    "实际应付",
     "實付金額",
+    "实付金额",
     "應付金額",
+    "应付金额",
+    "應繳金額",
+    "应缴金额",
+    "實收金額",
+    "实收金额",
     "實付",
+    "实付",
     "應付",
+    "应付",
     "共付",
-    "總金額",
-    "總計",
-    "合計",
-    "總額",
+    "淨額",
+    "净额",
+    "付金額",
+    "付金额",
 )
 
-_SUBTOTAL_KEYWORDS: tuple[str, ...] = ("SUBTOTAL", "SUB TOTAL", "SUB-TOTAL", "小計")
+_GROSS_TOTAL_KEYWORDS: tuple[str, ...] = (
+    "TOTAL AMOUNT",
+    "TOTAL",
+    "總金額",
+    "总金额",
+    "總額",
+    "总额",
+    "總計",
+    "总计",
+    "合計",
+    "合计",
+    "合共",
+)
+
+_TOTAL_KEYWORDS: tuple[str, ...] = (*_NET_TOTAL_KEYWORDS, *_GROSS_TOTAL_KEYWORDS)
+
+_SUBTOTAL_KEYWORDS: tuple[str, ...] = ("SUBTOTAL", "SUB TOTAL", "SUB-TOTAL", "小計", "小计")
+
+_SUMMARY_ONLY_KEYWORDS: tuple[str, ...] = (
+    "促銷優惠",
+    "促销优惠",
+    "促銷",
+    "促销",
+    "侵惠",
+    "優惠",
+    "优惠",
+    "折扣",
+    "DISCOUNT",
+    "SAVED",
+    "節省",
+    "节省",
+    "抹零",
+    "林零",
+    "ROUNDING",
+    "四捨五入",
+    "四舍五入",
+)
 
 _NON_TOTAL_EXCLUSIONS: tuple[str, ...] = (
     "CHANGE",
     "找續",
+    "找续",
     "找零",
     "CASH",
     "現金",
+    "现金",
     "OCTOPUS",
     "八達通",
+    "八达通",
     "BALANCE",
     "餘額",
+    "余额",
     "VISA",
     "MASTERCARD",
     "MASTER",
     "UNIONPAY",
     "銀聯",
+    "银联",
     "AMEX",
     "PAYME",
     "ALIPAY",
+    "支付寶",
+    "支付宝",
     "WECHAT",
+    "微信",
     "FPS",
     "轉數快",
+    "转数快",
     "SAVED",
     "DISCOUNT",
     "節省",
+    "节省",
     "折扣",
     "優惠",
+    "优惠",
+    "促銷",
+    "促销",
+    "侵惠",
     "POINTS",
     "積分",
+    "积分",
     "QTY",
     "數量",
+    "数量",
     "ITEMS",
     "件數",
+    "件数",
     "AUTH",
     "授權",
+    "授权",
     "TEL",
     "PHONE",
     "電話",
+    "电话",
+    "电話",
+    "電话",
+    "抹零",
+    "林零",
+    "ROUNDING",
+    "預付",
+    "预付",
 )
 
 _HEADER_SKIP_KEYWORDS: tuple[str, ...] = (
@@ -98,12 +172,17 @@ _HEADER_SKIP_KEYWORDS: tuple[str, ...] = (
     "謝謝",
     "多謝",
     "收據",
+    "收据",
     "發票",
+    "发票",
     "日期",
     "DATE",
     "TIME",
     "TEL",
     "電話",
+    "电话",
+    "电話",
+    "電话",
     "SHOP",
     "STORE",
     "ADDR",
@@ -128,7 +207,7 @@ _OCTOPUS_ID_RE = re.compile(
 )
 _HK_INTL_PHONE_RE = re.compile(r"(?<!\d)\+?852[ -]?\d{4}[ -]?\d{4}(?!\d)")
 _PHONE_CONTEXT_LINE_RE = re.compile(
-    r"(?im)^([^\r\n]*?(?:TEL|PHONE|MOBILE|CONTACT|電話|手提|聯絡|MEMBER|會員|YUU|MONEYBACK|易賞錢)[^\r\n]*?)"
+    r"(?im)^([^\r\n]*?(?:TEL|PHONE|MOBILE|CONTACT|[電电][話话]|手[提機机]|[聯联][絡络]|MEMBER|[會会][員员]|YUU|MONEYBACK|易[賞赏][錢钱])[^\r\n]*?)"
     r"(?<!\d)([2356789]\d{3}[ -]?\d{4})(?!\.\d)(?!\d)"
 )
 
@@ -150,6 +229,7 @@ _STRICT_PRICE_RE = re.compile(
 _LOOSE_TOTAL_PRICE_RE = re.compile(r"(?:HK\$|HKD|\$)?\s*(-?\d{1,5}(?:,\d{3})*(?:\.\d{1,2})?)\s*$")
 _QTY_PREFIX_RE = re.compile(r"^\s*(?:(\d{1,2})\s*[xX×*]\s+|[xX×](\d{1,2})\s+)")
 _QTY_SUFFIX_RE = re.compile(r"\s+[xX×](\d{1,2})\s*$")
+_QTY_COLUMN_RE = re.compile(r"\s{2,}(\d{1,2})\s*$")
 _DECORATIVE_LINE_RE = re.compile(r"^[\s\-_=*~·•.+#/\\|]+$")
 
 
@@ -240,7 +320,7 @@ def _detect_merchant(lines: Sequence[str]) -> str | None:
         upper = line.upper()
         if _DECORATIVE_LINE_RE.match(line):
             continue
-        if any(skip in upper for skip in _HEADER_SKIP_KEYWORDS):
+        if _contains_any(upper, _HEADER_SKIP_KEYWORDS):
             continue
         if _STRICT_PRICE_RE.search(line):
             continue
@@ -300,20 +380,29 @@ def _parse_trailing_amount(line: str, *, allow_loose_integer: bool) -> tuple[Dec
     return dec, prefix
 
 
+_CJK_SIMP_TO_TRAD_TABLE = str.maketrans(
+    "总额计实应净销优节续现达余银联宝转数积权电话据发预缴舍",
+    "總額計實應淨銷優節續現達餘銀聯寶轉數積權電話據發預繳捨",
+)
+
+
 def _contains_any(upper_line: str, keywords: Sequence[str]) -> bool:
-    return any(kw in upper_line for kw in keywords)
+    normalized = upper_line.translate(_CJK_SIMP_TO_TRAD_TABLE)
+    return any(kw in normalized or kw in upper_line for kw in keywords)
 
 
-def _extract_total_and_boundary(
+def _find_total_by_keywords(
     lines: Sequence[str],
-) -> tuple[Decimal | None, int]:
-    """Return (total_amount, summary_start_index) from explicit total lines if present."""
-    # Search from bottom up since totals usually appear near the receipt footer
+    keywords: Sequence[str],
+    *,
+    exclude_subtotals: bool,
+) -> tuple[Decimal, int] | None:
+    """Scan bottom-up for an amount associated with any keyword in `keywords`."""
     for idx in range(len(lines) - 1, -1, -1):
         upper = lines[idx].upper()
-        if not _contains_any(upper, _TOTAL_KEYWORDS):
+        if not _contains_any(upper, keywords):
             continue
-        if _contains_any(upper, _SUBTOTAL_KEYWORDS):
+        if exclude_subtotals and _contains_any(upper, _SUBTOTAL_KEYWORDS):
             continue
         if _contains_any(upper, _NON_TOTAL_EXCLUSIONS):
             continue
@@ -329,24 +418,79 @@ def _extract_total_and_boundary(
                 next_parsed = _parse_trailing_amount(lines[idx + 1], allow_loose_integer=False)
                 if next_parsed is not None and next_parsed[0] > ZERO and not next_parsed[1]:
                     return next_parsed[0], idx
+    return None
 
-    for idx in range(len(lines) - 1, -1, -1):
-        upper = lines[idx].upper()
-        if _contains_any(upper, _SUBTOTAL_KEYWORDS):
-            parsed = _parse_trailing_amount(lines[idx], allow_loose_integer=True)
-            if parsed is not None and parsed[0] > ZERO:
-                return parsed[0], idx
+
+def _resolve_summary_boundary(lines: Sequence[str], total_idx: int) -> int:
+    """Walk up from matched total line to include gross/discount lines before summary divider."""
+    boundary = total_idx
+    min_idx = max(0, total_idx - 6)
+    summary_keywords = (
+        *_TOTAL_KEYWORDS,
+        *_SUBTOTAL_KEYWORDS,
+        *_SUMMARY_ONLY_KEYWORDS,
+        *_NON_TOTAL_EXCLUSIONS,
+    )
+    for idx in range(total_idx - 1, min_idx - 1, -1):
+        line = lines[idx]
+        if _DECORATIVE_LINE_RE.match(line):
+            return idx
+        upper = line.upper()
+        if _contains_any(upper, summary_keywords):
+            boundary = idx
+            continue
+        trailing = _parse_trailing_amount(line, allow_loose_integer=False)
+        if trailing is not None and trailing[0] < ZERO:
+            boundary = idx
+            continue
+        break
+    return boundary
+
+
+def _extract_total_and_boundary(
+    lines: Sequence[str],
+) -> tuple[Decimal | None, int]:
+    """Return (total_amount, summary_start_index) prioritizing Net Payable over Gross Total."""
+    net_match = _find_total_by_keywords(lines, _NET_TOTAL_KEYWORDS, exclude_subtotals=True)
+    if net_match is not None:
+        return net_match[0], _resolve_summary_boundary(lines, net_match[1])
+
+    gross_match = _find_total_by_keywords(lines, _GROSS_TOTAL_KEYWORDS, exclude_subtotals=True)
+    if gross_match is not None:
+        gross_amount, gross_idx = gross_match
+        tail_amounts: list[Decimal] = []
+        for after_line in lines[gross_idx + 1 : min(len(lines), gross_idx + 7)]:
+            parsed_tail = _parse_trailing_amount(after_line, allow_loose_integer=False)
+            if parsed_tail is not None:
+                tail_amounts.append(parsed_tail[0])
+        discounts = [amt for amt in tail_amounts if amt < ZERO]
+        positives = [amt for amt in tail_amounts if amt > ZERO]
+        for disc in discounts:
+            reconciled = quantize_money(gross_amount + disc)
+            if reconciled > ZERO and reconciled in positives:
+                return reconciled, _resolve_summary_boundary(lines, gross_idx)
+        return gross_amount, _resolve_summary_boundary(lines, gross_idx)
+
+    sub_match = _find_total_by_keywords(lines, _SUBTOTAL_KEYWORDS, exclude_subtotals=False)
+    if sub_match is not None:
+        return sub_match[0], _resolve_summary_boundary(lines, sub_match[1])
 
     return None, len(lines)
 
 
 def _extract_items(lines: Sequence[str], boundary_idx: int) -> tuple[ReceiptLineItem, ...]:
     items: list[ReceiptLineItem] = []
+    excluded_keywords = (
+        *_NON_TOTAL_EXCLUSIONS,
+        *_TOTAL_KEYWORDS,
+        *_SUBTOTAL_KEYWORDS,
+        *_SUMMARY_ONLY_KEYWORDS,
+    )
     for line in lines[:boundary_idx]:
         upper = line.upper()
         if _DECORATIVE_LINE_RE.match(line):
             continue
-        if _contains_any(upper, (*_NON_TOTAL_EXCLUSIONS, *_TOTAL_KEYWORDS, *_SUBTOTAL_KEYWORDS)):
+        if _contains_any(upper, excluded_keywords):
             continue
         if _contains_any(upper, _HEADER_SKIP_KEYWORDS):
             continue
@@ -370,6 +514,11 @@ def _extract_items(lines: Sequence[str], boundary_idx: int) -> tuple[ReceiptLine
             if suffix_match:
                 qty = max(1, int(suffix_match.group(1)))
                 desc = desc[: suffix_match.start()].strip()
+            else:
+                col_match = _QTY_COLUMN_RE.search(desc)
+                if col_match:
+                    qty = max(1, int(col_match.group(1)))
+                    desc = desc[: col_match.start()].strip()
 
         desc = re.sub(r"\s+", " ", desc).strip(" -*·:")
         if not desc or desc == "****":
