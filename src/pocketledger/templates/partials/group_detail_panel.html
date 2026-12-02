@@ -297,6 +297,7 @@
       <input
         type="text"
         name="description"
+        value="{{ prefill_desc or '' }}"
         required
         maxlength="200"
         placeholder="項目說明（例：燒肉晚餐、車資）"
@@ -307,6 +308,7 @@
           type="text"
           inputmode="decimal"
           name="total_amount"
+          value="{{ prefill_amount or '' }}"
           required
           placeholder="總金額（例：600）"
           class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
@@ -334,7 +336,7 @@
         <input
           type="date"
           name="occurred_on"
-          value="{{ today_iso }}"
+          value="{{ prefill_date or today_iso }}"
           class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
         />
       </div>

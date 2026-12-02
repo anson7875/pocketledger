@@ -67,3 +67,21 @@ _Avoid_: Repayment transaction, mark paid
 **Synced Personal Share**:
 A personal Expense Transaction optionally generated from a Group Expense for the Self Member's Expense Split and kept synchronized when the Group Expense changes or is deleted.
 _Avoid_: Linked expense, mirrored bill
+
+### Receipt Scanning
+
+**Receipt Scan**:
+An in-memory offline OCR extraction pass over a user-uploaded receipt image (or pasted receipt text) that yields merchant, date, total amount, line items, and a suggested Category before discarding the source image.
+_Avoid_: Upload record, stored photo
+
+**Receipt Line Item**:
+An individual parsed product description and optional quantity/subtotal extracted from a receipt for user review before confirmation.
+_Avoid_: Raw row, OCR box
+
+**Merchant Category Rule**:
+A deterministic keyword-matching rule (built-in or user-defined) mapping a recognized merchant or item keyword to an active Expense Category.
+_Avoid_: ML classifier, cloud tagger
+
+**Receipt Fingerprint**:
+A deterministic SHA-256 hash derived from normalized merchant, purchase date, total amount, and optional receipt reference number used solely to warn against duplicate scans of the same receipt without storing raw receipt text or images.
+_Avoid_: Receipt image hash, tracking token

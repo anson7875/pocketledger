@@ -24,7 +24,14 @@ A local-first, privacy-by-design personal finance and expense-splitting Mobile-f
 - **Multi-Person Expense Splitting (`分帳`)**: Create `Split Group`s, record `Group Expense`s in `Equal`, `Exact`, or `Shares` mode with whole-dollar default rounding (and optional `0.01` precision), view minimum-transfer `Settlement Plan`s with one-tap copyable Traditional Chinese summaries, and log `Settlement Record`s.
 - **Bi-directional Synced Personal Share**: Optionally sync `Self Member`'s share from any `Group Expense` into a personal `Expense` `Transaction` (updated and deleted atomically with the source group expense).
 - **Recurring Income & Expense Rules (`定期收支`)**: Configure recurring salaries or fixed bills directly when creating an Account or from the `帳戶` panel (`monthly day` with month-end clamping, `monthly Nth weekday` such as the 1st Monday, or `weekly`), automatically materialized idempotently without duplicate entries.
-- **Local JSON Backup & Demo/Factory Reset**: Export full JSON backups or restore atomically in memory, reset to a clean empty ledger (`clear-all`), or populate realistic synthetic Hong Kong Traditional Chinese demo records via CLI, API, or the `帳戶` settings page.
+- **Local JSON Backup & Demo/Factory Reset**: Export full JSON backups or restore atomically in memory, reset to a clean empty ledger (`clear-all`), or populate realistic synthetic Hong Kong Traditional Chinese demo records via CLI, API, or the `/settings` (`設定`) page.
+
+## Phase 2 Features (Implemented)
+
+- **100% Offline CPU Receipt Scanning (`掃描收據` / `/receipts/scan`)**: Built-in local `RapidOCR` (Traditional Chinese & English) processes camera captures, uploaded photos, or pasted receipt text strictly in memory with automatic skew correction, section divider detection, and zero disk retention.
+- **HK Receipt Parsing & PII Masking**: Automatically extracts merchant names, purchase dates, purchase line items (supporting 3-column quantity/amount rows), and net-payable totals (`實際應付金額` prioritized over `總金額`, with discount reconciliation), while redacting credit card digits, Octopus IDs, auth codes, and store/member phone numbers before preview or storage.
+- **Merchant Category Rules & Duplicate Fingerprints (`/settings`)**: Ships with built-in Hong Kong merchant keyword rules (supermarkets, convenience stores, restaurants, transport) plus customizable rules in `/settings` that take priority over defaults, alongside non-blocking SHA-256 `Receipt Fingerprint` duplicate warnings.
+- **One-Tap Save or Split Handoff**: Review and adjust scanned fields on a mobile-first screen to confirm directly as a personal `Expense` `Transaction`, or tap to pre-fill a `Split Group` `Group Expense`.
 
 ## Quickstart (Local Setup)
 
@@ -86,11 +93,11 @@ uv run alembic revision -m "describe_change"
 ## Loading Demo Data, Factory Reset & Local JSON Backup
 
 - **Local JSON Backup & Restore**:
-  - In `/accounts` (`帳戶`), use **本地備份與還原** to download a complete JSON snapshot (`GET /api/v1/backup/export`) or restore from a saved `.json` file (`POST /settings/backup/restore` / `POST /api/v1/backup/restore`, parsed purely in memory and atomically validated before replacing local data).
+  - In `/settings` (`設定`), use **本地備份與還原** to download a complete JSON snapshot (`GET /api/v1/backup/export`) or restore from a saved `.json` file (`POST /settings/backup/restore` / `POST /api/v1/backup/restore`, parsed purely in memory and atomically validated before replacing local data, including custom `Merchant Category Rule`s and `Receipt Fingerprint`s).
 - **Synthetic HK Demo Data**:
-  - Open `/accounts` (`帳戶`), scroll to **Demo 假資料與恢復預設**, check the confirmation box, and click **載入／重置 Demo 假資料** (or call `POST /api/v1/demo/reset` with `{"confirm": true}`).
+  - Open `/settings` (`設定`), scroll to **Demo 假資料與恢復預設**, check the confirmation box, and click **載入／重置 Demo 假資料** (or call `POST /api/v1/demo/reset` with `{"confirm": true}`).
 - **Factory Reset (Empty Ledger + Default Categories)**:
-  - Open `/accounts` (`帳戶`), check the confirmation box under **清空所有資料（恢復預設）**, and click **清空所有資料（恢復預設）** (or call `POST /api/v1/demo/clear` with `{"confirm": true}`).
+  - Open `/settings` (`設定`), check the confirmation box under **清空所有資料（恢復預設）**, and click **清空所有資料（恢復預設）** (or call `POST /api/v1/demo/clear` with `{"confirm": true}`).
 - **CLI** (`demo-reset` or `clear-all`, prompts for confirmation unless `--yes` is passed):
 
 PowerShell (Windows):
@@ -132,16 +139,10 @@ uv run mypy src tests
 uv run pytest -v
 ```
 
-`tests/test_pwa_shell.py` and `tests/test_demo_and_offline_verification.py` assert that every HTML view (`/`, `/transactions`, `/groups`, `/groups/{id}`, `/accounts`, `/partials/quick-entry-modal`), `manifest.json`, and local static asset serves cleanly with HTTP 200 and zero external `http://` or `https://` CDN dependencies.
+`tests/test_pwa_shell.py`, `tests/test_demo_and_offline_verification.py`, and `tests/test_phase2_e2e_receipt_offline.py` assert that every HTML view (`/`, `/transactions`, `/groups`, `/groups/{id}`, `/accounts`, `/settings`, `/receipts/scan`, `/partials/quick-entry-modal`), `manifest.json`, and local static asset serves cleanly with HTTP 200 and zero external `http://` or `https://` CDN dependencies, and verify real offline RapidOCR receipt scanning end-to-end.
 
 ## Roadmap (Upcoming Phases)
 
-### Phase 2: Privacy-First Statement Import & Subscription Detection
-- Plugin-based parser architecture for bank/credit card CSV & PDF statements
-- Idempotent transaction fingerprint deduplication (safe re-imports)
-- Sensitive field masking and zero raw file persistence
-- Custom rule engine for auto-categorization and recurring subscription detection
-
-### Phase 3: Multi-Currency & Budget Analytics
+### Phase 3: Multi-Currency & Net-Worth Analytics
 - Multi-currency transactions powered by public exchange rate APIs (cached + historical rate snapshots)
-- Monthly budget tracking, overspend alerts, and net-worth trends
+- Net-worth trends, multi-month spending comparisons, and exportable annual summaries

@@ -15,6 +15,7 @@ from pocketledger.db.models import (
     ExpenseSplit,
     GroupExpense,
     GroupMember,
+    MerchantCategoryRule,
     RecurringFrequency,
     RecurringRule,
     RoundingMode,
@@ -29,6 +30,7 @@ from pocketledger.domain.splitting import SplitInput
 from pocketledger.services import accounts as account_service
 from pocketledger.services import budget as budget_service
 from pocketledger.services import groups as group_service
+from pocketledger.services import receipt_rules as receipt_rule_service
 from pocketledger.services import recurring as recurring_service
 from pocketledger.services import settlements as settlement_service
 from pocketledger.services import transactions as tx_service
@@ -64,6 +66,7 @@ def _clear_all_ledger_data(db: Session) -> None:
     """Delete all ledger data in foreign-key safe order."""
     db.execute(delete(Transaction))
     db.execute(delete(RecurringRule))
+    db.execute(delete(MerchantCategoryRule))
     db.execute(delete(SettlementRecord))
     db.execute(delete(ExpenseSplit))
     db.execute(delete(GroupExpense))
@@ -83,6 +86,7 @@ def clear_all_data_to_default(db: Session) -> ClearResetSummary:
     """Erase all local ledger records and re-seed factory-default Categories cleanly."""
     _clear_all_ledger_data(db)
     seeded = seed_default_categories(db)
+    receipt_rule_service.seed_default_merchant_rules(db)
     return ClearResetSummary(categories_seeded=seeded)
 
 
@@ -99,6 +103,7 @@ def reset_and_load_demo_data(
 
     _clear_all_ledger_data(db)
     seed_default_categories(db)
+    receipt_rule_service.seed_default_merchant_rules(db)
     cat_map = _category_id_map(db)
 
     cash = account_service.create_account(

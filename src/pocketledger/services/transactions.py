@@ -32,6 +32,7 @@ class TransactionView:
     source_group_expense_id: int | None
     source_group_id: int | None
     recurring_rule_id: int | None
+    receipt_fingerprint: str | None
     created_at: datetime
     updated_at: datetime
 
@@ -134,6 +135,7 @@ def _to_view(
             else None
         ),
         recurring_rule_id=tx.recurring_rule_id,
+        receipt_fingerprint=tx.receipt_fingerprint,
         created_at=tx.created_at,
         updated_at=tx.updated_at,
     )
@@ -235,6 +237,7 @@ def create_transaction(
     category_id: int | None = None,
     occurred_on: date | None = None,
     note: str = "",
+    receipt_fingerprint: str | None = None,
 ) -> TransactionView:
     """Create a validated Expense, Income, or Transfer Transaction."""
     account, _, _, q_amount = _validate_and_resolve(
@@ -260,6 +263,7 @@ def create_transaction(
         currency=account.currency,
         occurred_on=tx_date,
         note=cleaned_note,
+        receipt_fingerprint=receipt_fingerprint,
     )
     db.add(tx)
     db.commit()

@@ -22,3 +22,4 @@ class BackupRestoreResponse(BaseModel):
     group_expenses_restored: int
     settlements_restored: int
     recurring_rules_restored: int = 0
+    merchant_rules_restored: int = 0

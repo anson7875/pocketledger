@@ -12,6 +12,7 @@ from pocketledger.api.v1 import api_v1_router
 from pocketledger.config import Settings
 from pocketledger.db.session import create_db_engine, create_session_factory
 from pocketledger.services.categories import seed_default_categories
+from pocketledger.services.receipt_rules import seed_default_merchant_rules
 from pocketledger.services.recurring import process_due_recurring_rules
 from pocketledger.web.routes import router as web_router
 
@@ -31,6 +32,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if inspector.has_table("categories"):
             with session_factory() as db:
                 seed_default_categories(db)
+                if inspector.has_table("merchant_category_rules"):
+                    seed_default_merchant_rules(db)
                 if inspector.has_table("recurring_rules"):
                     process_due_recurring_rules(db)
         try:

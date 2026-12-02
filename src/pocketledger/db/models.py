@@ -85,6 +85,26 @@ class Category(Base):
     )
 
 
+class MerchantCategoryRule(Base):
+    """Keyword-matching rule mapping a merchant or receipt term to an Expense Category."""
+
+    __tablename__ = "merchant_category_rules"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    keyword: Mapped[str] = mapped_column(String(80), nullable=False, unique=True, index=True)
+    category_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("categories.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
+    is_system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now, onupdate=_utc_now
+    )
+
+
 class SplitMode(StrEnum):
     """Supported Group Expense split distribution modes."""
 
@@ -318,6 +338,11 @@ class Transaction(Base):
     recurring_rule_id: Mapped[int | None] = mapped_column(
         Integer,
         ForeignKey("recurring_rules.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    receipt_fingerprint: Mapped[str | None] = mapped_column(
+        String(64),
         nullable=True,
         index=True,
     )
