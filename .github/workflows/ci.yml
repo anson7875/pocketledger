@@ -55,6 +55,30 @@ jobs:
           docker logs pocketledger-ci
           exit 1
 
+      - name: Smoke-test offline RapidOCR inside container
+        run: |
+          docker exec -e PYTHONPATH=/app/src pocketledger-ci uv run --no-sync python -c "
+          import io
+          from decimal import Decimal
+          from PIL import Image, ImageDraw, ImageFont
+          from pocketledger.domain.receipts import parse_receipt_text
+          from pocketledger.ocr import RapidOcrEngine
+
+          font = ImageFont.load_default(size=28)
+          img = Image.new('RGB', (760, 320), (255, 255, 255))
+          draw = ImageDraw.Draw(img)
+          draw.text((40, 30), 'WELLCOME SUPERMARKET', fill=(0, 0, 0), font=font)
+          draw.text((40, 85), 'APPLE FUJI           25.00', fill=(0, 0, 0), font=font)
+          draw.text((40, 130), 'FRESH MILK           32.50', fill=(0, 0, 0), font=font)
+          draw.text((40, 220), 'TOTAL                57.50', fill=(0, 0, 0), font=font)
+          buf = io.BytesIO()
+          img.save(buf, format='PNG')
+          lines = RapidOcrEngine().extract_text_lines(buf.getvalue())
+          parsed = parse_receipt_text(lines)
+          print('Container OCR parsed:', parsed.merchant, parsed.total_amount)
+          assert parsed.total_amount == Decimal('57.50')
+          "
+
       - name: Stop and remove test container
         if: always()
         run: docker rm -f pocketledger-ci || true
