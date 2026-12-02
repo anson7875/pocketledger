@@ -136,12 +136,12 @@ uv run pytest -v
 
 ## Roadmap (Upcoming Phases)
 
-### Phase 2: Privacy-First Statement Import & Subscription Detection
-- Plugin-based parser architecture for bank/credit card CSV & PDF statements
-- Idempotent transaction fingerprint deduplication (safe re-imports)
-- Sensitive field masking and zero raw file persistence
-- Custom rule engine for auto-categorization and recurring subscription detection
+### Phase 2: Offline Local Receipt Scanning & Smart Auto-Categorization
+- Built-in 100% offline CPU OCR (`RapidOCR` for Traditional Chinese & English) with pure in-memory image processing and zero disk image retention
+- Hong Kong supermarket, convenience store, and retail/dining receipt parser (merchant, date, line items, total, PII masking)
+- Built-in + user-editable `Merchant Category Rule` auto-categorization and SHA-256 `Receipt Fingerprint` duplicate scan warnings
+- Mobile-first camera capture/upload preview & edit UI with one-tap confirmation into a personal `Expense` `Transaction` or `Split Group` `Group Expense`
 
-### Phase 3: Multi-Currency & Budget Analytics
+### Phase 3: Multi-Currency & Net-Worth Analytics
 - Multi-currency transactions powered by public exchange rate APIs (cached + historical rate snapshots)
-- Monthly budget tracking, overspend alerts, and net-worth trends
+- Net-worth trends, multi-month spending comparisons, and exportable annual summaries

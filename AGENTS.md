@@ -4,7 +4,7 @@ A local-first, privacy-by-design personal finance and expense-splitting Mobile-f
 
 ## Project Guardrails
 
-- **Privacy by design**: Never persist raw uploaded bank/credit card statement files to disk; strip or mask PII (account/card numbers, holder names) during ingestion; never send user financial data to external third-party clouds.
+- **Privacy by design**: Never persist raw uploaded receipt images or financial source files to disk; parse in memory and discard immediately; strip or mask PII (partial card numbers, Octopus numbers, phone numbers, holder names) during ingestion; never send user financial data or receipt images to external third-party clouds.
 - **Monetary precision**: Always use `decimal.Decimal` (never `float`) for currency amounts, splits, balances, and exchange rate calculations.
 
 ## Agent skills
