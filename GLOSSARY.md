@@ -85,3 +85,21 @@ _Avoid_: ML classifier, cloud tagger
 **Receipt Fingerprint**:
 A deterministic SHA-256 hash derived from normalized merchant, purchase date, total amount, and optional receipt reference number used solely to warn against duplicate scans of the same receipt without storing raw receipt text or images.
 _Avoid_: Receipt image hash, tracking token
+
+### Multi-Currency & Analytics
+
+**Base Currency**:
+The owner's primary reporting currency (default `HKD`) used to aggregate Monthly Overview totals, budgets, and Net Worth across multi-currency Accounts.
+_Avoid_: Home unit, display money
+
+**Exchange Rate Snapshot**:
+A dated `Decimal` conversion rate (`1 from_currency = rate to_currency`) cached locally (seeded, manually set, or refreshed on demand) and frozen on each foreign-currency Transaction so historical reports never drift.
+_Avoid_: Floating ratio, live quote
+
+**Net Worth**:
+Total Assets minus Total Liabilities across active Accounts converted into Base Currency at a given point in time.
+_Avoid_: Total wealth, balance sheet total
+
+**Annual Summary**:
+A calendar-year aggregation of Base Currency income, expenses, net savings, savings rate, monthly trends, and Category breakdowns exportable locally to CSV or JSON.
+_Avoid_: Tax report, statement
