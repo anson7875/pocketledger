@@ -8,6 +8,8 @@ from typing import cast
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from pocketledger.web.icons import resolve_category_icon_name
+
 EXTERNAL_URL_RE = re.compile(r"https?://", re.IGNORECASE)
 
 
@@ -233,6 +235,26 @@ def test_pwa_multi_currency_accounts_transactions_and_settings_fx_ui(
     assert qe_resp.status_code == 200
     assert qe_resp.headers.get("HX-Refresh") == "true"
 
+    # Direct Account-to-Account cross-currency transfer on /accounts (HKD -> USD)
+    assert "帳戶互轉／換匯" in usd_html.text
+    direct_transfer = client.post(
+        "/accounts/transfer",
+        data={
+            "account_id": str(accounts["日常港幣"]["id"]),
+            "to_account_id": str(accounts["外幣美金"]["id"]),
+            "amount": "778.00",
+            "occurred_on": date.today().isoformat(),
+            "note": "港幣轉美金",
+        },
+    )
+    assert direct_transfer.status_code == 200
+    assert "已完成跨幣別轉帳" in direct_transfer.text
+
+    updated_accounts = {a["name"]: a for a in client.get("/api/v1/accounts").json()}
+    # 日常港幣: 1000 + 77.50 - 778.00 = 299.50; 外幣美金: 100 - 10 + 100 = 190.00
+    assert updated_accounts["日常港幣"]["balance"] == "299.50"
+    assert updated_accounts["外幣美金"]["balance"] == "190.00"
+
     # Settings FX manual save & refresh with fake fetcher
     save_fx = client.post(
         "/settings/fx-rates/save",
@@ -250,7 +272,58 @@ def test_pwa_multi_currency_accounts_transactions_and_settings_fx_ui(
     assert refresh_fx.status_code == 200
     assert "已更新" in refresh_fx.text
 
+    # Record a 餐飲 expense so Overview & Transactions render the croissant Lucide SVG icon
+    food_cat_id = next(
+        c
+        for c in client.get("/api/v1/categories?category_type=expense").json()
+        if c["name"] == "餐飲"
+    )["id"]
+    client.post(
+        "/api/v1/transactions",
+        json={
+            "transaction_type": "expense",
+            "account_id": updated_accounts["日常港幣"]["id"],
+            "category_id": food_cat_id,
+            "amount": "45.00",
+            "occurred_on": date.today().isoformat(),
+            "note": "早餐麵包",
+        },
+    )
+
+    qe_modal = client.get("/partials/quick-entry-modal")
+    assert qe_modal.status_code == 200
+    assert "帳戶轉帳" in qe_modal.text
+    assert not EXTERNAL_URL_RE.search(qe_modal.text)
+
+    # Lucide settings gear path in header + category icons (croissant / arrow-left-right)
+    croissant_marker = "M8.709 2.554"
+    settings_gear_marker = "M9.671 4.136"
+    transfer_arrow_marker = "M8 3 4 7l4 4"
+
     for route in ("/", f"/transactions?month={month_key}", "/accounts", "/settings"):
         resp = client.get(route)
         assert resp.status_code == 200
+        assert settings_gear_marker in resp.text
         assert not EXTERNAL_URL_RE.search(resp.text)
+
+    overview_html = client.get(f"/?month={month_key}").text
+    assert croissant_marker in overview_html
+    assert transfer_arrow_marker in overview_html
+
+    tx_html = client.get(f"/transactions?month={month_key}").text
+    assert croissant_marker in tx_html
+    assert transfer_arrow_marker in tx_html
+
+    settings_html = client.get("/settings").text
+    assert croissant_marker in settings_html
+
+
+def test_category_icon_resolution_defaults_and_keywords() -> None:
+    """Verify Lucide icon key resolution across defaults, keywords, and transfers."""
+    assert resolve_category_icon_name("餐飲") == "croissant"
+    assert resolve_category_icon_name("手搖茶飲") == "coffee"
+    assert resolve_category_icon_name("交通") == "train-front"
+    assert resolve_category_icon_name("購物") == "shopping-bag"
+    assert resolve_category_icon_name("其他") == "tag"
+    assert resolve_category_icon_name("未知自訂") == "tag"
+    assert resolve_category_icon_name(None, tx_type="transfer") == "arrow-left-right"

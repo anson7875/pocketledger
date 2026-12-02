@@ -33,6 +33,12 @@ from pocketledger.services import demo as demo_service
 from pocketledger.services import fx as fx_service
 from pocketledger.services import receipt_rules as receipt_rule_service
 from pocketledger.services import recurring as recurring_service
+from pocketledger.services import transactions as tx_service
+from pocketledger.web.icons import (
+    category_icon_badge_classes,
+    render_category_icon,
+    render_icon,
+)
 
 _MAX_BACKUP_BYTES = 10 * 1024 * 1024
 
@@ -93,6 +99,9 @@ def _accounts_context(
         "account_types": list(AccountType),
         "account_type_labels": ACCOUNT_TYPE_LABELS,
         "format_money": format_money,
+        "render_icon": render_icon,
+        "render_category_icon": render_category_icon,
+        "category_icon_badge_classes": category_icon_badge_classes,
         "account_flash_message": flash_message,
         "account_flash_error": flash_error,
         **_schedule_ui_context(),
@@ -137,6 +146,8 @@ def _categories_context(
         "archived_categories": archived_categories,
         "category_types": list(CategoryType),
         "category_type_labels": CATEGORY_TYPE_LABELS,
+        "render_category_icon": render_category_icon,
+        "category_icon_badge_classes": category_icon_badge_classes,
         "category_flash_message": flash_message,
         "category_flash_error": flash_error,
     }
@@ -911,3 +922,50 @@ def refresh_fx_rates_action(
         db,
         fx_flash_message=f"已更新 {len(refreshed)} 組即時市場匯率快取。",
     )
+
+
+@router.post("/accounts/transfer", response_class=HTMLResponse)
+def create_account_transfer_action(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    account_id: Annotated[int, Form()],
+    to_account_id: Annotated[int, Form()],
+    amount: Annotated[str, Form()],
+    to_amount: Annotated[str | None, Form()] = None,
+    occurred_on: Annotated[str | None, Form()] = None,
+    note: Annotated[str, Form()] = "",
+) -> HTMLResponse:
+    """Execute a same-currency or cross-currency Account-to-Account Transfer from /accounts."""
+    settings = _get_settings(request)
+    try:
+        parsed_amount = quantize_money(amount)
+        parsed_to_amount = (
+            quantize_money(to_amount) if to_amount is not None and to_amount.strip() else None
+        )
+        parsed_date = _parse_optional_date(occurred_on)
+        created = tx_service.create_transaction(
+            db,
+            transaction_type=TransactionType.TRANSFER,
+            account_id=account_id,
+            to_account_id=to_account_id,
+            to_amount=parsed_to_amount,
+            amount=parsed_amount,
+            occurred_on=parsed_date,
+            note=note,
+            base_currency=settings.default_currency,
+        )
+    except (DomainError, ValueError, TypeError) as exc:
+        return _render_accounts_page_content(request, db, account_flash_error=str(exc))
+
+    if created.to_amount is not None and created.to_currency:
+        msg = (
+            f"已完成跨幣別轉帳：{created.account_name} "
+            f"({format_money(created.amount, created.currency)}) → "
+            f"{created.to_account_name} ({format_money(created.to_amount, created.to_currency)})。"
+        )
+    else:
+        msg = (
+            f"已完成帳戶轉帳：{created.account_name} → {created.to_account_name} "
+            f"({format_money(created.amount, created.currency)})。"
+        )
+    return _render_accounts_page_content(request, db, account_flash_message=msg)

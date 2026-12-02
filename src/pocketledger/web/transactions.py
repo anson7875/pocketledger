@@ -25,6 +25,7 @@ from pocketledger.services import categories as category_service
 from pocketledger.services import transactions as tx_service
 from pocketledger.services.overview import get_monthly_overview
 from pocketledger.services.recurring import process_due_recurring_rules
+from pocketledger.web.icons import category_icon_badge_classes, render_category_icon
 
 PACKAGE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = PACKAGE_DIR / "templates"
@@ -105,6 +106,8 @@ def _transactions_context(
         "transaction_types": list(TransactionType),
         "transaction_type_labels": TRANSACTION_TYPE_LABELS,
         "format_money": format_money,
+        "render_category_icon": render_category_icon,
+        "category_icon_badge_classes": category_icon_badge_classes,
         "today_iso": date.today().isoformat(),
         "tx_flash_message": flash_message,
         "tx_flash_error": flash_error,
@@ -137,6 +140,8 @@ def overview_page(
             "overview": overview,
             "transaction_type_labels": TRANSACTION_TYPE_LABELS,
             "format_money": format_money,
+            "render_category_icon": render_category_icon,
+            "category_icon_badge_classes": category_icon_badge_classes,
             "overview_flash_error": flash_error,
         },
     )
@@ -378,6 +383,8 @@ def update_overview_budget_action(
                 "overview": overview,
                 "transaction_type_labels": TRANSACTION_TYPE_LABELS,
                 "format_money": format_money,
+                "render_category_icon": render_category_icon,
+                "category_icon_badge_classes": category_icon_badge_classes,
                 "overview_flash_error": str(exc),
             },
         )

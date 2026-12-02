@@ -56,7 +56,12 @@
         {% for cat in expense_categories %}
         <li class="py-2">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-medium text-slate-800">{{ cat.name }}</span>
+            <div class="flex items-center gap-2">
+              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg {{ category_icon_badge_classes(cat.name) }}">
+                {{ render_category_icon(cat.name, css_class='h-3.5 w-3.5') }}
+              </span>
+              <span class="text-xs font-medium text-slate-800">{{ cat.name }}</span>
+            </div>
             <div class="flex items-center gap-1.5">
               <button
                 type="button"
@@ -116,7 +121,12 @@
         {% for cat in income_categories %}
         <li class="py-2">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-medium text-slate-800">{{ cat.name }}</span>
+            <div class="flex items-center gap-2">
+              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg {{ category_icon_badge_classes(cat.name) }}">
+                {{ render_category_icon(cat.name, css_class='h-3.5 w-3.5') }}
+              </span>
+              <span class="text-xs font-medium text-slate-800">{{ cat.name }}</span>
+            </div>
             <div class="flex items-center gap-1.5">
               <button
                 type="button"
