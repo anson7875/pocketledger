@@ -81,6 +81,9 @@ def _group_detail_context(
     *,
     flash_message: str | None = None,
     flash_error: str | None = None,
+    prefill_desc: str = "",
+    prefill_amount: str = "",
+    prefill_date: str | None = None,
 ) -> dict[str, object]:
     detail = group_service.get_group(db, group_id)
     settlements = settlement_service.get_group_settlements(db, group_id)
@@ -99,6 +102,9 @@ def _group_detail_context(
         "rounding_mode_labels": ROUNDING_MODE_LABELS,
         "format_money": format_money,
         "today_iso": date.today().isoformat(),
+        "prefill_desc": prefill_desc,
+        "prefill_amount": prefill_amount,
+        "prefill_date": prefill_date or date.today().isoformat(),
         "detail_flash_message": flash_message,
         "detail_flash_error": flash_error,
     }
@@ -201,11 +207,21 @@ def group_detail_page(
     group_id: int,
     request: Request,
     db: Annotated[Session, Depends(get_db)],
+    prefill_desc: str = "",
+    prefill_amount: str = "",
+    prefill_date: str | None = None,
 ) -> HTMLResponse:
     """Render a Split Group detail view with members and Group Expenses."""
     settings = _get_settings(request)
     try:
-        ctx = _group_detail_context(db, group_id, settings)
+        ctx = _group_detail_context(
+            db,
+            group_id,
+            settings,
+            prefill_desc=prefill_desc,
+            prefill_amount=prefill_amount,
+            prefill_date=prefill_date,
+        )
     except NotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return templates.TemplateResponse(

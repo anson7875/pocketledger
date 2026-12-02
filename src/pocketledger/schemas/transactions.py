@@ -75,6 +75,7 @@ class TransactionResponse(BaseModel):
     source_group_expense_id: int | None = None
     source_group_id: int | None = None
     recurring_rule_id: int | None = None
+    receipt_fingerprint: str | None = None
     created_at: datetime
     updated_at: datetime
 

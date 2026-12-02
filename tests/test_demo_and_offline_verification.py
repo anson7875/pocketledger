@@ -162,6 +162,7 @@ def test_pwa_demo_reset_guard_and_full_offline_zero_cdn_verification(
         f"/groups/{group_id}",
         "/accounts",
         "/settings",
+        "/receipts/scan",
         "/partials/quick-entry-modal",
     ]
     for route in html_routes:

@@ -29,6 +29,7 @@ from pocketledger.services import backup as backup_service
 from pocketledger.services import budget as budget_service
 from pocketledger.services import categories as category_service
 from pocketledger.services import demo as demo_service
+from pocketledger.services import receipt_rules as receipt_rule_service
 from pocketledger.services import recurring as recurring_service
 
 _MAX_BACKUP_BYTES = 10 * 1024 * 1024
@@ -156,6 +157,8 @@ def _settings_context(
     budget_flash_error: str | None = None,
     category_flash_message: str | None = None,
     category_flash_error: str | None = None,
+    merchant_rule_flash_message: str | None = None,
+    merchant_rule_flash_error: str | None = None,
     demo_flash_message: str | None = None,
     demo_flash_error: str | None = None,
     backup_flash_message: str | None = None,
@@ -172,6 +175,9 @@ def _settings_context(
             flash_message=category_flash_message,
             flash_error=category_flash_error,
         ),
+        "merchant_rules": receipt_rule_service.list_merchant_rules(db),
+        "merchant_rule_flash_message": merchant_rule_flash_message,
+        "merchant_rule_flash_error": merchant_rule_flash_error,
         "demo_flash_message": demo_flash_message,
         "demo_flash_error": demo_flash_error,
         "backup_flash_message": backup_flash_message,
@@ -202,6 +208,8 @@ def _render_settings_page_content(
     budget_flash_error: str | None = None,
     category_flash_message: str | None = None,
     category_flash_error: str | None = None,
+    merchant_rule_flash_message: str | None = None,
+    merchant_rule_flash_error: str | None = None,
     demo_flash_message: str | None = None,
     demo_flash_error: str | None = None,
     backup_flash_message: str | None = None,
@@ -218,6 +226,8 @@ def _render_settings_page_content(
             budget_flash_error=budget_flash_error,
             category_flash_message=category_flash_message,
             category_flash_error=category_flash_error,
+            merchant_rule_flash_message=merchant_rule_flash_message,
+            merchant_rule_flash_error=merchant_rule_flash_error,
             demo_flash_message=demo_flash_message,
             demo_flash_error=demo_flash_error,
             backup_flash_message=backup_flash_message,
@@ -772,3 +782,48 @@ def run_due_recurring_rules_action(
     count = recurring_service.process_due_recurring_rules(db)
     msg = f"已自動補入 {count} 筆到期定期交易。" if count > 0 else "目前沒有已到期的定期收支項目。"
     return _render_accounts_page_content(request, db, recurring_flash_message=msg)
+
+
+@router.post("/settings/merchant-rules/create", response_class=HTMLResponse)
+def create_merchant_rule_action(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    keyword: Annotated[str, Form()] = "",
+    category_id: Annotated[int | None, Form()] = None,
+) -> HTMLResponse:
+    """Handle HTMX Merchant Category Rule creation on the Settings page."""
+    if category_id is None:
+        return _render_settings_page_content(
+            request, db, merchant_rule_flash_error="請選擇支出分類。"
+        )
+    try:
+        rule = receipt_rule_service.create_merchant_rule(
+            db,
+            keyword=keyword,
+            category_id=category_id,
+        )
+    except DomainError as exc:
+        return _render_settings_page_content(request, db, merchant_rule_flash_error=str(exc))
+    return _render_settings_page_content(
+        request,
+        db,
+        merchant_rule_flash_message=f"已新增商戶規則「{rule.keyword}」→ {rule.category_name}。",
+    )
+
+
+@router.post("/settings/merchant-rules/{rule_id}/delete", response_class=HTMLResponse)
+def delete_merchant_rule_action(
+    rule_id: int,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+) -> HTMLResponse:
+    """Handle HTMX Merchant Category Rule deletion on the Settings page."""
+    try:
+        receipt_rule_service.delete_merchant_rule(db, rule_id)
+    except DomainError as exc:
+        return _render_settings_page_content(request, db, merchant_rule_flash_error=str(exc))
+    return _render_settings_page_content(
+        request,
+        db,
+        merchant_rule_flash_message="已刪除商戶分類規則。",
+    )

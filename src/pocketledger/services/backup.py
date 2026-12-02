@@ -16,6 +16,7 @@ from pocketledger.db.models import (
     ExpenseSplit,
     GroupExpense,
     GroupMember,
+    MerchantCategoryRule,
     RecurringFrequency,
     RecurringRule,
     RoundingMode,
@@ -54,6 +55,7 @@ class BackupRestoreSummary:
     group_expenses_restored: int
     settlements_restored: int
     recurring_rules_restored: int = 0
+    merchant_rules_restored: int = 0
 
 
 def _parse_strict_decimal(value: object, label: str) -> Decimal:
@@ -125,6 +127,11 @@ def export_backup_payload(db: Session, *, currency: str = "HKD") -> dict[str, ob
     )
     recurring_rules = (
         db.execute(select(RecurringRule).order_by(RecurringRule.id.asc())).scalars().all()
+    )
+    merchant_rules = (
+        db.execute(select(MerchantCategoryRule).order_by(MerchantCategoryRule.id.asc()))
+        .scalars()
+        .all()
     )
     transactions = db.execute(select(Transaction).order_by(Transaction.id.asc())).scalars().all()
     monthly_budget = get_monthly_budget(db)
@@ -229,6 +236,15 @@ def export_backup_payload(db: Session, *, currency: str = "HKD") -> dict[str, ob
             }
             for rr in recurring_rules
         ],
+        "merchant_category_rules": [
+            {
+                "keyword": mr.keyword,
+                "category_id": mr.category_id,
+                "priority": mr.priority,
+                "is_system": mr.is_system,
+            }
+            for mr in merchant_rules
+        ],
         "transactions": [
             {
                 "transaction_type": t.transaction_type,
@@ -241,6 +257,7 @@ def export_backup_payload(db: Session, *, currency: str = "HKD") -> dict[str, ob
                 "note": t.note,
                 "source_group_expense_id": t.source_group_expense_id,
                 "recurring_rule_id": t.recurring_rule_id,
+                "receipt_fingerprint": t.receipt_fingerprint,
             }
             for t in transactions
         ],
@@ -258,6 +275,7 @@ def _validate_and_parse_payload(
     list[tuple[int, int, ExpenseSplit]],
     list[tuple[int, int, int, SettlementRecord]],
     list[tuple[int, int, int, RecurringRule]],
+    list[tuple[int, MerchantCategoryRule]],
     list[tuple[int, int | None, int | None, int | None, int | None, Transaction]],
 ]:
     if not isinstance(payload, dict):
@@ -425,6 +443,24 @@ def _validate_and_parse_payload(
         recurring_rules.append((old_id, old_acc, old_cat, row_rr))
         recurring_rule_ids.add(old_id)
 
+    merchant_rules: list[tuple[int, MerchantCategoryRule]] = []
+    raw_merchant_rules = payload.get("merchant_category_rules", [])
+    if not isinstance(raw_merchant_rules, list) or not all(
+        isinstance(item, dict) for item in raw_merchant_rules
+    ):
+        raise ValidationError("備份檔案的「merchant_category_rules」格式無效。")
+    for item in raw_merchant_rules:
+        old_mr_cat = _parse_int(item.get("category_id"), "merchant_category_rules.category_id")
+        if old_mr_cat not in category_ids:
+            raise ValidationError("備份商戶分類規則參照了不存在的分類 ID。")
+        row_mr = MerchantCategoryRule(
+            keyword=_parse_str(item.get("keyword"), "merchant_category_rules.keyword"),
+            category_id=0,
+            priority=_parse_int(item.get("priority"), "merchant_category_rules.priority"),
+            is_system=_parse_bool(item.get("is_system"), "merchant_category_rules.is_system"),
+        )
+        merchant_rules.append((old_mr_cat, row_mr))
+
     transactions: list[tuple[int, int | None, int | None, int | None, int | None, Transaction]] = []
     for item in _as_dict_list(payload, "transactions"):
         tx_type = TransactionType(
@@ -450,6 +486,10 @@ def _validate_and_parse_payload(
         if old_rr_id is not None and old_rr_id not in recurring_rule_ids:
             raise ValidationError("備份交易參照了不存在的定期規則 ID。")
 
+        raw_fp = item.get("receipt_fingerprint")
+        if raw_fp is not None and not isinstance(raw_fp, str):
+            raise ValidationError("備份交易的「receipt_fingerprint」格式無效。")
+
         row_tx = Transaction(
             transaction_type=tx_type.value,
             account_id=0,
@@ -461,6 +501,7 @@ def _validate_and_parse_payload(
             note=_parse_str(item.get("note"), "transactions.note"),
             source_group_expense_id=None,
             recurring_rule_id=None,
+            receipt_fingerprint=raw_fp,
         )
         transactions.append((old_acc, old_to_acc, old_tx_cat, old_src_exp, old_rr_id, row_tx))
 
@@ -473,6 +514,7 @@ def _validate_and_parse_payload(
         splits,
         settlements,
         recurring_rules,
+        merchant_rules,
         transactions,
     )
 
@@ -489,6 +531,7 @@ def restore_backup_payload(db: Session, payload: object) -> BackupRestoreSummary
             splits,
             settlements,
             recurring_rules,
+            merchant_rules,
             transactions,
         ) = _validate_and_parse_payload(payload)
     except ValueError as exc:
@@ -497,6 +540,7 @@ def restore_backup_payload(db: Session, payload: object) -> BackupRestoreSummary
     try:
         db.execute(delete(Transaction))
         db.execute(delete(RecurringRule))
+        db.execute(delete(MerchantCategoryRule))
         db.execute(delete(SettlementRecord))
         db.execute(delete(ExpenseSplit))
         db.execute(delete(GroupExpense))
@@ -558,6 +602,10 @@ def restore_backup_payload(db: Session, payload: object) -> BackupRestoreSummary
             db.flush()
             rr_map[old_id] = rr_row.id
 
+        for old_mr_cat, mr_row in merchant_rules:
+            mr_row.category_id = cat_map[old_mr_cat]
+            db.add(mr_row)
+
         for old_acc, old_to_acc, old_tx_cat, old_src_exp, old_rr_id, tx_row in transactions:
             tx_row.account_id = acc_map[old_acc]
             tx_row.to_account_id = acc_map[old_to_acc] if old_to_acc is not None else None
@@ -590,4 +638,5 @@ def restore_backup_payload(db: Session, payload: object) -> BackupRestoreSummary
         group_expenses_restored=len(expenses),
         settlements_restored=len(settlements),
         recurring_rules_restored=len(recurring_rules),
+        merchant_rules_restored=len(merchant_rules),
     )
