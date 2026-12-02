@@ -7,6 +7,7 @@ from pocketledger.api.v1.backup import router as backup_router
 from pocketledger.api.v1.budget import router as budget_router
 from pocketledger.api.v1.categories import router as categories_router
 from pocketledger.api.v1.demo import router as demo_router
+from pocketledger.api.v1.fx import router as fx_router
 from pocketledger.api.v1.groups import router as groups_router
 from pocketledger.api.v1.health import router as health_router
 from pocketledger.api.v1.overview import router as overview_router
@@ -26,3 +27,4 @@ api_v1_router.include_router(demo_router)
 api_v1_router.include_router(backup_router)
 api_v1_router.include_router(recurring_router)
 api_v1_router.include_router(receipts_router)
+api_v1_router.include_router(fx_router)

@@ -23,3 +23,4 @@ class BackupRestoreResponse(BaseModel):
     settlements_restored: int
     recurring_rules_restored: int = 0
     merchant_rules_restored: int = 0
+    exchange_rates_restored: int = 0
