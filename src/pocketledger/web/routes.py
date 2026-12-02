@@ -6,6 +6,7 @@ from fastapi import APIRouter
 from fastapi.responses import FileResponse
 
 from pocketledger.web.accounts import router as accounts_router
+from pocketledger.web.analytics import router as analytics_router
 from pocketledger.web.groups import router as groups_router
 from pocketledger.web.quick_entry import router as quick_entry_router
 from pocketledger.web.receipts import router as receipts_router
@@ -20,6 +21,7 @@ router.include_router(accounts_router)
 router.include_router(quick_entry_router)
 router.include_router(groups_router)
 router.include_router(receipts_router)
+router.include_router(analytics_router)
 
 
 @router.get("/manifest.json")

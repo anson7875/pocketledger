@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from pocketledger.api.v1.accounts import router as accounts_router
+from pocketledger.api.v1.analytics import router as analytics_router
 from pocketledger.api.v1.backup import router as backup_router
 from pocketledger.api.v1.budget import router as budget_router
 from pocketledger.api.v1.categories import router as categories_router
@@ -28,3 +29,4 @@ api_v1_router.include_router(backup_router)
 api_v1_router.include_router(recurring_router)
 api_v1_router.include_router(receipts_router)
 api_v1_router.include_router(fx_router)
+api_v1_router.include_router(analytics_router)
