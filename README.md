@@ -84,12 +84,37 @@ If you do not have `uv` installed yet, choose your OS below:
 uv --version
 ```
 
-### Step 2: Clone the Repository
+### Step 2: Clone the Repository to Desktop
 
-```bash
-git clone https://github.com/anson7875/pocketledger.git
-cd pocketledger
-```
+Switch to your **Desktop** first so you can always find the `pocketledger` folder easily:
+
+- **Windows (CMD)**:
+
+  ```cmd
+  cd /d "%USERPROFILE%\Desktop"
+  git clone https://github.com/anson7875/pocketledger.git
+  cd pocketledger
+  ```
+
+- **Windows (PowerShell)**:
+
+  ```powershell
+  cd "$HOME\Desktop"
+  git clone https://github.com/anson7875/pocketledger.git
+  cd pocketledger
+  ```
+
+- **macOS / Linux**:
+
+  ```bash
+  cd ~/Desktop
+  git clone https://github.com/anson7875/pocketledger.git
+  cd pocketledger
+  ```
+
+> **Tips:**
+> - `pocketledger` will now be located directly on your Desktop (if your Windows Desktop is synced to OneDrive and `%USERPROFILE%\Desktop` does not exist, use `cd /d "%OneDrive%\Desktop"` or any folder you prefer).
+> - Next time you reopen a terminal to start the app, enter the folder first: `cd /d "%USERPROFILE%\Desktop\pocketledger"` (CMD), `cd "$HOME\Desktop\pocketledger"` (PowerShell), or `cd ~/Desktop/pocketledger` (macOS/Linux).
 
 ### Step 3: Install Python Dependencies
 
