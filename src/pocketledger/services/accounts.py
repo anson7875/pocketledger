@@ -15,7 +15,9 @@ from pocketledger.domain.errors import (
     ResourceInUseError,
     ValidationError,
 )
+from pocketledger.domain.fx import convert_amount, normalize_currency
 from pocketledger.domain.money import ZERO, quantize_money
+from pocketledger.services import fx as fx_service
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,9 +59,10 @@ def _compute_flows_by_account(db: Session) -> dict[int, tuple[Decimal, Decimal]]
             Transaction.account_id,
             Transaction.to_account_id,
             Transaction.amount,
+            Transaction.to_amount,
         )
     ).all()
-    for tx_type, account_id, to_account_id, raw_amount in rows:
+    for tx_type, account_id, to_account_id, raw_amount, raw_to_amount in rows:
         amount = quantize_money(raw_amount)
         if tx_type == TransactionType.INCOME.value:
             _add_flow(account_id, True, amount)
@@ -68,9 +71,29 @@ def _compute_flows_by_account(db: Session) -> dict[int, tuple[Decimal, Decimal]]
         elif tx_type == TransactionType.TRANSFER.value:
             _add_flow(account_id, False, amount)
             if to_account_id is not None:
-                _add_flow(to_account_id, True, amount)
+                credited = quantize_money(raw_to_amount) if raw_to_amount is not None else amount
+                _add_flow(to_account_id, True, credited)
 
     return {aid: (vals[0], vals[1]) for aid, vals in flows.items()}
+
+
+def convert_balance_to_base(
+    db: Session,
+    balance: Decimal,
+    currency: str,
+    base_currency: str,
+) -> Decimal:
+    """Convert an Account balance into Base Currency using the latest cached FX rate."""
+    q_balance = quantize_money(balance)
+    norm_cur = normalize_currency(currency)
+    norm_base = normalize_currency(base_currency)
+    if norm_cur == norm_base or q_balance == ZERO:
+        return q_balance
+    try:
+        rate = fx_service.resolve_rate(db, from_currency=norm_cur, to_currency=norm_base)
+    except NotFoundError:
+        return q_balance
+    return convert_amount(q_balance, rate)
 
 
 def count_account_transactions(db: Session, account_id: int) -> int:

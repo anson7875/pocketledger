@@ -25,6 +25,7 @@ from pocketledger.services import categories as category_service
 from pocketledger.services import transactions as tx_service
 from pocketledger.services.overview import get_monthly_overview
 from pocketledger.services.recurring import process_due_recurring_rules
+from pocketledger.web.icons import category_icon_badge_classes, render_category_icon
 
 PACKAGE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = PACKAGE_DIR / "templates"
@@ -105,6 +106,8 @@ def _transactions_context(
         "transaction_types": list(TransactionType),
         "transaction_type_labels": TRANSACTION_TYPE_LABELS,
         "format_money": format_money,
+        "render_category_icon": render_category_icon,
+        "category_icon_badge_classes": category_icon_badge_classes,
         "today_iso": date.today().isoformat(),
         "tx_flash_message": flash_message,
         "tx_flash_error": flash_error,
@@ -137,6 +140,8 @@ def overview_page(
             "overview": overview,
             "transaction_type_labels": TRANSACTION_TYPE_LABELS,
             "format_money": format_money,
+            "render_category_icon": render_category_icon,
+            "category_icon_badge_classes": category_icon_badge_classes,
             "overview_flash_error": flash_error,
         },
     )
@@ -202,6 +207,7 @@ def create_transaction_action(
     account_id: Annotated[int, Form()],
     amount: Annotated[str, Form()],
     to_account_id: Annotated[str | None, Form()] = None,
+    to_amount: Annotated[str | None, Form()] = None,
     category_id: Annotated[str | None, Form()] = None,
     occurred_on: Annotated[str | None, Form()] = None,
     note: Annotated[str, Form()] = "",
@@ -214,6 +220,9 @@ def create_transaction_action(
     settings = _get_settings(request)
     try:
         parsed_amount = quantize_money(amount)
+        parsed_to_amount = (
+            quantize_money(to_amount) if to_amount is not None and to_amount.strip() else None
+        )
         parsed_to_id = _parse_optional_int(to_account_id)
         parsed_cat_id = _parse_optional_int(category_id)
         parsed_date = _parse_optional_date(occurred_on)
@@ -222,10 +231,12 @@ def create_transaction_action(
             transaction_type=transaction_type,
             account_id=account_id,
             to_account_id=(parsed_to_id if transaction_type == TransactionType.TRANSFER else None),
+            to_amount=(parsed_to_amount if transaction_type == TransactionType.TRANSFER else None),
             category_id=(None if transaction_type == TransactionType.TRANSFER else parsed_cat_id),
             amount=parsed_amount,
             occurred_on=parsed_date,
             note=note,
+            base_currency=settings.default_currency,
         )
         msg = f"已新增{TRANSACTION_TYPE_LABELS[created.transaction_type]}紀錄。"
         err = None
@@ -258,6 +269,7 @@ def edit_transaction_action(
     account_id: Annotated[int, Form()],
     amount: Annotated[str, Form()],
     to_account_id: Annotated[str | None, Form()] = None,
+    to_amount: Annotated[str | None, Form()] = None,
     category_id: Annotated[str | None, Form()] = None,
     occurred_on: Annotated[str | None, Form()] = None,
     note: Annotated[str, Form()] = "",
@@ -270,6 +282,9 @@ def edit_transaction_action(
     settings = _get_settings(request)
     try:
         parsed_amount = quantize_money(amount)
+        parsed_to_amount = (
+            quantize_money(to_amount) if to_amount is not None and to_amount.strip() else None
+        )
         parsed_to_id = _parse_optional_int(to_account_id)
         parsed_cat_id = _parse_optional_int(category_id)
         parsed_date = _parse_optional_date(occurred_on)
@@ -279,10 +294,12 @@ def edit_transaction_action(
             transaction_type=transaction_type,
             account_id=account_id,
             to_account_id=(parsed_to_id if transaction_type == TransactionType.TRANSFER else None),
+            to_amount=(parsed_to_amount if transaction_type == TransactionType.TRANSFER else None),
             category_id=(None if transaction_type == TransactionType.TRANSFER else parsed_cat_id),
             amount=parsed_amount,
             occurred_on=parsed_date,
             note=note,
+            base_currency=settings.default_currency,
         )
         msg = "已更新交易紀錄。"
         err = None
@@ -366,6 +383,8 @@ def update_overview_budget_action(
                 "overview": overview,
                 "transaction_type_labels": TRANSACTION_TYPE_LABELS,
                 "format_money": format_money,
+                "render_category_icon": render_category_icon,
+                "category_icon_badge_classes": category_icon_badge_classes,
                 "overview_flash_error": str(exc),
             },
         )

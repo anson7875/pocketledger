@@ -8,7 +8,8 @@ from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Uni
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pocketledger.db.base import Base
-from pocketledger.db.types import DecimalString
+from pocketledger.db.types import DecimalString, RateDecimalString
+from pocketledger.domain.fx import ONE_RATE
 from pocketledger.domain.money import ZERO
 
 
@@ -286,6 +287,33 @@ class RecurringRule(Base):
     )
 
 
+class ExchangeRate(Base):
+    """Cached dated exchange rate snapshot (1 from_currency = rate to_currency)."""
+
+    __tablename__ = "exchange_rates"
+    __table_args__ = (
+        UniqueConstraint(
+            "from_currency",
+            "to_currency",
+            "as_of_date",
+            name="uq_exchange_rates_pair_date",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    from_currency: Mapped[str] = mapped_column(String(3), nullable=False, index=True)
+    to_currency: Mapped[str] = mapped_column(String(3), nullable=False, index=True)
+    rate: Mapped[Decimal] = mapped_column(RateDecimalString(), nullable=False)
+    as_of_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="manual")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now, onupdate=_utc_now
+    )
+
+
 class TransactionType(StrEnum):
     """Supported personal Transaction classifications."""
 
@@ -326,6 +354,9 @@ class Transaction(Base):
     )
     amount: Mapped[Decimal] = mapped_column(DecimalString(), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="HKD")
+    fx_rate: Mapped[Decimal] = mapped_column(RateDecimalString(), nullable=False, default=ONE_RATE)
+    base_amount: Mapped[Decimal | None] = mapped_column(DecimalString(), nullable=True)
+    to_amount: Mapped[Decimal | None] = mapped_column(DecimalString(), nullable=True)
     occurred_on: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     note: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     source_group_expense_id: Mapped[int | None] = mapped_column(

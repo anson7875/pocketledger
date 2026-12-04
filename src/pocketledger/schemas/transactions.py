@@ -6,6 +6,7 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, field_serializer, field_validator
 
 from pocketledger.db.models import TransactionType
+from pocketledger.domain.fx import ONE_RATE, quantize_rate
 from pocketledger.domain.money import quantize_money
 
 
@@ -25,6 +26,7 @@ class TransactionCreate(BaseModel):
     transaction_type: TransactionType
     account_id: int
     to_account_id: int | None = None
+    to_amount: Decimal | None = None
     category_id: int | None = None
     amount: Decimal
     occurred_on: date | None = None
@@ -35,6 +37,13 @@ class TransactionCreate(BaseModel):
     def validate_amount(cls, value: object) -> Decimal:
         return _parse_decimal_input(value)
 
+    @field_validator("to_amount", mode="before")
+    @classmethod
+    def validate_to_amount(cls, value: object) -> Decimal | None:
+        if value is None:
+            return None
+        return _parse_decimal_input(value)
+
 
 class TransactionUpdate(BaseModel):
     """Request payload for updating an existing Transaction."""
@@ -42,12 +51,13 @@ class TransactionUpdate(BaseModel):
     transaction_type: TransactionType | None = None
     account_id: int | None = None
     to_account_id: int | None = None
+    to_amount: Decimal | None = None
     category_id: int | None = None
     amount: Decimal | None = None
     occurred_on: date | None = None
     note: str | None = None
 
-    @field_validator("amount", mode="before")
+    @field_validator("amount", "to_amount", mode="before")
     @classmethod
     def validate_amount(cls, value: object) -> Decimal | None:
         if value is None:
@@ -66,10 +76,14 @@ class TransactionResponse(BaseModel):
     account_name: str
     to_account_id: int | None
     to_account_name: str | None
+    to_currency: str | None = None
     category_id: int | None
     category_name: str | None
     amount: Decimal
     currency: str
+    fx_rate: Decimal = ONE_RATE
+    base_amount: Decimal | None = None
+    to_amount: Decimal | None = None
     occurred_on: date
     note: str
     source_group_expense_id: int | None = None
@@ -79,9 +93,13 @@ class TransactionResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    @field_serializer("amount")
-    def serialize_amount(self, value: Decimal) -> str:
-        return str(quantize_money(value))
+    @field_serializer("amount", "base_amount", "to_amount")
+    def serialize_amount(self, value: Decimal | None) -> str | None:
+        return str(quantize_money(value)) if value is not None else None
+
+    @field_serializer("fx_rate")
+    def serialize_fx_rate(self, value: Decimal) -> str:
+        return str(quantize_rate(value))
 
 
 class QuickParseRequest(BaseModel):

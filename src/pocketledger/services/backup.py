@@ -13,6 +13,7 @@ from pocketledger.db.models import (
     AccountType,
     Category,
     CategoryType,
+    ExchangeRate,
     ExpenseSplit,
     GroupExpense,
     GroupMember,
@@ -27,6 +28,7 @@ from pocketledger.db.models import (
     TransactionType,
 )
 from pocketledger.domain.errors import ValidationError
+from pocketledger.domain.fx import ONE_RATE, normalize_currency, quantize_rate
 from pocketledger.domain.money import quantize_money
 from pocketledger.services.budget import MONTHLY_BUDGET_KEY, get_monthly_budget
 
@@ -56,6 +58,7 @@ class BackupRestoreSummary:
     settlements_restored: int
     recurring_rules_restored: int = 0
     merchant_rules_restored: int = 0
+    exchange_rates_restored: int = 0
 
 
 def _parse_strict_decimal(value: object, label: str) -> Decimal:
@@ -73,6 +76,17 @@ def _parse_optional_decimal(value: object, label: str) -> Decimal | None:
     if value is None:
         return None
     return _parse_strict_decimal(value, label)
+
+
+def _parse_strict_rate(value: object, label: str) -> Decimal:
+    if isinstance(value, float) or isinstance(value, bool):
+        raise ValidationError(f"備份欄位「{label}」不可使用浮點數或布林值。")
+    if not isinstance(value, str | int | Decimal):
+        raise ValidationError(f"備份欄位「{label}」匯率格式無效。")
+    try:
+        return quantize_rate(value)
+    except Exception as exc:
+        raise ValidationError(f"備份欄位「{label}」匯率無法解析。") from exc
 
 
 def _parse_int(value: object, label: str) -> int:
@@ -132,6 +146,9 @@ def export_backup_payload(db: Session, *, currency: str = "HKD") -> dict[str, ob
         db.execute(select(MerchantCategoryRule).order_by(MerchantCategoryRule.id.asc()))
         .scalars()
         .all()
+    )
+    exchange_rates = (
+        db.execute(select(ExchangeRate).order_by(ExchangeRate.id.asc())).scalars().all()
     )
     transactions = db.execute(select(Transaction).order_by(Transaction.id.asc())).scalars().all()
     monthly_budget = get_monthly_budget(db)
@@ -245,6 +262,16 @@ def export_backup_payload(db: Session, *, currency: str = "HKD") -> dict[str, ob
             }
             for mr in merchant_rules
         ],
+        "exchange_rates": [
+            {
+                "from_currency": er.from_currency,
+                "to_currency": er.to_currency,
+                "rate": str(quantize_rate(er.rate)),
+                "as_of_date": er.as_of_date.isoformat(),
+                "source": er.source,
+            }
+            for er in exchange_rates
+        ],
         "transactions": [
             {
                 "transaction_type": t.transaction_type,
@@ -253,6 +280,11 @@ def export_backup_payload(db: Session, *, currency: str = "HKD") -> dict[str, ob
                 "category_id": t.category_id,
                 "amount": str(quantize_money(t.amount)),
                 "currency": t.currency,
+                "fx_rate": str(quantize_rate(t.fx_rate)),
+                "base_amount": (
+                    str(quantize_money(t.base_amount)) if t.base_amount is not None else None
+                ),
+                "to_amount": str(quantize_money(t.to_amount)) if t.to_amount is not None else None,
                 "occurred_on": t.occurred_on.isoformat(),
                 "note": t.note,
                 "source_group_expense_id": t.source_group_expense_id,
@@ -276,6 +308,7 @@ def _validate_and_parse_payload(
     list[tuple[int, int, int, SettlementRecord]],
     list[tuple[int, int, int, RecurringRule]],
     list[tuple[int, MerchantCategoryRule]],
+    list[ExchangeRate],
     list[tuple[int, int | None, int | None, int | None, int | None, Transaction]],
 ]:
     if not isinstance(payload, dict):
@@ -461,6 +494,27 @@ def _validate_and_parse_payload(
         )
         merchant_rules.append((old_mr_cat, row_mr))
 
+    exchange_rates: list[ExchangeRate] = []
+    raw_exchange_rates = payload.get("exchange_rates", [])
+    if not isinstance(raw_exchange_rates, list) or not all(
+        isinstance(item, dict) for item in raw_exchange_rates
+    ):
+        raise ValidationError("備份檔案的「exchange_rates」格式無效。")
+    for item in raw_exchange_rates:
+        exchange_rates.append(
+            ExchangeRate(
+                from_currency=normalize_currency(
+                    _parse_str(item.get("from_currency"), "exchange_rates.from_currency")
+                ),
+                to_currency=normalize_currency(
+                    _parse_str(item.get("to_currency"), "exchange_rates.to_currency")
+                ),
+                rate=_parse_strict_rate(item.get("rate"), "exchange_rates.rate"),
+                as_of_date=_parse_date(item.get("as_of_date"), "exchange_rates.as_of_date"),
+                source=_parse_str(item.get("source", "manual"), "exchange_rates.source"),
+            )
+        )
+
     transactions: list[tuple[int, int | None, int | None, int | None, int | None, Transaction]] = []
     for item in _as_dict_list(payload, "transactions"):
         tx_type = TransactionType(
@@ -490,6 +544,15 @@ def _validate_and_parse_payload(
         if raw_fp is not None and not isinstance(raw_fp, str):
             raise ValidationError("備份交易的「receipt_fingerprint」格式無效。")
 
+        raw_fx = item.get("fx_rate")
+        parsed_fx = (
+            _parse_strict_rate(raw_fx, "transactions.fx_rate") if raw_fx is not None else ONE_RATE
+        )
+        parsed_base_amount = _parse_optional_decimal(
+            item.get("base_amount"), "transactions.base_amount"
+        )
+        parsed_to_amount = _parse_optional_decimal(item.get("to_amount"), "transactions.to_amount")
+
         row_tx = Transaction(
             transaction_type=tx_type.value,
             account_id=0,
@@ -497,6 +560,9 @@ def _validate_and_parse_payload(
             category_id=None,
             amount=_parse_strict_decimal(item.get("amount"), "transactions.amount"),
             currency=_parse_str(item.get("currency"), "transactions.currency"),
+            fx_rate=parsed_fx,
+            base_amount=parsed_base_amount,
+            to_amount=parsed_to_amount,
             occurred_on=_parse_date(item.get("occurred_on"), "transactions.occurred_on"),
             note=_parse_str(item.get("note"), "transactions.note"),
             source_group_expense_id=None,
@@ -515,6 +581,7 @@ def _validate_and_parse_payload(
         settlements,
         recurring_rules,
         merchant_rules,
+        exchange_rates,
         transactions,
     )
 
@@ -532,6 +599,7 @@ def restore_backup_payload(db: Session, payload: object) -> BackupRestoreSummary
             settlements,
             recurring_rules,
             merchant_rules,
+            exchange_rates,
             transactions,
         ) = _validate_and_parse_payload(payload)
     except ValueError as exc:
@@ -541,6 +609,7 @@ def restore_backup_payload(db: Session, payload: object) -> BackupRestoreSummary
         db.execute(delete(Transaction))
         db.execute(delete(RecurringRule))
         db.execute(delete(MerchantCategoryRule))
+        db.execute(delete(ExchangeRate))
         db.execute(delete(SettlementRecord))
         db.execute(delete(ExpenseSplit))
         db.execute(delete(GroupExpense))
@@ -606,6 +675,9 @@ def restore_backup_payload(db: Session, payload: object) -> BackupRestoreSummary
             mr_row.category_id = cat_map[old_mr_cat]
             db.add(mr_row)
 
+        for er_row in exchange_rates:
+            db.add(er_row)
+
         for old_acc, old_to_acc, old_tx_cat, old_src_exp, old_rr_id, tx_row in transactions:
             tx_row.account_id = acc_map[old_acc]
             tx_row.to_account_id = acc_map[old_to_acc] if old_to_acc is not None else None
@@ -639,4 +711,5 @@ def restore_backup_payload(db: Session, payload: object) -> BackupRestoreSummary
         settlements_restored=len(settlements),
         recurring_rules_restored=len(recurring_rules),
         merchant_rules_restored=len(merchant_rules),
+        exchange_rates_restored=len(exchange_rates),
     )

@@ -20,7 +20,7 @@
     </div>
 
     <!-- Segmented Mode Toggle -->
-    <div class="mt-4 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-center text-xs font-semibold">
+    <div class="mt-4 grid grid-cols-3 rounded-xl bg-slate-100 p-1 text-center text-xs font-semibold">
       <button
         type="button"
         id="qe-tab-shorthand"
@@ -36,6 +36,14 @@
         class="rounded-lg py-2 text-slate-500 transition"
       >
         表單輸入
+      </button>
+      <button
+        type="button"
+        id="qe-tab-transfer"
+        onclick="switchQuickEntryTab('transfer')"
+        class="rounded-lg py-2 text-slate-500 transition"
+      >
+        帳戶轉帳
       </button>
     </div>
 
@@ -140,7 +148,7 @@
         >
           {% for acct in active_accounts %}
           <option value="{{ acct.id }}" {{ 'selected' if acct.is_default else '' }}>
-            {{ acct.name }}
+            {{ acct.name }}{% if acct.currency != default_currency %} ({{ acct.currency }}){% endif %}
           </option>
           {% endfor %}
         </select>
@@ -170,10 +178,22 @@
           >
             <option value="">選擇轉入帳戶</option>
             {% for acct in active_accounts %}
-            <option value="{{ acct.id }}">{{ acct.name }}</option>
+            <option value="{{ acct.id }}">
+              {{ acct.name }}{% if acct.currency != default_currency %} ({{ acct.currency }}){% endif %}
+            </option>
             {% endfor %}
           </select>
         </div>
+      </div>
+
+      <div data-role="to-amount-field" class="hidden">
+        <input
+          type="text"
+          inputmode="decimal"
+          name="to_amount"
+          placeholder="實際轉入金額（跨幣別留空則按匯率換算）"
+          class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+        />
       </div>
 
       <div class="grid grid-cols-2 gap-2">
@@ -206,23 +226,39 @@
     function switchQuickEntryTab(mode) {
       const shortBtn = document.getElementById("qe-tab-shorthand");
       const formBtn = document.getElementById("qe-tab-form");
+      const transferBtn = document.getElementById("qe-tab-transfer");
       const shortPanel = document.getElementById("qe-panel-shorthand");
       const formPanel = document.getElementById("qe-panel-form");
       if (!shortBtn || !formBtn || !shortPanel || !formPanel) return;
 
       const isShort = mode === "shorthand";
+      const isForm = mode === "form";
+      const isTransfer = mode === "transfer";
+
       shortPanel.classList.toggle("hidden", !isShort);
       formPanel.classList.toggle("hidden", isShort);
 
-      shortBtn.classList.toggle("bg-white", isShort);
-      shortBtn.classList.toggle("text-slate-900", isShort);
-      shortBtn.classList.toggle("shadow-sm", isShort);
-      shortBtn.classList.toggle("text-slate-500", !isShort);
+      for (const [btn, active] of [
+        [shortBtn, isShort],
+        [formBtn, isForm],
+        [transferBtn, isTransfer],
+      ]) {
+        if (!btn) continue;
+        btn.classList.toggle("bg-white", active);
+        btn.classList.toggle("text-slate-900", active);
+        btn.classList.toggle("shadow-sm", active);
+        btn.classList.toggle("text-slate-500", !active);
+      }
 
-      formBtn.classList.toggle("bg-white", !isShort);
-      formBtn.classList.toggle("text-slate-900", !isShort);
-      formBtn.classList.toggle("shadow-sm", !isShort);
-      formBtn.classList.toggle("text-slate-500", isShort);
+      const typeSelect = formPanel.querySelector('select[name="transaction_type"]');
+      if (typeSelect) {
+        if (isTransfer) {
+          typeSelect.value = "transfer";
+        } else if (isForm && typeSelect.value === "transfer") {
+          typeSelect.value = "expense";
+        }
+        toggleQuickModalTxFields(formPanel);
+      }
     }
 
     function toggleQuickModalTxFields(form) {
@@ -230,10 +266,14 @@
       const typeSelect = form.querySelector('select[name="transaction_type"]');
       const catBox = form.querySelector('[data-role="category-field"]');
       const toBox = form.querySelector('[data-role="to-account-field"]');
+      const toAmountBox = form.querySelector('[data-role="to-amount-field"]');
       if (!typeSelect || !catBox || !toBox) return;
       const isTransfer = typeSelect.value === "transfer";
       catBox.classList.toggle("hidden", isTransfer);
       toBox.classList.toggle("hidden", !isTransfer);
+      if (toAmountBox) {
+        toAmountBox.classList.toggle("hidden", !isTransfer);
+      }
     }
   </script>
 </div>

@@ -22,6 +22,7 @@ from pocketledger.db.models import (
 )
 from pocketledger.db.session import get_db
 from pocketledger.domain.errors import DomainError
+from pocketledger.domain.fx import SUPPORTED_CURRENCIES, quantize_rate
 from pocketledger.domain.money import ZERO, format_money, quantize_money
 from pocketledger.domain.recurring import NTH_LABELS, WEEKDAY_LABELS
 from pocketledger.services import accounts as account_service
@@ -29,8 +30,15 @@ from pocketledger.services import backup as backup_service
 from pocketledger.services import budget as budget_service
 from pocketledger.services import categories as category_service
 from pocketledger.services import demo as demo_service
+from pocketledger.services import fx as fx_service
 from pocketledger.services import receipt_rules as receipt_rule_service
 from pocketledger.services import recurring as recurring_service
+from pocketledger.services import transactions as tx_service
+from pocketledger.web.icons import (
+    category_icon_badge_classes,
+    render_category_icon,
+    render_icon,
+)
 
 _MAX_BACKUP_BYTES = 10 * 1024 * 1024
 
@@ -65,7 +73,13 @@ def _accounts_context(
     all_accounts = account_service.list_accounts(db, include_archived=True)
     active_accounts = [item for item in all_accounts if not item.is_archived]
     archived_accounts = [item for item in all_accounts if item.is_archived]
-    total_balance = sum((item.balance for item in active_accounts), start=ZERO)
+    account_base_balances = {
+        item.id: account_service.convert_balance_to_base(
+            db, item.balance, item.currency, settings.default_currency
+        )
+        for item in active_accounts
+    }
+    total_balance = quantize_money(sum(account_base_balances.values(), start=ZERO))
     expense_categories = category_service.list_categories(
         db, category_type=CategoryType.EXPENSE, include_archived=False
     )
@@ -75,6 +89,8 @@ def _accounts_context(
     return {
         "active_accounts": active_accounts,
         "archived_accounts": archived_accounts,
+        "account_base_balances": account_base_balances,
+        "supported_currencies": SUPPORTED_CURRENCIES,
         "expense_categories": expense_categories,
         "income_categories": income_categories,
         "total_balance": total_balance,
@@ -83,6 +99,9 @@ def _accounts_context(
         "account_types": list(AccountType),
         "account_type_labels": ACCOUNT_TYPE_LABELS,
         "format_money": format_money,
+        "render_icon": render_icon,
+        "render_category_icon": render_category_icon,
+        "category_icon_badge_classes": category_icon_badge_classes,
         "account_flash_message": flash_message,
         "account_flash_error": flash_error,
         **_schedule_ui_context(),
@@ -127,6 +146,8 @@ def _categories_context(
         "archived_categories": archived_categories,
         "category_types": list(CategoryType),
         "category_type_labels": CATEGORY_TYPE_LABELS,
+        "render_category_icon": render_category_icon,
+        "category_icon_badge_classes": category_icon_badge_classes,
         "category_flash_message": flash_message,
         "category_flash_error": flash_error,
     }
@@ -159,6 +180,8 @@ def _settings_context(
     category_flash_error: str | None = None,
     merchant_rule_flash_message: str | None = None,
     merchant_rule_flash_error: str | None = None,
+    fx_flash_message: str | None = None,
+    fx_flash_error: str | None = None,
     demo_flash_message: str | None = None,
     demo_flash_error: str | None = None,
     backup_flash_message: str | None = None,
@@ -178,6 +201,16 @@ def _settings_context(
         "merchant_rules": receipt_rule_service.list_merchant_rules(db),
         "merchant_rule_flash_message": merchant_rule_flash_message,
         "merchant_rule_flash_error": merchant_rule_flash_error,
+        "fx_rates": fx_service.list_latest_exchange_rates(
+            db, to_currency=settings.default_currency
+        ),
+        "supported_currencies": [
+            (code, label)
+            for code, label in SUPPORTED_CURRENCIES
+            if code != settings.default_currency
+        ],
+        "fx_flash_message": fx_flash_message,
+        "fx_flash_error": fx_flash_error,
         "demo_flash_message": demo_flash_message,
         "demo_flash_error": demo_flash_error,
         "backup_flash_message": backup_flash_message,
@@ -210,6 +243,8 @@ def _render_settings_page_content(
     category_flash_error: str | None = None,
     merchant_rule_flash_message: str | None = None,
     merchant_rule_flash_error: str | None = None,
+    fx_flash_message: str | None = None,
+    fx_flash_error: str | None = None,
     demo_flash_message: str | None = None,
     demo_flash_error: str | None = None,
     backup_flash_message: str | None = None,
@@ -228,6 +263,8 @@ def _render_settings_page_content(
             category_flash_error=category_flash_error,
             merchant_rule_flash_message=merchant_rule_flash_message,
             merchant_rule_flash_error=merchant_rule_flash_error,
+            fx_flash_message=fx_flash_message,
+            fx_flash_error=fx_flash_error,
             demo_flash_message=demo_flash_message,
             demo_flash_error=demo_flash_error,
             backup_flash_message=backup_flash_message,
@@ -316,6 +353,7 @@ def create_account_action(
     name: Annotated[str, Form()],
     account_type: Annotated[AccountType, Form()],
     initial_balance: Annotated[str, Form()] = "0",
+    currency: Annotated[str, Form()] = "",
     is_default: Annotated[bool, Form()] = False,
     enable_recurring: Annotated[str | None, Form()] = None,
     recurring_transaction_type: Annotated[str | None, Form()] = None,
@@ -369,7 +407,7 @@ def create_account_action(
             name=name,
             account_type=account_type,
             initial_balance=parsed_balance,
-            currency=settings.default_currency,
+            currency=(currency.strip() or settings.default_currency),
             is_default=is_default,
         )
         created_account_id = created.id
@@ -827,3 +865,107 @@ def delete_merchant_rule_action(
         db,
         merchant_rule_flash_message="已刪除商戶分類規則。",
     )
+
+
+@router.post("/settings/fx-rates/save", response_class=HTMLResponse)
+def save_fx_rate_action(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    from_currency: Annotated[str, Form()],
+    rate: Annotated[str, Form()],
+) -> HTMLResponse:
+    """Create or update a manual FX rate snapshot targeting Base Currency."""
+    settings = _get_settings(request)
+    try:
+        parsed_rate = quantize_rate(rate)
+        saved = fx_service.upsert_exchange_rate(
+            db,
+            from_currency=from_currency,
+            to_currency=settings.default_currency,
+            rate=parsed_rate,
+            source="manual",
+        )
+    except (DomainError, ValueError, TypeError) as exc:
+        return _render_settings_page_content(request, db, fx_flash_error=str(exc))
+
+    return _render_settings_page_content(
+        request,
+        db,
+        fx_flash_message=(
+            f"已更新匯率：1 {saved.from_currency} = {saved.rate} {saved.to_currency}。"
+        ),
+    )
+
+
+@router.post("/settings/fx-rates/refresh", response_class=HTMLResponse)
+def refresh_fx_rates_action(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+) -> HTMLResponse:
+    """Refresh FX rates from the dual-source public fetcher into local cache."""
+    settings = _get_settings(request)
+    custom_fetcher = cast(
+        fx_service.FxRateFetcher | None,
+        getattr(request.app.state, "fx_fetcher", None),
+    )
+    try:
+        refreshed = fx_service.refresh_exchange_rates(
+            db,
+            base_currency=settings.default_currency,
+            fetcher=custom_fetcher,
+        )
+    except DomainError as exc:
+        return _render_settings_page_content(request, db, fx_flash_error=str(exc))
+
+    return _render_settings_page_content(
+        request,
+        db,
+        fx_flash_message=f"已更新 {len(refreshed)} 組即時市場匯率快取。",
+    )
+
+
+@router.post("/accounts/transfer", response_class=HTMLResponse)
+def create_account_transfer_action(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    account_id: Annotated[int, Form()],
+    to_account_id: Annotated[int, Form()],
+    amount: Annotated[str, Form()],
+    to_amount: Annotated[str | None, Form()] = None,
+    occurred_on: Annotated[str | None, Form()] = None,
+    note: Annotated[str, Form()] = "",
+) -> HTMLResponse:
+    """Execute a same-currency or cross-currency Account-to-Account Transfer from /accounts."""
+    settings = _get_settings(request)
+    try:
+        parsed_amount = quantize_money(amount)
+        parsed_to_amount = (
+            quantize_money(to_amount) if to_amount is not None and to_amount.strip() else None
+        )
+        parsed_date = _parse_optional_date(occurred_on)
+        created = tx_service.create_transaction(
+            db,
+            transaction_type=TransactionType.TRANSFER,
+            account_id=account_id,
+            to_account_id=to_account_id,
+            to_amount=parsed_to_amount,
+            amount=parsed_amount,
+            occurred_on=parsed_date,
+            note=note,
+            base_currency=settings.default_currency,
+        )
+    except (DomainError, ValueError, TypeError) as exc:
+        return _render_accounts_page_content(request, db, account_flash_error=str(exc))
+
+    if created.to_amount is not None and created.to_currency:
+        msg = (
+            f"已完成跨幣別轉帳：{created.account_name} "
+            f"({format_money(created.amount, created.currency)}) → "
+            f"{created.to_account_name} ({format_money(created.to_amount, created.to_currency)})。"
+        )
+    else:
+        msg = (
+            f"已完成帳戶轉帳：{created.account_name} → {created.to_account_name} "
+            f"({format_money(created.amount, created.currency)})。"
+        )
+    return _render_accounts_page_content(request, db, account_flash_message=msg)
