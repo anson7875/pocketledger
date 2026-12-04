@@ -33,6 +33,13 @@ A local-first, privacy-by-design personal finance and expense-splitting Mobile-f
 - **Merchant Category Rules & Duplicate Fingerprints (`/settings`)**: Ships with built-in Hong Kong merchant keyword rules (supermarkets, convenience stores, restaurants, transport) plus customizable rules in `/settings` that take priority over defaults, alongside non-blocking SHA-256 `Receipt Fingerprint` duplicate warnings.
 - **One-Tap Save or Split Handoff**: Review and adjust scanned fields on a mobile-first screen to confirm directly as a personal `Expense` `Transaction`, or tap to pre-fill a `Split Group` `Group Expense`.
 
+## Phase 3 Features (Implemented)
+
+- **Multi-Currency Accounts & Dual-Source FX Snapshots (`/accounts` & `/settings`)**: Create `Cash`, `Bank`, `E-Wallet`, or `Credit Card` accounts across 11 supported ISO currencies (`HKD`, `USD`, `JPY`, `CNY`, `TWD`, `GBP`, `EUR`, `SGD`, `AUD`, `CAD`, `KRW`) with exact 6-decimal `Decimal` FX rate snapshots stored locally in SQLite (`exchange_rates`), optional on-demand privacy-safe public rate refreshes (Coinbase primary + Open ER-API fallback + offline seed defaults), and manual historical rate overrides.
+- **Cross-Currency Account Transfers (`/accounts` & `+` Modal)**: Transfer funds cleanly between same-currency or foreign-currency accounts from the dedicated `/accounts` transfer panel or the 3-tab Quick Entry modal (`快速輸入` / `表單輸入` / `帳戶轉帳`) with automatic base-rate calculation and explicit bank-rate override (`to_amount`).
+- **Frozen Base-Currency Overview & Local Category Icons**: Transactions snapshot `fx_rate` and `base_amount` at entry time so historical `Monthly Overview` totals and `Monthly Budget` tracking never drift when FX rates move, accompanied by local Zero-CDN Lucide SVG category and transfer icons.
+- **Net-Worth Trends, Multi-Month Comparisons & Annual Export (`/analytics`)**: Dedicated mobile-first `/analytics` page accessible from `本月總覽` featuring current Net Worth (`Assets - Liabilities`) broken down by currency, Zero-CDN inline SVG Net Worth area/line charts (`6` or `12` months), multi-month Income vs Expense bar charts (excluding transfers), full-year savings metrics & category spending breakdown, and one-tap UTF-8 BOM CSV and JSON Annual Summary downloads.
+
 ## Quickstart (Local Setup)
 
 ### Prerequisites
@@ -139,10 +146,8 @@ uv run mypy src tests
 uv run pytest -v
 ```
 
-`tests/test_pwa_shell.py`, `tests/test_demo_and_offline_verification.py`, and `tests/test_phase2_e2e_receipt_offline.py` assert that every HTML view (`/`, `/transactions`, `/groups`, `/groups/{id}`, `/accounts`, `/settings`, `/receipts/scan`, `/partials/quick-entry-modal`), `manifest.json`, and local static asset serves cleanly with HTTP 200 and zero external `http://` or `https://` CDN dependencies, and verify real offline RapidOCR receipt scanning end-to-end.
+`tests/test_pwa_shell.py`, `tests/test_demo_and_offline_verification.py`, `tests/test_phase2_e2e_receipt_offline.py`, and `tests/test_phase3_e2e_multi_currency_analytics.py` assert that every HTML view (`/`, `/transactions`, `/groups`, `/groups/{id}`, `/accounts`, `/settings`, `/analytics`, `/receipts/scan`, `/partials/quick-entry-modal`), `manifest.json`, and local static asset serves cleanly with HTTP 200 and zero external `http://` or `https://` CDN dependencies, and verify real offline RapidOCR receipt scanning and multi-currency Net Worth analytics end-to-end.
 
-## Roadmap (Upcoming Phases)
+## Roadmap Status
 
-### Phase 3: Multi-Currency & Net-Worth Analytics
-- Multi-currency transactions powered by public exchange rate APIs (cached + historical rate snapshots)
-- Net-worth trends, multi-month spending comparisons, and exportable annual summaries
+Phases 1, 2, and 3 are complete on `main`. Future enhancements and ideas are tracked in GitHub Issues (`anson7875/pocketledger`).

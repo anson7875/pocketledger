@@ -1,7 +1,7 @@
 """Integration tests for multi-currency Accounts, Transfers, Overview, and Settings FX UI."""
 
 import re
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import cast
 
@@ -25,6 +25,11 @@ class _FakeFxFetcher:
 
 def test_multi_currency_accounts_cross_transfers_and_frozen_overview(client: TestClient) -> None:
     """Verify multi-currency Accounts, Transfers, frozen FX snapshots, and Overview."""
+    today = date.today()
+    today_iso = today.isoformat()
+    tomorrow_iso = (today + timedelta(days=1)).isoformat()
+    month_key = today.strftime("%Y-%m")
+
     # Set deterministic USD->HKD = 7.800000 and JPY->HKD = 0.050000
     assert (
         client.put(
@@ -33,7 +38,7 @@ def test_multi_currency_accounts_cross_transfers_and_frozen_overview(client: Tes
                 "from_currency": "USD",
                 "to_currency": "HKD",
                 "rate": "7.800000",
-                "as_of_date": "2026-12-02",
+                "as_of_date": today_iso,
             },
         ).status_code
         == 200
@@ -45,7 +50,7 @@ def test_multi_currency_accounts_cross_transfers_and_frozen_overview(client: Tes
                 "from_currency": "JPY",
                 "to_currency": "HKD",
                 "rate": "0.050000",
-                "as_of_date": "2026-12-02",
+                "as_of_date": today_iso,
             },
         ).status_code
         == 200
@@ -95,7 +100,7 @@ def test_multi_currency_accounts_cross_transfers_and_frozen_overview(client: Tes
             "account_id": jpy_acc["id"],
             "category_id": food_cat_id,
             "amount": "2000.00",
-            "occurred_on": "2026-12-02",
+            "occurred_on": today_iso,
             "note": "拉麵晚餐",
         },
     )
@@ -114,7 +119,7 @@ def test_multi_currency_accounts_cross_transfers_and_frozen_overview(client: Tes
             "to_account_id": hkd_acc["id"],
             "amount": "50.00",
             "to_amount": "388.00",
-            "occurred_on": "2026-12-02",
+            "occurred_on": today_iso,
             "note": "美元換港幣",
         },
     )
@@ -131,7 +136,7 @@ def test_multi_currency_accounts_cross_transfers_and_frozen_overview(client: Tes
             "account_id": hkd_acc["id"],
             "to_account_id": jpy_acc["id"],
             "amount": "500.00",
-            "occurred_on": "2026-12-02",
+            "occurred_on": today_iso,
             "note": "港幣唱日圓",
         },
     )
@@ -163,7 +168,7 @@ def test_multi_currency_accounts_cross_transfers_and_frozen_overview(client: Tes
 
     # Set budget to 500 HKD and check Monthly Overview aggregates strictly in Base Currency HKD
     assert client.put("/api/v1/budget", json={"amount": "500.00"}).status_code == 200
-    ov = client.get("/api/v1/overview?month=2026-12").json()
+    ov = client.get("/api/v1/overview", params={"month": month_key}).json()
     assert ov["currency"] == "HKD"
     assert ov["total_account_balance"] == "2178.00"
     assert ov["total_expenses"] == "100.00"
@@ -177,12 +182,12 @@ def test_multi_currency_accounts_cross_transfers_and_frozen_overview(client: Tes
             "from_currency": "JPY",
             "to_currency": "HKD",
             "rate": "0.060000",
-            "as_of_date": "2026-12-03",
+            "as_of_date": tomorrow_iso,
         },
     )
     tx_after = client.get(f"/api/v1/transactions/{jpy_tx_data['id']}").json()
     assert tx_after["base_amount"] == "100.00"
-    ov_after = client.get("/api/v1/overview?month=2026-12").json()
+    ov_after = client.get("/api/v1/overview", params={"month": month_key}).json()
     assert ov_after["total_expenses"] == "100.00"
 
 

@@ -1,6 +1,6 @@
 """Unit and integration tests for multi-currency FX rates domain, service, and API."""
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import cast
 
@@ -84,13 +84,19 @@ def test_fx_service_seeding_historical_lookup_triangulation_and_backup(test_db_u
 
         assert fx_service.resolve_rate(db, from_currency="HKD", to_currency="HKD") == ONE_RATE
 
+        today = date.today()
+        older = today - timedelta(days=60)
+        newer = today - timedelta(days=15)
+        mid_lookup = today - timedelta(days=40)
+        recent_lookup = today - timedelta(days=1)
+
         # Upsert two dated USD->HKD snapshots and verify as_of_date lookup
         fx_service.upsert_exchange_rate(
             db,
             from_currency="USD",
             to_currency="HKD",
             rate=Decimal("7.750000"),
-            as_of_date=date(2026, 10, 1),
+            as_of_date=older,
             source="manual",
         )
         fx_service.upsert_exchange_rate(
@@ -98,20 +104,20 @@ def test_fx_service_seeding_historical_lookup_triangulation_and_backup(test_db_u
             from_currency="USD",
             to_currency="HKD",
             rate=Decimal("7.810000"),
-            as_of_date=date(2026, 11, 15),
+            as_of_date=newer,
             source="manual",
         )
         assert fx_service.resolve_rate(
             db,
             from_currency="USD",
             to_currency="HKD",
-            as_of_date=date(2026, 10, 20),
+            as_of_date=mid_lookup,
         ) == Decimal("7.750000")
         assert fx_service.resolve_rate(
             db,
             from_currency="USD",
             to_currency="HKD",
-            as_of_date=date(2026, 12, 1),
+            as_of_date=recent_lookup,
         ) == Decimal("7.810000")
 
         # Inverse lookup HKD -> USD uses 1 / 7.810000
@@ -119,7 +125,7 @@ def test_fx_service_seeding_historical_lookup_triangulation_and_backup(test_db_u
             db,
             from_currency="HKD",
             to_currency="USD",
-            as_of_date=date(2026, 12, 1),
+            as_of_date=recent_lookup,
         )
         assert inv == quantize_rate(ONE_RATE / Decimal("7.810000"))
 
@@ -128,7 +134,7 @@ def test_fx_service_seeding_historical_lookup_triangulation_and_backup(test_db_u
             db,
             from_currency="USD",
             to_currency="JPY",
-            as_of_date=date(2026, 12, 1),
+            as_of_date=recent_lookup,
         )
         expected_cross = derive_cross_rate(Decimal("7.810000"), DEFAULT_HKD_RATES["JPY"])
         assert jpy_rate == expected_cross
@@ -138,7 +144,7 @@ def test_fx_service_seeding_historical_lookup_triangulation_and_backup(test_db_u
 
         # Refresh via pluggable fetcher without real network
         fake = _FakeFxFetcher(
-            date(2026, 12, 2),
+            today,
             {"USD": Decimal("7.795000"), "JPY": Decimal("0.053100")},
         )
         refreshed = fx_service.refresh_exchange_rates(db, base_currency="HKD", fetcher=fake)
@@ -156,7 +162,7 @@ def test_fx_service_seeding_historical_lookup_triangulation_and_backup(test_db_u
             db,
             from_currency="USD",
             to_currency="HKD",
-            as_of_date=date(2026, 12, 2),
+            as_of_date=today,
         ) == Decimal("7.795000")
     finally:
         db.close()
@@ -177,6 +183,9 @@ def test_fx_api_endpoints_list_upsert_convert_and_refresh(client: TestClient) ->
     )
     assert float_put.status_code == 422
 
+    today = date.today()
+    today_iso = today.isoformat()
+
     # Valid Decimal string upsert succeeds
     put_resp = client.put(
         "/api/v1/fx-rates",
@@ -184,7 +193,7 @@ def test_fx_api_endpoints_list_upsert_convert_and_refresh(client: TestClient) ->
             "from_currency": "USD",
             "to_currency": "HKD",
             "rate": "7.805000",
-            "as_of_date": "2026-12-02",
+            "as_of_date": today_iso,
         },
     )
     assert put_resp.status_code == 200
@@ -197,7 +206,7 @@ def test_fx_api_endpoints_list_upsert_convert_and_refresh(client: TestClient) ->
             "amount": "100.00",
             "from_currency": "USD",
             "to_currency": "HKD",
-            "as_of_date": "2026-12-02",
+            "as_of_date": today_iso,
         },
     )
     assert convert_resp.status_code == 200
@@ -207,7 +216,7 @@ def test_fx_api_endpoints_list_upsert_convert_and_refresh(client: TestClient) ->
 
     app = cast(FastAPI, client.app)
     app.state.fx_fetcher = _FakeFxFetcher(
-        date(2026, 12, 2),
+        today,
         {"USD": Decimal("7.777000"), "SGD": Decimal("5.820000")},
     )
     refresh_resp = client.post("/api/v1/fx-rates/refresh")
