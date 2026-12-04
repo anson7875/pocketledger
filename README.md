@@ -35,34 +35,79 @@ A local-first, privacy-by-design personal finance and expense-splitting Mobile-f
 
 ## Phase 3 Features (Implemented)
 
-- **Multi-Currency Accounts & Dual-Source FX Snapshots (`/accounts` & `/settings`)**: Create `Cash`, `Bank`, `E-Wallet`, or `Credit Card` accounts across 11 supported ISO currencies (`HKD`, `USD`, `JPY`, `CNY`, `TWD`, `GBP`, `EUR`, `SGD`, `AUD`, `CAD`, `KRW`) with exact 6-decimal `Decimal` FX rate snapshots stored locally in SQLite (`exchange_rates`), optional on-demand privacy-safe public rate refreshes (Coinbase primary + Open ER-API fallback + offline seed defaults), and manual historical rate overrides.
+- **Multi-Currency Accounts & Dual-Source FX Snapshots (`/accounts` & `/fx-calculator`)**: Create `Cash`, `Bank`, `E-Wallet`, or `Credit Card` accounts across 11 supported ISO currencies (`HKD`, `USD`, `JPY`, `CNY`, `TWD`, `GBP`, `EUR`, `SGD`, `AUD`, `CAD`, `KRW`) with exact 6-decimal `Decimal` FX rate snapshots stored locally in SQLite (`exchange_rates`) and privacy-safe public rate refreshes (Coinbase primary + Open ER-API fallback + offline seed defaults) triggered automatically on page refresh and pull-to-refresh.
 - **Cross-Currency Account Transfers (`/accounts` & `+` Modal)**: Transfer funds cleanly between same-currency or foreign-currency accounts from the dedicated `/accounts` transfer panel or the 3-tab Quick Entry modal (`快速輸入` / `表單輸入` / `帳戶轉帳`) with automatic base-rate calculation and explicit bank-rate override (`to_amount`).
 - **Frozen Base-Currency Overview & Local Category Icons**: Transactions snapshot `fx_rate` and `base_amount` at entry time so historical `Monthly Overview` totals and `Monthly Budget` tracking never drift when FX rates move, accompanied by local Zero-CDN Lucide SVG category and transfer icons.
 - **Net-Worth Trends, Multi-Month Comparisons & Annual Export (`/analytics`)**: Dedicated mobile-first `/analytics` page accessible from `本月總覽` featuring current Net Worth (`Assets - Liabilities`) broken down by currency, Zero-CDN inline SVG Net Worth area/line charts (`6` or `12` months), multi-month Income vs Expense bar charts (excluding transfers), full-year savings metrics & category spending breakdown, and one-tap UTF-8 BOM CSV and JSON Annual Summary downloads.
 
-## Quickstart (Local Setup)
+## UI/UX & FX Calculator Enhancements (Implemented)
 
-### Prerequisites
+- **Vibrant Modern Bento Fintech UI + Light/Dark Theme Toggle**: Full dual-theme support (Light Bento Fintech & Dark Sleek Neo-Bank) with `darkMode: 'class'`, synchronous anti-FOUC `localStorage` persistence (`pocketledger-theme`), strict `tabular-nums` monetary alignment, zero visible app branding in the UI header, and ETag-revalidated local static assets (`Cache-Control: no-cache`).
+- **Real-Time Multi-Currency FX Calculator (`匯率計算機` / `/fx-calculator`)**: Enter an amount using the native mobile decimal keyboard (`inputmode="decimal"`) or desktop physical keyboard to convert instantaneously across all 11 supported currencies using `decimal.Decimal` precision, tap any target currency row to switch the source currency, and auto-refresh live FX rates on page load/refresh with safe offline cache fallback (accessible from the top currency pill, `帳戶`, and the `+` Quick Entry modal).
 
-- Python 3.11+
-- [`uv`](https://docs.astral.sh/uv/)
-- Node.js + npm (only required when modifying Tailwind classes and rebuilding `app.css`)
+## 0 到 100 完整安裝與啟動教學（Quickstart: From Zero to Running）
 
-### 1. Install Dependencies & Apply Migrations
+> Assume **Python 3.11+** and **Git** are already installed on your machine. Everything below walks you through installing `uv`, setting up dependencies, migrating SQLite, and launching the app on your PC and phone.
+
+### Step 0: Verify Python 3.11+ & Git
+
+Open PowerShell (Windows) or Terminal (macOS / Linux) and confirm:
+
+```bash
+python --version   # Expect Python 3.11.x or newer (Windows may also use `py --version`)
+git --version      # Expect git 2.x
+```
+
+### Step 1: Install `uv` (Python Package & Environment Manager)
+
+If you do not have `uv` installed yet, choose your OS below:
+
+- **Windows (PowerShell — Official Installer, Recommended)**:
+
+  ```powershell
+  powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+  ```
+
+  *(Alternative on Windows: `winget install --id=astral-sh.uv -e` or `pip install uv`)*
+
+- **macOS / Linux**:
+
+  ```bash
+  curl -LsSf https://astral.sh/uv/install.sh | sh
+  ```
+
+  *(Alternative on macOS with Homebrew: `brew install uv`)*
+
+**Important**: Close and **reopen your terminal** after installing `uv` so `PATH` reloads, then verify:
+
+```bash
+uv --version
+```
+
+### Step 2: Clone the Repository
+
+```bash
+git clone https://github.com/anson7875/pocketledger.git
+cd pocketledger
+```
+
+### Step 3: Install Python Dependencies
+
+`uv` will automatically create a local `.venv` and install all exact dependencies from `uv.lock`:
 
 ```bash
 uv sync
+```
+
+### Step 4: Initialize the Local SQLite Database (Alembic Migrations)
+
+Apply all database migrations up to `head` (creates `./data/pocketledger.db` by default):
+
+```bash
 uv run alembic upgrade head
 ```
 
-If you edit Jinja2 HTML templates with new Tailwind utility classes, rebuild the local stylesheet:
-
-```bash
-npm install
-npm run build:css
-```
-
-### 2. Run the App Locally
+### Step 5: Run the App Locally on PC
 
 ```bash
 uv run uvicorn --app-dir src pocketledger.main:app --host 127.0.0.1 --port 8000 --reload
@@ -70,15 +115,31 @@ uv run uvicorn --app-dir src pocketledger.main:app --host 127.0.0.1 --port 8000 
 
 Open `http://127.0.0.1:8000/` in your browser. Interactive REST API documentation is available at `http://127.0.0.1:8000/docs`.
 
-#### Testing on Your Phone (Same Wi-Fi LAN)
+### Step 6: Use on Your Phone (Same Wi-Fi LAN & PWA Install)
 
-1. Start the server bound to all interfaces:
+1. Start the server bound to all network interfaces:
+
+   ```bash
+   uv run uvicorn --app-dir src pocketledger.main:app --host 0.0.0.0 --port 8000
+   ```
+
+2. Find your PC's LAN IP:
+   - Windows: run `ipconfig` and look for IPv4 Address (e.g. `192.168.1.x`). Allow port `8000` on Private networks if Windows Firewall prompts.
+   - macOS / Linux: run `ifconfig` or `ip addr` to find your local Wi-Fi IP.
+3. Open `http://<YOUR_LAN_IP>:8000/` in Safari (iOS) or Chrome (Android) — you can tap **Share → Add to Home Screen** (or **Install App**) to run it like a native Mobile PWA.
+
+### Step 7 (Optional): Load Demo Data
+
+To explore the app with realistic Hong Kong Traditional Chinese sample records, open `/settings` (`設定`) → **Demo 假資料與恢復預設** → check the confirmation box → click **載入／重置 Demo 假資料** (or use the CLI commands below).
+
+### Step 8 (Optional — Frontend Developers Only): Rebuild Tailwind CSS
+
+Regular users **do not need Node.js**, because compiled `src/pocketledger/static/css/app.css` is already committed. Only if you modify Tailwind classes in Jinja2 templates:
 
 ```bash
-uv run uvicorn --app-dir src pocketledger.main:app --host 0.0.0.0 --port 8000
+npm install
+npm run build:css
 ```
-
-2. Find your PC's LAN IP (`ipconfig` on Windows, look for IPv4 Address like `192.168.x.x`), ensure Windows Firewall allows port `8000` on Private networks, and open `http://<YOUR_LAN_IP>:8000/` on your phone browser.
 
 Default configuration runs with `DATABASE_URL=sqlite:///./data/pocketledger.db` and `DEFAULT_CURRENCY=HKD` (gitignored local `./data/` directory).
 
@@ -146,7 +207,7 @@ uv run mypy src tests
 uv run pytest -v
 ```
 
-`tests/test_pwa_shell.py`, `tests/test_demo_and_offline_verification.py`, `tests/test_phase2_e2e_receipt_offline.py`, and `tests/test_phase3_e2e_multi_currency_analytics.py` assert that every HTML view (`/`, `/transactions`, `/groups`, `/groups/{id}`, `/accounts`, `/settings`, `/analytics`, `/receipts/scan`, `/partials/quick-entry-modal`), `manifest.json`, and local static asset serves cleanly with HTTP 200 and zero external `http://` or `https://` CDN dependencies, and verify real offline RapidOCR receipt scanning and multi-currency Net Worth analytics end-to-end.
+`tests/test_pwa_shell.py`, `tests/test_demo_and_offline_verification.py`, `tests/test_phase2_e2e_receipt_offline.py`, and `tests/test_phase3_e2e_multi_currency_analytics.py` assert that every HTML view (`/`, `/transactions`, `/groups`, `/groups/{id}`, `/accounts`, `/settings`, `/analytics`, `/receipts/scan`, `/fx-calculator`, `/partials/quick-entry-modal`), `manifest.json`, and local static asset serves cleanly with HTTP 200 and zero external `http://` or `https://` CDN dependencies, and verify real offline RapidOCR receipt scanning and multi-currency Net Worth analytics end-to-end.
 
 ## Roadmap Status
 

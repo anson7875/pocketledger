@@ -71,3 +71,15 @@ class ExchangeConvertResponse(BaseModel):
     @field_serializer("rate")
     def serialize_rate(self, value: Decimal) -> str:
         return str(quantize_rate(value))
+
+
+class FxAutoRefreshResponse(BaseModel):
+    """Serialized result for silent or page-refresh FX rate auto-refresh."""
+
+    refreshed: bool
+    changed: bool
+    status: str
+    rate_count: int
+    latest_as_of_date: date | None
+    latest_source: str | None
+    message: str

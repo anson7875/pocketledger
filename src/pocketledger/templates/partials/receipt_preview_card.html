@@ -1,81 +1,81 @@
 {% if scan_error %}
-<div class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700" role="alert">
+<div class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/50 dark:text-rose-300" role="alert">
   {{ scan_error }}
 </div>
 {% elif saved_tx %}
-<section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm" role="status">
-  <h2 class="text-sm font-bold text-emerald-900">已從收據成功記帳</h2>
-  <p class="mt-1 text-xs text-emerald-800">
+<section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:shadow-none" role="status">
+  <h2 class="text-sm font-bold text-emerald-900 dark:text-emerald-200">已從收據成功記帳</h2>
+  <p class="mt-1 text-xs text-emerald-800 dark:text-emerald-300">
     {{ saved_tx.note or saved_tx.category_name }} · {{ saved_tx.account_name }} ·
-    <strong>{{ format_money(saved_tx.amount, saved_tx.currency) }}</strong>（{{ saved_tx.occurred_on }}）
+    <strong class="tabular-nums">{{ format_money(saved_tx.amount, saved_tx.currency) }}</strong>（{{ saved_tx.occurred_on }}）
   </p>
   <div class="mt-3 flex flex-wrap gap-2">
     <a
       href="/"
-      class="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+      class="rounded-xl bg-gradient-to-r from-[#1E1B4B] to-[#065F46] px-3.5 py-2 text-xs font-semibold text-white transition hover:opacity-95 dark:from-emerald-500 dark:to-teal-500 dark:text-[#0B0F14]"
     >
       回到總覽
     </a>
     <a
       href="/transactions"
-      class="rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+      class="rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-[#131922] dark:text-emerald-300 dark:hover:bg-emerald-500/15"
     >
       查看交易明細
     </a>
     <a
       href="/receipts/scan"
-      class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+      class="rounded-xl border border-[#D1D9E6]/80 bg-white px-3.5 py-2 text-xs font-medium text-[#131B2E] transition hover:bg-slate-50 dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-200 dark:hover:bg-[#1C2430]"
     >
       再掃一張
     </a>
   </div>
 </section>
 {% elif preview %}
-<section class="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+<section class="space-y-4 rounded-2xl border border-[#D1D9E6]/60 bg-white p-4 shadow-sm dark:border-[#1F2937] dark:bg-[#131922] dark:shadow-none">
   <div class="flex items-center justify-between gap-2">
     <div>
-      <h2 class="text-sm font-bold text-slate-900">
+      <h2 class="text-sm font-bold text-[#131B2E] dark:text-slate-50">
         {{ preview.merchant or '收據辨識結果' }}
       </h2>
       {% if preview.matched_keyword %}
-      <p class="mt-0.5 text-[11px] text-emerald-700">
+      <p class="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-400">
         命中規則「{{ preview.matched_keyword }}」→ 自動建議分類：{{ preview.suggested_category_name }}
       </p>
       {% elif preview.suggested_category_name %}
-      <p class="mt-0.5 text-[11px] text-slate-400">
+      <p class="mt-0.5 text-[11px] text-[#4B5563] dark:text-slate-400">
         建議分類：{{ preview.suggested_category_name }}
       </p>
       {% endif %}
     </div>
     {% if preview.total_amount is not none %}
-    <span class="shrink-0 text-base font-bold tabular-nums text-rose-500">
+    <span class="shrink-0 text-base font-bold tabular-nums text-rose-600 dark:text-rose-400">
       {{ format_money(preview.total_amount, preview.currency) }}
     </span>
     {% endif %}
   </div>
 
   {% if preview.duplicate_match %}
-  <div class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900" role="alert">
+  <div class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200" role="alert">
     <p class="font-bold">⚠️ 疑似重複收據提醒</p>
     <p class="mt-1">
-      你已於 <strong>{{ preview.duplicate_match.occurred_on }}</strong> 在
+      你已於 <strong class="tabular-nums">{{ preview.duplicate_match.occurred_on }}</strong> 在
       「{{ preview.duplicate_match.account_name }}」記錄過相同指紋的支出（
-      {{ format_money(preview.duplicate_match.amount, preview.duplicate_match.currency) }}，
+      <span class="tabular-nums">{{ format_money(preview.duplicate_match.amount, preview.duplicate_match.currency) }}</span>，
       {{ preview.duplicate_match.note or '無備註' }}）。若確認屬另一筆消費，仍可按下方儲存。
     </p>
   </div>
   {% endif %}
 
   {% if preview.items %}
-  <div class="rounded-xl bg-slate-50 p-3">
-    <p class="text-[11px] font-semibold text-slate-600">辨識品項明細（共 {{ preview.items | length }} 項）</p>
-    <ul class="mt-2 divide-y divide-slate-200/70 text-xs">
+  <div class="rounded-xl border border-[#D1D9E6]/50 bg-[#F4F6FB] p-3 dark:border-[#1F2937] dark:bg-[#0F141C]">
+    <p class="text-[11px] font-semibold text-[#4B5563] dark:text-slate-400">辨識品項明細（共 <span class="tabular-nums">{{ preview.items | length }}</span> 項）</p>
+    <ul class="mt-2 divide-y divide-slate-200/70 text-xs dark:divide-[#1F2937]">
       {% for item in preview.items %}
       <li class="flex items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0">
-        <span class="truncate text-slate-700">
+        <span class="truncate text-[#131B2E] dark:text-slate-200">
           {{ item.description }}{% if item.quantity > 1 %} ×{{ item.quantity }}{% endif %}
         </span>
-        <span class="shrink-0 font-medium tabular-nums text-slate-800">
+        <span class="shrink-0 font-semibold tabular-nums text-[#131B2E] dark:text-slate-50">
           {{ format_money(item.amount, preview.currency) }}
         </span>
       </li>
@@ -85,21 +85,21 @@
   {% endif %}
 
   {% if not active_accounts %}
-  <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-center text-xs text-slate-600">
-    尚無可用帳戶，請先前往<a href="/accounts" class="font-semibold text-emerald-600">新增帳戶</a>後再儲存。
+  <div class="rounded-xl border border-dashed border-slate-300 bg-[#F4F6FB] p-3 text-center text-xs text-[#4B5563] dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-400">
+    尚無可用帳戶，請先前往<a href="/accounts" class="font-semibold text-[#00685F] dark:text-emerald-400">新增帳戶</a>後再儲存。
   </div>
   {% else %}
   <form
     hx-post="/receipts/confirm"
     hx-target="#receipt-scan-result"
     hx-swap="innerHTML"
-    class="space-y-2.5 border-t border-slate-100 pt-3"
+    class="space-y-2.5 border-t border-slate-100 pt-3 dark:border-[#1F2937]"
   >
     <input type="hidden" name="receipt_fingerprint" value="{{ preview.fingerprint or '' }}" />
 
     <div class="grid grid-cols-2 gap-2">
       <div>
-        <label class="mb-1 block text-[11px] font-semibold text-slate-600">總金額</label>
+        <label class="mb-1 block text-[11px] font-semibold text-[#4B5563] dark:text-slate-300">總金額</label>
         <input
           type="text"
           inputmode="decimal"
@@ -107,26 +107,26 @@
           value="{{ preview.total_amount if preview.total_amount is not none else '' }}"
           required
           placeholder="請輸入金額"
-          class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+          class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs tabular-nums text-[#131B2E] placeholder:text-slate-400 focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
         />
       </div>
       <div>
-        <label class="mb-1 block text-[11px] font-semibold text-slate-600">消費日期</label>
+        <label class="mb-1 block text-[11px] font-semibold text-[#4B5563] dark:text-slate-300">消費日期</label>
         <input
           type="date"
           name="occurred_on"
           value="{{ preview.occurred_on.isoformat() }}"
-          class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+          class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
         />
       </div>
     </div>
 
     <div class="grid grid-cols-2 gap-2">
       <div>
-        <label class="mb-1 block text-[11px] font-semibold text-slate-600">支出帳戶</label>
+        <label class="mb-1 block text-[11px] font-semibold text-[#4B5563] dark:text-slate-300">支出帳戶</label>
         <select
           name="account_id"
-          class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+          class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
         >
           {% for acc in active_accounts %}
           <option value="{{ acc.id }}" {{ 'selected' if preview.suggested_account_id == acc.id else '' }}>
@@ -136,10 +136,10 @@
         </select>
       </div>
       <div>
-        <label class="mb-1 block text-[11px] font-semibold text-slate-600">支出分類</label>
+        <label class="mb-1 block text-[11px] font-semibold text-[#4B5563] dark:text-slate-300">支出分類</label>
         <select
           name="category_id"
-          class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+          class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
         >
           {% for cat in expense_categories %}
           <option value="{{ cat.id }}" {{ 'selected' if preview.suggested_category_id == cat.id else '' }}>
@@ -151,19 +151,19 @@
     </div>
 
     <div>
-      <label class="mb-1 block text-[11px] font-semibold text-slate-600">交易備註（已遮罩敏感資料）</label>
+      <label class="mb-1 block text-[11px] font-semibold text-[#4B5563] dark:text-slate-300">交易備註（已遮罩敏感資料）</label>
       <input
         type="text"
         name="note"
         value="{{ preview.suggested_note }}"
         maxlength="200"
-        class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+        class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
       />
     </div>
 
     <button
       type="submit"
-      class="w-full rounded-xl bg-emerald-500 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600"
+      class="w-full rounded-xl bg-gradient-to-r from-[#1E1B4B] to-[#065F46] py-2.5 text-xs font-semibold text-white shadow-sm transition hover:opacity-95 active:scale-[0.99] dark:from-emerald-500 dark:to-teal-500 dark:text-[#0B0F14]"
     >
       確認儲存個人支出
     </button>
@@ -171,13 +171,13 @@
   {% endif %}
 
   {% if split_groups %}
-  <form method="get" action="/receipts/to-group" class="flex items-center gap-2 border-t border-slate-100 pt-3">
+  <form method="get" action="/receipts/to-group" class="flex items-center gap-2 border-t border-slate-100 pt-3 dark:border-[#1F2937]">
     <input type="hidden" name="amount" value="{{ preview.total_amount if preview.total_amount is not none else '' }}" />
     <input type="hidden" name="note" value="{{ preview.suggested_note }}" />
     <input type="hidden" name="occurred_on" value="{{ preview.occurred_on.isoformat() }}" />
     <select
       name="group_id"
-      class="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+      class="min-w-0 flex-1 rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
     >
       {% for grp in split_groups %}
       <option value="{{ grp.id }}">{{ grp.name }}</option>
@@ -185,18 +185,18 @@
     </select>
     <button
       type="submit"
-      class="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+      class="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-400 dark:hover:bg-emerald-500/25"
     >
       轉為群組分帳 →
     </button>
   </form>
   {% endif %}
 
-  <details class="border-t border-slate-100 pt-2">
-    <summary class="cursor-pointer text-[11px] font-medium text-slate-400 hover:text-slate-700">
+  <details class="border-t border-slate-100 pt-2 dark:border-[#1F2937]">
+    <summary class="cursor-pointer text-[11px] font-medium text-[#4B5563] hover:text-[#131B2E] dark:text-slate-400 dark:hover:text-slate-200">
       檢視已遮罩 OCR 原文（僅此次預覽，不存資料庫）
     </summary>
-    <pre class="mt-2 whitespace-pre-wrap rounded-xl bg-slate-50 p-2.5 text-[11px] text-slate-600">{{ preview.masked_text }}</pre>
+    <pre class="mt-2 whitespace-pre-wrap rounded-xl border border-[#D1D9E6]/50 bg-[#F4F6FB] p-2.5 text-[11px] text-[#4B5563] dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-300">{{ preview.masked_text }}</pre>
   </details>
 </section>
 {% endif %}

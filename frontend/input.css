@@ -5,10 +5,15 @@
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
-    @apply bg-slate-50 text-slate-900 antialiased;
+    @apply bg-[#EEF2F9] text-[#131B2E] antialiased dark:bg-[#06090D] dark:text-slate-50;
   }
 }
 

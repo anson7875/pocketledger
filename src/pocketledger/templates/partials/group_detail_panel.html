@@ -1,33 +1,33 @@
 <section id="group-detail-panel" class="space-y-4">
   {% if detail_flash_error %}
-  <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700" role="alert">
+  <div class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/50 dark:text-rose-300" role="alert">
     {{ detail_flash_error }}
   </div>
   {% elif detail_flash_message %}
-  <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-700" role="status">
+  <div class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/50 dark:text-emerald-300" role="status">
     {{ detail_flash_message }}
   </div>
   {% endif %}
 
   <!-- Group Header Card -->
-  <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+  <div class="rounded-2xl border border-[#D1D9E6]/60 bg-white p-4 shadow-sm dark:border-[#1F2937] dark:bg-[#131922] dark:shadow-none">
     <div class="flex items-center justify-between">
-      <a href="/groups" class="text-xs font-semibold text-slate-500 hover:text-slate-800">
+      <a href="/groups" class="text-xs font-semibold text-[#4B5563] transition hover:text-[#131B2E] dark:text-slate-400 dark:hover:text-slate-100">
         ← 返回群組
       </a>
-      <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+      <span class="rounded-full bg-[#F4F6FB] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-[#4B5563] dark:bg-[#0F141C] dark:text-slate-400">
         {{ group.members | length }} 人
       </span>
     </div>
-    <div class="mt-2 flex items-baseline justify-between gap-2">
-      <h1 class="text-lg font-bold text-slate-900">{{ group.name }}</h1>
-      <p class="text-sm font-bold tabular-nums text-emerald-600">
+    <div class="mt-2.5 flex items-baseline justify-between gap-2">
+      <h1 class="text-lg font-extrabold text-[#131B2E] dark:text-slate-50">{{ group.name }}</h1>
+      <p class="text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
         累計 {{ format_money(group.total_spent, group.currency) }}
       </p>
     </div>
 
-    <details class="mt-2">
-      <summary class="cursor-pointer text-[11px] text-slate-400 hover:text-slate-700">
+    <details class="mt-2.5 border-t border-slate-100 pt-2 dark:border-[#1F2937]">
+      <summary class="cursor-pointer text-[11px] font-semibold text-[#4B5563] hover:text-[#131B2E] dark:text-slate-400 dark:hover:text-slate-200">
         修改群組名稱
       </summary>
       <form
@@ -42,9 +42,9 @@
           value="{{ group.name }}"
           required
           maxlength="80"
-          class="flex-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs"
+          class="flex-1 rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-1.5 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
         />
-        <button type="submit" class="rounded-lg bg-slate-800 px-3 py-1 text-xs font-semibold text-white">
+        <button type="submit" class="rounded-xl bg-[#131B2E] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:border dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30">
           儲存
         </button>
       </form>
@@ -52,16 +52,16 @@
   </div>
 
   <!-- Minimum-Transfer Settlement Plan & Records -->
-  <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+  <div class="rounded-2xl border border-[#D1D9E6]/60 bg-white p-4 shadow-sm dark:border-[#1F2937] dark:bg-[#131922] dark:shadow-none">
     <div class="flex items-center justify-between">
-      <h2 class="text-sm font-bold text-slate-900">最少轉帳結算</h2>
-      <span class="text-[11px] text-slate-400">淨額歸零演算法</span>
+      <h2 class="text-sm font-bold text-[#131B2E] dark:text-slate-50">最少轉帳結算</h2>
+      <span class="text-[11px] font-medium text-[#4B5563] dark:text-slate-400">淨額歸零演算法</span>
     </div>
 
     <!-- Per-member Net Balances -->
     <div class="mt-2.5 flex flex-wrap gap-1.5">
       {% for bal in settlements.balances %}
-      <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums {{ 'bg-emerald-50 text-emerald-700' if bal.net_balance > 0 else ('bg-rose-50 text-rose-600' if bal.net_balance < 0 else 'bg-slate-100 text-slate-500') }}">
+      <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums {{ 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400' if bal.net_balance > 0 else ('bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400' if bal.net_balance < 0 else 'bg-[#F4F6FB] text-[#4B5563] dark:bg-[#0F141C] dark:text-slate-400') }}">
         {{ bal.member_name }}
         {% if bal.net_balance > 0 %}
         +{{ format_money(bal.net_balance, settlements.currency) }}
@@ -76,16 +76,16 @@
 
     <!-- Suggested Minimum Transfers -->
     {% if settlements.suggested_transfers %}
-    <ul class="mt-3 divide-y divide-slate-100">
+    <ul class="mt-3 divide-y divide-slate-100 dark:divide-[#1F2937]">
       {% for tr in settlements.suggested_transfers %}
       <li class="flex items-center justify-between gap-2 py-2.5 first:pt-1 last:pb-1">
-        <div class="text-xs font-semibold text-slate-800">
+        <div class="text-xs font-semibold text-[#131B2E] dark:text-slate-100">
           <span>{{ tr.from_member_name }}</span>
-          <span class="mx-1 text-slate-400">→</span>
+          <span class="mx-1 text-[#4B5563] dark:text-slate-400">→</span>
           <span>{{ tr.to_member_name }}</span>
         </div>
         <div class="flex items-center gap-2">
-          <span class="text-sm font-bold tabular-nums text-slate-900">
+          <span class="text-sm font-bold tabular-nums text-[#131B2E] dark:text-slate-50">
             {{ format_money(tr.amount, settlements.currency) }}
           </span>
           <form
@@ -99,7 +99,7 @@
             <input type="hidden" name="settled_on" value="{{ today_iso }}" />
             <button
               type="submit"
-              class="rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-600"
+              class="rounded-xl bg-gradient-to-r from-[#1E1B4B] to-[#065F46] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:opacity-95 dark:from-emerald-500 dark:to-teal-500 dark:text-[#0B0F14]"
             >
               標記已還
             </button>
@@ -109,7 +109,7 @@
       {% endfor %}
     </ul>
     {% else %}
-    <p class="mt-3 rounded-xl bg-emerald-50/80 p-3 text-center text-xs font-medium text-emerald-700">
+    <p class="mt-3 rounded-xl border border-emerald-200/80 bg-emerald-50/80 p-3 text-center text-xs font-semibold text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-950/40 dark:text-emerald-300">
       所有成員帳目已結清！
     </p>
     {% endif %}
@@ -120,34 +120,34 @@
       <button
         type="button"
         onclick="copySettlementSummary()"
-        class="w-full rounded-xl border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.99]"
+        class="w-full rounded-xl border border-[#D1D9E6]/80 bg-white py-2 text-xs font-semibold text-[#131B2E] transition hover:bg-slate-50 active:scale-[0.99] dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-200 dark:hover:bg-[#1C2430]"
       >
         一鍵複製結算文字
       </button>
     </div>
-    <p id="copy-settlement-feedback" class="mt-1.5 hidden text-center text-[11px] font-medium text-emerald-600">
+    <p id="copy-settlement-feedback" class="mt-1.5 hidden text-center text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
       已複製結算內容，可直接貼給朋友！
     </p>
 
     <!-- Custom Repayment & Settled History -->
-    <details class="mt-3 border-t border-slate-100 pt-2.5">
-      <summary class="cursor-pointer text-[11px] font-medium text-slate-500 hover:text-slate-800">
-        手動記錄還款 / 已結算紀錄（{{ settlements.records | length }}）
+    <details class="mt-3 border-t border-slate-100 pt-2.5 dark:border-[#1F2937]">
+      <summary class="cursor-pointer text-[11px] font-semibold text-[#4B5563] hover:text-[#131B2E] dark:text-slate-400 dark:hover:text-slate-200">
+        手動記錄還款 / 已結算紀錄（<span class="tabular-nums">{{ settlements.records | length }}</span>）
       </summary>
 
       <form
         hx-post="/groups/{{ group.id }}/settlements/create"
         hx-target="#group-detail-panel"
         hx-swap="outerHTML"
-        class="mt-2 space-y-2 rounded-xl bg-slate-50 p-3"
+        class="mt-2 space-y-2 rounded-xl border border-[#D1D9E6]/50 bg-[#F4F6FB] p-3 dark:border-[#1F2937] dark:bg-[#0F141C]"
       >
         <div class="grid grid-cols-2 gap-2">
-          <select name="from_member_id" class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs">
+          <select name="from_member_id" class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2 py-1.5 text-xs text-[#131B2E] focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:focus:border-emerald-500">
             {% for m in group.members %}
             <option value="{{ m.id }}">付款：{{ m.name }}</option>
             {% endfor %}
           </select>
-          <select name="to_member_id" class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs">
+          <select name="to_member_id" class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2 py-1.5 text-xs text-[#131B2E] focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:focus:border-emerald-500">
             {% for m in group.members %}
             <option value="{{ m.id }}" {{ 'selected' if not m.is_self and loop.index == 2 else '' }}>收款：{{ m.name }}</option>
             {% endfor %}
@@ -160,35 +160,35 @@
             name="amount"
             required
             placeholder="還款金額"
-            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+            class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#131B2E] placeholder:text-slate-400 focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:placeholder:text-slate-500 dark:focus:border-emerald-500"
           />
           <input
             type="date"
             name="settled_on"
             value="{{ today_iso }}"
-            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+            class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:focus:border-emerald-500"
           />
         </div>
         <button
           type="submit"
-          class="w-full rounded-lg bg-slate-800 py-1.5 text-xs font-semibold text-white hover:bg-slate-900"
+          class="w-full rounded-lg bg-[#131B2E] py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:border dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30"
         >
           新增還款紀錄
         </button>
       </form>
 
       {% if settlements.records %}
-      <ul class="mt-2.5 divide-y divide-slate-100">
+      <ul class="mt-2.5 divide-y divide-slate-100 dark:divide-[#1F2937]">
         {% for rec in settlements.records %}
         <li class="flex items-center justify-between gap-2 py-2 text-xs">
           <div>
-            <span class="font-medium text-slate-700">
+            <span class="font-semibold text-[#131B2E] dark:text-slate-200">
               {{ rec.from_member_name }} → {{ rec.to_member_name }}
             </span>
-            <span class="ml-1.5 text-[11px] text-slate-400">{{ rec.settled_on }}</span>
+            <span class="ml-1.5 text-[11px] tabular-nums text-[#4B5563] dark:text-slate-400">{{ rec.settled_on }}</span>
           </div>
           <div class="flex items-center gap-2">
-            <span class="font-semibold tabular-nums text-emerald-700">
+            <span class="font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
               {{ format_money(rec.amount, rec.currency) }}
             </span>
             <button
@@ -196,7 +196,7 @@
               hx-post="/groups/{{ group.id }}/settlements/{{ rec.id }}/delete"
               hx-target="#group-detail-panel"
               hx-swap="outerHTML"
-              class="rounded border border-rose-200 px-2 py-0.5 text-[11px] text-rose-600 hover:bg-rose-50"
+              class="rounded-lg border border-rose-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-50 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20"
             >
               撤銷
             </button>
@@ -209,16 +209,16 @@
   </div>
 
   <!-- Members Management -->
-  <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-    <h2 class="text-sm font-bold text-slate-900">群組成員</h2>
-    <ul class="mt-2.5 divide-y divide-slate-100">
+  <div class="rounded-2xl border border-[#D1D9E6]/60 bg-white p-4 shadow-sm dark:border-[#1F2937] dark:bg-[#131922] dark:shadow-none">
+    <h2 class="text-sm font-bold text-[#131B2E] dark:text-slate-50">群組成員</h2>
+    <ul class="mt-2.5 divide-y divide-slate-100 dark:divide-[#1F2937]">
       {% for m in group.members %}
       <li class="py-2 first:pt-1 last:pb-1">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-1.5">
-            <span class="text-xs font-semibold text-slate-800">{{ m.name }}</span>
+            <span class="text-xs font-semibold text-[#131B2E] dark:text-slate-100">{{ m.name }}</span>
             {% if m.is_self %}
-            <span class="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+            <span class="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
               本人
             </span>
             {% endif %}
@@ -229,14 +229,14 @@
             hx-post="/groups/{{ group.id }}/members/{{ m.id }}/delete"
             hx-target="#group-detail-panel"
             hx-swap="outerHTML"
-            class="rounded-md border border-rose-200 px-2 py-0.5 text-[11px] text-rose-600 hover:bg-rose-50"
+            class="rounded-lg border border-rose-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-50 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20"
           >
             移除
           </button>
           {% endif %}
         </div>
         <details class="mt-1">
-          <summary class="cursor-pointer text-[11px] text-slate-400 hover:text-slate-700">
+          <summary class="cursor-pointer text-[11px] text-[#4B5563] hover:text-[#131B2E] dark:text-slate-400 dark:hover:text-slate-200">
             改名
           </summary>
           <form
@@ -251,9 +251,9 @@
               value="{{ m.name }}"
               required
               maxlength="60"
-              class="flex-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs"
+              class="flex-1 rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-2.5 py-1 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
             />
-            <button type="submit" class="rounded-lg bg-slate-800 px-3 py-1 text-xs font-semibold text-white">
+            <button type="submit" class="rounded-xl bg-[#131B2E] px-3 py-1 text-xs font-semibold text-white transition hover:bg-slate-800 dark:border dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30">
               儲存
             </button>
           </form>
@@ -266,7 +266,7 @@
       hx-post="/groups/{{ group.id }}/members/add"
       hx-target="#group-detail-panel"
       hx-swap="outerHTML"
-      class="mt-3 flex gap-2 border-t border-slate-100 pt-3"
+      class="mt-3 flex gap-2 border-t border-slate-100 pt-3 dark:border-[#1F2937]"
     >
       <input
         type="text"
@@ -274,11 +274,11 @@
         required
         maxlength="60"
         placeholder="新增朋友名稱"
-        class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900"
+        class="flex-1 rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-1.5 text-xs text-[#131B2E] placeholder:text-slate-400 focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
       />
       <button
         type="submit"
-        class="rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-600"
+        class="rounded-xl bg-gradient-to-r from-[#1E1B4B] to-[#065F46] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:opacity-95 dark:from-emerald-500 dark:to-teal-500 dark:text-[#0B0F14]"
       >
         加入
       </button>
@@ -290,9 +290,9 @@
     hx-post="/groups/{{ group.id }}/expenses/create"
     hx-target="#group-detail-panel"
     hx-swap="outerHTML"
-    class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"
+    class="rounded-2xl border border-[#D1D9E6]/60 bg-white p-4 shadow-sm dark:border-[#1F2937] dark:bg-[#131922] dark:shadow-none"
   >
-    <h2 class="text-sm font-bold text-slate-900">新增群組支出</h2>
+    <h2 class="text-sm font-bold text-[#131B2E] dark:text-slate-50">新增群組支出</h2>
     <div class="mt-3 space-y-2.5">
       <input
         type="text"
@@ -301,7 +301,7 @@
         required
         maxlength="200"
         placeholder="項目說明（例：燒肉晚餐、車資）"
-        class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+        class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs text-[#131B2E] placeholder:text-slate-400 focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
       />
       <div class="grid grid-cols-2 gap-2">
         <input
@@ -311,11 +311,11 @@
           value="{{ prefill_amount or '' }}"
           required
           placeholder="總金額（例：600）"
-          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+          class="rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs tabular-nums text-[#131B2E] placeholder:text-slate-400 focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
         />
         <select
           name="payer_member_id"
-          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+          class="rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
         >
           {% for m in group.members %}
           <option value="{{ m.id }}">{{ m.name }} 先付</option>
@@ -327,7 +327,7 @@
         <select
           name="split_mode"
           onchange="toggleSplitInputs(this.closest('form'))"
-          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+          class="rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
         >
           {% for mode in split_modes %}
           <option value="{{ mode.value }}">{{ split_mode_labels[mode] }}</option>
@@ -337,17 +337,17 @@
           type="date"
           name="occurred_on"
           value="{{ prefill_date or today_iso }}"
-          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+          class="rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
         />
       </div>
 
-      <label data-role="rounding-toggle" class="flex items-center gap-2 text-xs text-slate-600">
-        <input type="checkbox" name="use_exact_cent" value="true" class="rounded border-slate-300 text-emerald-600" />
+      <label data-role="rounding-toggle" class="flex items-center gap-2 text-xs text-[#4B5563] dark:text-slate-300">
+        <input type="checkbox" name="use_exact_cent" value="true" class="rounded border-slate-300 text-emerald-600 dark:border-[#1F2937] dark:bg-[#0F141C]" />
         <span>精確到小數 2 位（0.01）— 未勾選則採預設整數進位</span>
       </label>
 
-      <div class="space-y-1.5 rounded-xl bg-slate-50 p-3">
-        <p class="text-[11px] font-semibold text-slate-600">參與分帳成員</p>
+      <div class="space-y-1.5 rounded-xl border border-[#D1D9E6]/50 bg-[#F4F6FB] p-3 dark:border-[#1F2937] dark:bg-[#0F141C]">
+        <p class="text-[11px] font-semibold text-[#4B5563] dark:text-slate-400">參與分帳成員</p>
         {% for m in group.members %}
         <div class="flex items-center justify-between gap-2 text-xs">
           <label class="flex items-center gap-2">
@@ -356,9 +356,9 @@
               name="participant_ids"
               value="{{ m.id }}"
               checked
-              class="rounded border-slate-300 text-emerald-600"
+              class="rounded border-slate-300 text-emerald-600 dark:border-[#1F2937] dark:bg-[#131922]"
             />
-            <span class="text-slate-800">{{ m.name }}</span>
+            <span class="text-[#131B2E] dark:text-slate-200">{{ m.name }}</span>
           </label>
           <input
             type="text"
@@ -366,7 +366,7 @@
             name="exact_{{ m.id }}"
             data-role="exact-input"
             placeholder="指定金額"
-            class="hidden w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-right text-xs"
+            class="hidden w-24 rounded-lg border border-[#D1D9E6]/80 bg-white px-2 py-1 text-right text-xs tabular-nums text-[#131B2E] dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50"
           />
           <input
             type="text"
@@ -375,27 +375,27 @@
             value="1"
             data-role="shares-input"
             placeholder="份數"
-            class="hidden w-20 rounded-lg border border-slate-200 bg-white px-2 py-1 text-right text-xs"
+            class="hidden w-20 rounded-lg border border-[#D1D9E6]/80 bg-white px-2 py-1 text-right text-xs tabular-nums text-[#131B2E] dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50"
           />
         </div>
         {% endfor %}
       </div>
 
-      <div data-role="sync-box" class="space-y-2 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3">
-        <label class="flex items-center gap-2 text-xs font-medium text-slate-700">
+      <div data-role="sync-box" class="space-y-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-3 dark:border-emerald-500/25 dark:bg-emerald-950/30">
+        <label class="flex items-center gap-2 text-xs font-medium text-[#131B2E] dark:text-slate-200">
           <input
             type="checkbox"
             name="sync_personal_share"
             value="true"
             onchange="this.closest('[data-role=sync-box]').querySelector('[data-role=sync-targets]').classList.toggle('hidden', !this.checked)"
-            class="rounded border-slate-300 text-emerald-600"
+            class="rounded border-slate-300 text-emerald-600 dark:border-[#1F2937] dark:bg-[#0F141C]"
           />
           <span>同步個人份額到個人帳本</span>
         </label>
         <div data-role="sync-targets" class="hidden grid grid-cols-2 gap-2">
           <select
             name="personal_account_id"
-            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+            class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50"
           >
             <option value="">預設個人帳戶</option>
             {% for acc in active_accounts %}
@@ -404,7 +404,7 @@
           </select>
           <select
             name="personal_category_id"
-            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+            class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50"
           >
             <option value="">預設支出分類（其他）</option>
             {% for cat in expense_categories %}
@@ -416,7 +416,7 @@
 
       <button
         type="submit"
-        class="w-full rounded-xl bg-emerald-500 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600"
+        class="w-full rounded-xl bg-gradient-to-r from-[#1E1B4B] to-[#065F46] py-2.5 text-xs font-semibold text-white shadow-sm transition hover:opacity-95 active:scale-[0.99] dark:from-emerald-500 dark:to-teal-500 dark:text-[#0B0F14]"
       >
         儲存群組支出
       </button>
@@ -424,59 +424,59 @@
   </form>
 
   <!-- Group Expenses List -->
-  <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+  <div class="rounded-2xl border border-[#D1D9E6]/60 bg-white p-4 shadow-sm dark:border-[#1F2937] dark:bg-[#131922] dark:shadow-none">
     <div class="flex items-center justify-between">
-      <h2 class="text-sm font-bold text-slate-900">群組支出明細</h2>
-      <span class="text-xs text-slate-400">共 {{ group.expenses | length }} 筆</span>
+      <h2 class="text-sm font-bold text-[#131B2E] dark:text-slate-50">群組支出明細</h2>
+      <span class="rounded-full bg-[#F4F6FB] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-[#4B5563] dark:bg-[#0F141C] dark:text-slate-400">共 {{ group.expenses | length }} 筆</span>
     </div>
 
     {% if group.expenses %}
-    <ul class="mt-3 divide-y divide-slate-100">
+    <ul class="mt-3 divide-y divide-slate-100 dark:divide-[#1F2937]">
       {% for exp in group.expenses %}
       <li class="py-3 first:pt-1 last:pb-1">
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-1.5">
-              <span class="truncate text-sm font-semibold text-slate-900">{{ exp.description }}</span>
-              <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+              <span class="truncate text-sm font-semibold text-[#131B2E] dark:text-slate-100">{{ exp.description }}</span>
+              <span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-[#4B5563] dark:bg-[#0F141C] dark:text-slate-400">
                 {{ split_mode_labels[exp.split_mode] }}
                 {% if exp.split_mode.value != 'exact' %}
                 · {{ rounding_mode_labels[exp.rounding_mode] }}
                 {% endif %}
               </span>
               {% if exp.synced_transaction_id %}
-              <span class="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+              <span class="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
                 已同步個人份額
               </span>
               {% endif %}
             </div>
-            <p class="mt-0.5 text-[11px] text-slate-400">
+            <p class="mt-0.5 text-[11px] text-[#4B5563] dark:text-slate-400">
               {{ exp.payer_name }} 先付 · {{ exp.occurred_on }}
             </p>
           </div>
-          <p class="shrink-0 text-sm font-bold tabular-nums text-slate-900">
+          <p class="shrink-0 text-sm font-bold tabular-nums text-[#131B2E] dark:text-slate-50">
             {{ format_money(exp.total_amount, exp.currency) }}
           </p>
         </div>
 
         <div class="mt-2 flex flex-wrap gap-1.5">
           {% for sp in exp.splits %}
-          <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700 tabular-nums">
+          <span class="rounded-full bg-[#F4F6FB] px-2.5 py-0.5 text-[11px] tabular-nums text-[#4B5563] dark:bg-[#0F141C] dark:text-slate-300">
             {{ sp.member_name }} {{ format_money(sp.share_amount, exp.currency) }}
           </span>
           {% endfor %}
         </div>
 
-        <div class="mt-2 flex items-center justify-between">
+        <div class="mt-2.5 flex items-center justify-between">
           <details class="flex-1">
-            <summary class="cursor-pointer text-[11px] font-medium text-slate-500 hover:text-slate-800">
+            <summary class="cursor-pointer text-[11px] font-semibold text-[#4B5563] hover:text-[#131B2E] dark:text-slate-400 dark:hover:text-slate-200">
               編輯
             </summary>
             <form
               hx-post="/groups/{{ group.id }}/expenses/{{ exp.id }}/edit"
               hx-target="#group-detail-panel"
               hx-swap="outerHTML"
-              class="mt-2 space-y-2 rounded-xl bg-slate-50 p-3"
+              class="mt-2 space-y-2 rounded-xl border border-[#D1D9E6]/50 bg-[#F4F6FB] p-3 dark:border-[#1F2937] dark:bg-[#0F141C]"
             >
               <input
                 type="text"
@@ -484,7 +484,7 @@
                 value="{{ exp.description }}"
                 required
                 maxlength="200"
-                class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                class="w-full rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:focus:border-emerald-500"
               />
               <div class="grid grid-cols-2 gap-2">
                 <input
@@ -493,11 +493,11 @@
                   name="total_amount"
                   value="{{ exp.total_amount }}"
                   required
-                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#131B2E] focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:focus:border-emerald-500"
                 />
                 <select
                   name="payer_member_id"
-                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:focus:border-emerald-500"
                 >
                   {% for m in group.members %}
                   <option value="{{ m.id }}" {{ 'selected' if exp.payer_member_id == m.id else '' }}>
@@ -510,7 +510,7 @@
                 <select
                   name="split_mode"
                   onchange="toggleSplitInputs(this.closest('form'))"
-                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:focus:border-emerald-500"
                 >
                   {% for mode in split_modes %}
                   <option value="{{ mode.value }}" {{ 'selected' if exp.split_mode == mode else '' }}>
@@ -522,19 +522,19 @@
                   type="date"
                   name="occurred_on"
                   value="{{ exp.occurred_on }}"
-                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:focus:border-emerald-500"
                 />
               </div>
               <label
                 data-role="rounding-toggle"
-                class="flex items-center gap-2 text-[11px] text-slate-600 {{ 'hidden' if exp.split_mode.value == 'exact' else '' }}"
+                class="flex items-center gap-2 text-[11px] text-[#4B5563] dark:text-slate-300 {{ 'hidden' if exp.split_mode.value == 'exact' else '' }}"
               >
                 <input
                   type="checkbox"
                   name="use_exact_cent"
                   value="true"
                   {{ 'checked' if exp.rounding_mode.value == 'exact_cent' else '' }}
-                  class="rounded border-slate-300 text-emerald-600"
+                  class="rounded border-slate-300 text-emerald-600 dark:border-[#1F2937] dark:bg-[#131922]"
                 />
                 <span>精確到 0.01</span>
               </label>
@@ -543,7 +543,7 @@
               {% for sp in exp.splits %}
                 {% set _ = split_map.update({sp.member_id: sp}) %}
               {% endfor %}
-              <div class="space-y-1.5 rounded-lg bg-white p-2.5">
+              <div class="space-y-1.5 rounded-lg border border-[#D1D9E6]/50 bg-white p-2.5 dark:border-[#1F2937] dark:bg-[#131922]">
                 {% for m in group.members %}
                 {% set cur_sp = split_map.get(m.id) %}
                 <div class="flex items-center justify-between gap-2 text-xs">
@@ -553,9 +553,9 @@
                       name="participant_ids"
                       value="{{ m.id }}"
                       {{ 'checked' if cur_sp else '' }}
-                      class="rounded border-slate-300 text-emerald-600"
+                      class="rounded border-slate-300 text-emerald-600 dark:border-[#1F2937] dark:bg-[#0F141C]"
                     />
-                    <span>{{ m.name }}</span>
+                    <span class="text-[#131B2E] dark:text-slate-200">{{ m.name }}</span>
                   </label>
                   <input
                     type="text"
@@ -563,7 +563,7 @@
                     name="exact_{{ m.id }}"
                     value="{{ cur_sp.share_amount if cur_sp else '' }}"
                     data-role="exact-input"
-                    class="{{ '' if exp.split_mode.value == 'exact' else 'hidden' }} w-24 rounded border border-slate-200 px-2 py-0.5 text-right text-xs"
+                    class="{{ '' if exp.split_mode.value == 'exact' else 'hidden' }} w-24 rounded border border-[#D1D9E6]/80 bg-white px-2 py-0.5 text-right text-xs tabular-nums text-[#131B2E] dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50"
                   />
                   <input
                     type="text"
@@ -571,21 +571,21 @@
                     name="shares_{{ m.id }}"
                     value="{{ cur_sp.share_weight if (cur_sp and cur_sp.share_weight) else '1' }}"
                     data-role="shares-input"
-                    class="{{ '' if exp.split_mode.value == 'shares' else 'hidden' }} w-20 rounded border border-slate-200 px-2 py-0.5 text-right text-xs"
+                    class="{{ '' if exp.split_mode.value == 'shares' else 'hidden' }} w-20 rounded border border-[#D1D9E6]/80 bg-white px-2 py-0.5 text-right text-xs tabular-nums text-[#131B2E] dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50"
                   />
                 </div>
                 {% endfor %}
               </div>
 
-              <div data-role="sync-box" class="space-y-2 rounded-lg border border-emerald-100 bg-emerald-50/60 p-2.5">
-                <label class="flex items-center gap-2 text-[11px] font-medium text-slate-700">
+              <div data-role="sync-box" class="space-y-2 rounded-lg border border-emerald-200/80 bg-emerald-50/70 p-2.5 dark:border-emerald-500/25 dark:bg-emerald-950/30">
+                <label class="flex items-center gap-2 text-[11px] font-medium text-[#131B2E] dark:text-slate-200">
                   <input
                     type="checkbox"
                     name="sync_personal_share"
                     value="true"
                     {{ 'checked' if exp.synced_transaction_id else '' }}
                     onchange="this.closest('[data-role=sync-box]').querySelector('[data-role=sync-targets]').classList.toggle('hidden', !this.checked)"
-                    class="rounded border-slate-300 text-emerald-600"
+                    class="rounded border-slate-300 text-emerald-600 dark:border-[#1F2937] dark:bg-[#0F141C]"
                   />
                   <span>同步個人份額到個人帳本</span>
                 </label>
@@ -595,7 +595,7 @@
                 >
                   <select
                     name="personal_account_id"
-                    class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs"
+                    class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2 py-1 text-xs text-[#131B2E] dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50"
                   >
                     <option value="">預設個人帳戶</option>
                     {% for acc in active_accounts %}
@@ -606,7 +606,7 @@
                   </select>
                   <select
                     name="personal_category_id"
-                    class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs"
+                    class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2 py-1 text-xs text-[#131B2E] dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50"
                   >
                     <option value="">預設支出分類（其他）</option>
                     {% for cat in expense_categories %}
@@ -620,7 +620,7 @@
 
               <button
                 type="submit"
-                class="w-full rounded-lg bg-slate-800 py-1.5 text-xs font-semibold text-white hover:bg-slate-900"
+                class="w-full rounded-lg bg-[#131B2E] py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:border dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30"
               >
                 儲存變更
               </button>
@@ -635,7 +635,7 @@
           >
             <button
               type="submit"
-              class="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-medium text-rose-600 hover:bg-rose-50"
+              class="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-50 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20"
             >
               刪除
             </button>
@@ -645,7 +645,7 @@
       {% endfor %}
     </ul>
     {% else %}
-    <p class="mt-3 rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500">
+    <p class="mt-3 rounded-xl border border-[#D1D9E6]/50 bg-[#F4F6FB] p-3 text-center text-xs text-[#4B5563] dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-400">
       此群組尚未記錄共同支出，從上方新增第一筆分帳吧。
     </p>
     {% endif %}

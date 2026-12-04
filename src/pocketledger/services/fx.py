@@ -4,7 +4,7 @@ import http.client
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Protocol
 
@@ -16,11 +16,14 @@ from pocketledger.domain.errors import NotFoundError, ValidationError
 from pocketledger.domain.fx import (
     DEFAULT_HKD_RATES,
     ONE_RATE,
+    SUPPORTED_CURRENCIES,
     SUPPORTED_CURRENCY_CODES,
+    convert_amount,
     derive_cross_rate,
     normalize_currency,
     quantize_rate,
 )
+from pocketledger.domain.money import ZERO, quantize_money
 
 _PUBLIC_ER_API_HOST = "open.er-api.com"
 _PUBLIC_ER_API_PATH = "/v6/latest/{base_currency}"
@@ -39,6 +42,39 @@ class ExchangeRateView:
     as_of_date: date
     source: str
     updated_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class CurrencyConversionItem:
+    """Single target currency row in the multi-currency FX calculator."""
+
+    currency: str
+    label: str
+    name_zh: str
+    rate: Decimal
+    converted_amount: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class FxRateMeta:
+    """Summary metadata about currently cached FX rate snapshots."""
+
+    latest_as_of_date: date | None
+    latest_source: str | None
+    rate_count: int
+
+
+@dataclass(frozen=True, slots=True)
+class FxAutoRefreshResult:
+    """Outcome of a silent or user-triggered FX rate auto-refresh attempt."""
+
+    refreshed: bool
+    changed: bool
+    status: str
+    rate_count: int
+    latest_as_of_date: date | None
+    latest_source: str | None
+    message: str
 
 
 class FxRateFetcher(Protocol):
@@ -419,3 +455,143 @@ def refresh_exchange_rates(
             source="api",
         )
     return list_latest_exchange_rates(db, to_currency=norm_base)
+
+
+def _as_utc(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
+
+
+def get_latest_fx_meta(
+    db: Session,
+    *,
+    to_currency: str = "HKD",
+) -> FxRateMeta:
+    """Summarize the freshness and source of latest cached exchange rates."""
+    rows = list_latest_exchange_rates(db, to_currency=to_currency)
+    if not rows:
+        return FxRateMeta(latest_as_of_date=None, latest_source=None, rate_count=0)
+    latest_date = max(row.as_of_date for row in rows)
+    sources = {row.source for row in rows}
+    if "api" in sources:
+        dominant_source = "api"
+    elif "manual" in sources:
+        dominant_source = "manual"
+    else:
+        dominant_source = "seed"
+    return FxRateMeta(
+        latest_as_of_date=latest_date,
+        latest_source=dominant_source,
+        rate_count=len(rows),
+    )
+
+
+def convert_to_all_currencies(
+    db: Session,
+    *,
+    amount: Decimal,
+    from_currency: str,
+    base_currency: str = "HKD",
+    as_of_date: date | None = None,
+) -> list[CurrencyConversionItem]:
+    """Convert an exact Decimal amount into every other supported currency."""
+    seed_default_exchange_rates(db, base_currency=base_currency)
+    q_amount = quantize_money(amount)
+    if q_amount < ZERO:
+        raise ValidationError("換算金額不可為負數。")
+
+    norm_from = normalize_currency(from_currency)
+    if norm_from not in SUPPORTED_CURRENCY_CODES:
+        raise ValidationError(f"不支援的貨幣代碼：{norm_from}")
+
+    items: list[CurrencyConversionItem] = []
+    for code, label in SUPPORTED_CURRENCIES:
+        if code == norm_from:
+            continue
+        rate = resolve_rate(
+            db,
+            from_currency=norm_from,
+            to_currency=code,
+            as_of_date=as_of_date,
+        )
+        converted = convert_amount(q_amount, rate)
+        name_zh = label.split(" (", 1)[0]
+        items.append(
+            CurrencyConversionItem(
+                currency=code,
+                label=label,
+                name_zh=name_zh,
+                rate=rate,
+                converted_amount=converted,
+            )
+        )
+    return items
+
+
+def auto_refresh_exchange_rates_if_stale(
+    db: Session,
+    *,
+    base_currency: str = "HKD",
+    fetcher: FxRateFetcher | None = None,
+    force: bool = False,
+    min_interval_seconds: int = 300,
+    timeout_seconds: float = 2.5,
+) -> FxAutoRefreshResult:
+    """Refresh FX rates on page load/refresh with safe offline fallback."""
+    norm_base = normalize_currency(base_currency)
+    seed_default_exchange_rates(db, base_currency=norm_base)
+    before_rows = list_latest_exchange_rates(db, to_currency=norm_base)
+    before_rates = {row.from_currency: row.rate for row in before_rows}
+
+    if not force:
+        api_updated = [_as_utc(row.updated_at) for row in before_rows if row.source == "api"]
+        if api_updated:
+            newest_api = max(api_updated)
+            elapsed = (datetime.now(UTC) - newest_api).total_seconds()
+            if elapsed < min_interval_seconds:
+                meta = get_latest_fx_meta(db, to_currency=norm_base)
+                return FxAutoRefreshResult(
+                    refreshed=False,
+                    changed=False,
+                    status="fresh",
+                    rate_count=meta.rate_count,
+                    latest_as_of_date=meta.latest_as_of_date,
+                    latest_source=meta.latest_source,
+                    message="目前已是最新快取匯率",
+                )
+
+    active_fetcher = fetcher or FallbackFxFetcher(
+        (
+            CoinbaseFxFetcher(timeout_seconds=timeout_seconds),
+            OpenErApiFetcher(timeout_seconds=timeout_seconds),
+        )
+    )
+    try:
+        after_rows = refresh_exchange_rates(
+            db,
+            base_currency=norm_base,
+            fetcher=active_fetcher,
+        )
+    except ValidationError:
+        meta = get_latest_fx_meta(db, to_currency=norm_base)
+        return FxAutoRefreshResult(
+            refreshed=False,
+            changed=False,
+            status="offline_fallback",
+            rate_count=meta.rate_count,
+            latest_as_of_date=meta.latest_as_of_date,
+            latest_source=meta.latest_source,
+            message="離線快取匯率",
+        )
+
+    after_rates = {row.from_currency: row.rate for row in after_rows}
+    changed = after_rates != before_rates
+    meta = get_latest_fx_meta(db, to_currency=norm_base)
+    return FxAutoRefreshResult(
+        refreshed=True,
+        changed=changed,
+        status="updated",
+        rate_count=meta.rate_count,
+        latest_as_of_date=meta.latest_as_of_date,
+        latest_source=meta.latest_source,
+        message="已更新即時匯率",
+    )

@@ -1,27 +1,27 @@
 <section id="transactions-panel" class="space-y-4">
   {% if tx_flash_error %}
-  <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700" role="alert">
+  <div class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/50 dark:text-rose-300" role="alert">
     {{ tx_flash_error }}
   </div>
   {% elif tx_flash_message %}
-  <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-700" role="status">
+  <div class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/50 dark:text-emerald-300" role="status">
     {{ tx_flash_message }}
   </div>
   {% endif %}
 
   <!-- Month Switcher & Filters -->
-  <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-    <div class="flex items-center justify-between">
+  <div class="rounded-2xl border border-[#D1D9E6]/60 bg-white p-4 shadow-sm dark:border-[#1F2937] dark:bg-[#131922] dark:shadow-none">
+    <div class="mx-auto flex max-w-xs items-center justify-between rounded-full border border-[#D1D9E6]/60 bg-[#F4F6FB] p-1 dark:border-[#1F2937] dark:bg-[#0F141C]">
       <a
         href="/transactions?month={{ prev_month }}"
-        class="rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+        class="rounded-full px-3 py-1 text-xs font-semibold text-[#4B5563] transition hover:bg-white hover:text-[#131B2E] dark:text-slate-400 dark:hover:bg-[#131922] dark:hover:text-slate-100"
       >
         ← 上月
       </a>
-      <span class="text-sm font-bold text-slate-900">{{ selected_month }}</span>
+      <span class="text-sm font-bold tabular-nums text-[#131B2E] dark:text-slate-50">{{ selected_month }}</span>
       <a
         href="/transactions?month={{ next_month }}"
-        class="rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+        class="rounded-full px-3 py-1 text-xs font-semibold text-[#4B5563] transition hover:bg-white hover:text-[#131B2E] dark:text-slate-400 dark:hover:bg-[#131922] dark:hover:text-slate-100"
       >
         下月 →
       </a>
@@ -40,7 +40,7 @@
         hx-target="#transactions-panel"
         hx-swap="outerHTML"
         hx-include="closest form"
-        class="rounded-xl border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+        class="rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-2 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
       >
         <option value="">全部類型</option>
         {% for t in transaction_types %}
@@ -56,7 +56,7 @@
         hx-target="#transactions-panel"
         hx-swap="outerHTML"
         hx-include="closest form"
-        class="rounded-xl border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+        class="rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-2 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
       >
         <option value="">全部分類</option>
         {% for cat in all_categories %}
@@ -72,7 +72,7 @@
         hx-target="#transactions-panel"
         hx-swap="outerHTML"
         hx-include="closest form"
-        class="rounded-xl border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+        class="rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-2 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
       >
         <option value="">全部帳戶</option>
         {% for acct in active_accounts %}
@@ -85,93 +85,93 @@
   </div>
 
   <!-- Transaction List -->
-  <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+  <div class="rounded-2xl border border-[#D1D9E6]/60 bg-white p-4 shadow-sm dark:border-[#1F2937] dark:bg-[#131922] dark:shadow-none">
     <div class="flex items-center justify-between gap-2">
       <div class="flex items-center gap-2">
-        <h2 class="text-sm font-bold text-slate-900">明細列表</h2>
-        <span class="text-xs text-slate-400">共 {{ transactions | length }} 筆</span>
+        <h2 class="text-sm font-bold text-[#131B2E] dark:text-slate-50">明細列表</h2>
+        <span class="rounded-full bg-[#F4F6FB] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[#4B5563] dark:bg-[#0F141C] dark:text-slate-400">共 {{ transactions | length }} 筆</span>
       </div>
       <a
         href="/receipts/scan"
-        class="rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+        class="rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-400 dark:hover:bg-emerald-500/25"
       >
         掃描收據
       </a>
     </div>
 
     {% if transactions %}
-    <ul class="mt-3 divide-y divide-slate-100">
+    <ul class="mt-3 divide-y divide-slate-100 dark:divide-[#1F2937]">
       {% for tx in transactions %}
       <li class="py-3 first:pt-1 last:pb-1">
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex min-w-0 items-start gap-2.5">
-            <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl {{ category_icon_badge_classes(tx.category_name, tx_type=tx.transaction_type.value) }}">
+        <div class="flex items-start justify-between gap-2.5">
+          <div class="flex min-w-0 items-start gap-3">
+            <span class="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl {{ category_icon_badge_classes(tx.category_name, tx_type=tx.transaction_type.value) }}">
               {{ render_category_icon(tx.category_name, tx_type=tx.transaction_type.value, css_class='h-4 w-4') }}
             </span>
             <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
-              <span class="truncate text-sm font-semibold text-slate-900">
-                {{ tx.note or (tx.category_name if tx.category_name else '帳戶轉帳') }}
-              </span>
-              <span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
-                {{ transaction_type_labels[tx.transaction_type] }}
-              </span>
-              {% if tx.source_group_expense_id %}
-              <span class="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                來自分帳
-              </span>
-              {% endif %}
-              {% if tx.recurring_rule_id %}
-              <span class="rounded-md bg-sky-100 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700">
-                定期重複
-              </span>
-              {% endif %}
-            </div>
-            <p class="mt-0.5 text-[11px] text-slate-400">
-              {% if tx.transaction_type.value == 'transfer' %}
-              {{ tx.account_name }} → {{ tx.to_account_name }} · {{ tx.occurred_on }}
-              {% else %}
-              {{ tx.category_name }} · {{ tx.account_name }} · {{ tx.occurred_on }}
-              {% endif %}
-            </p>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="truncate text-sm font-semibold text-[#131B2E] dark:text-slate-100">
+                  {{ tx.note or (tx.category_name if tx.category_name else '帳戶轉帳') }}
+                </span>
+                <span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-[#4B5563] dark:bg-[#0F141C] dark:text-slate-400">
+                  {{ transaction_type_labels[tx.transaction_type] }}
+                </span>
+                {% if tx.source_group_expense_id %}
+                <span class="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+                  來自分帳
+                </span>
+                {% endif %}
+                {% if tx.recurring_rule_id %}
+                <span class="rounded-md bg-sky-100 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:bg-sky-500/15 dark:text-sky-400">
+                  定期重複
+                </span>
+                {% endif %}
+              </div>
+              <p class="mt-0.5 text-[11px] text-[#4B5563] dark:text-slate-400">
+                {% if tx.transaction_type.value == 'transfer' %}
+                {{ tx.account_name }} → {{ tx.to_account_name }} · {{ tx.occurred_on }}
+                {% else %}
+                {{ tx.category_name }} · {{ tx.account_name }} · {{ tx.occurred_on }}
+                {% endif %}
+              </p>
             </div>
           </div>
 
           <div class="shrink-0 text-right">
-            <p class="text-sm font-bold tabular-nums {{ 'text-emerald-600' if tx.transaction_type.value == 'income' else ('text-rose-500' if tx.transaction_type.value == 'expense' else 'text-slate-700') }}">
+            <p class="text-sm font-bold tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if tx.transaction_type.value == 'income' else ('text-rose-600 dark:text-rose-400' if tx.transaction_type.value == 'expense' else 'text-[#131B2E] dark:text-slate-200') }}">
               {% if tx.transaction_type.value == 'income' %}+{% elif tx.transaction_type.value == 'expense' %}-{% endif %}{{ format_money(tx.amount, tx.currency) }}
             </p>
             {% if tx.transaction_type.value == 'transfer' and tx.to_amount is not none and tx.to_currency %}
-            <p class="mt-0.5 text-[11px] tabular-nums text-slate-400">
+            <p class="mt-0.5 text-[11px] tabular-nums text-[#4B5563] dark:text-slate-400">
               → {{ format_money(tx.to_amount, tx.to_currency) }}
             </p>
             {% elif tx.currency != default_currency %}
-            <p class="mt-0.5 text-[11px] tabular-nums text-slate-400">
+            <p class="mt-0.5 text-[11px] tabular-nums text-[#4B5563] dark:text-slate-400">
               ≈ {{ format_money(tx.base_amount, default_currency) }}
             </p>
             {% endif %}
           </div>
         </div>
 
-        <div class="mt-2 flex items-center justify-between">
+        <div class="mt-2.5 flex items-center justify-between">
           {% if tx.source_group_expense_id and tx.source_group_id %}
-          <span class="text-[11px] text-slate-400">此筆支出與群組分帳連動</span>
+          <span class="text-[11px] text-[#4B5563] dark:text-slate-400">此筆支出與群組分帳連動</span>
           <a
             href="/groups/{{ tx.source_group_id }}"
-            class="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+            class="rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-400 dark:hover:bg-emerald-500/25"
           >
             前往分帳編輯／刪除 →
           </a>
           {% else %}
           <details class="flex-1">
-            <summary class="cursor-pointer text-[11px] font-medium text-slate-500 hover:text-slate-800">
+            <summary class="cursor-pointer text-[11px] font-semibold text-[#4B5563] hover:text-[#131B2E] dark:text-slate-400 dark:hover:text-slate-200">
               編輯
             </summary>
             <form
               hx-post="/transactions/{{ tx.id }}/edit"
               hx-target="#transactions-panel"
               hx-swap="outerHTML"
-              class="mt-2 space-y-2 rounded-xl bg-slate-50 p-3"
+              class="mt-2 space-y-2 rounded-xl border border-[#D1D9E6]/50 bg-[#F4F6FB] p-3 dark:border-[#1F2937] dark:bg-[#0F141C]"
             >
               <input type="hidden" name="filter_month" value="{{ selected_month }}" />
               <input type="hidden" name="filter_type" value="{{ selected_type }}" />
@@ -182,7 +182,7 @@
                 <select
                   name="transaction_type"
                   onchange="toggleTxFields(this.closest('form'))"
-                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:focus:border-emerald-500"
                 >
                   {% for t in transaction_types %}
                   <option value="{{ t.value }}" {{ 'selected' if tx.transaction_type == t else '' }}>
@@ -196,14 +196,14 @@
                   name="amount"
                   value="{{ tx.amount }}"
                   required
-                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#131B2E] focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:focus:border-emerald-500"
                 />
               </div>
 
               <div class="grid grid-cols-2 gap-2">
                 <select
                   name="account_id"
-                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:focus:border-emerald-500"
                 >
                   {% for acct in active_accounts %}
                   <option value="{{ acct.id }}" {{ 'selected' if tx.account_id == acct.id else '' }}>
@@ -215,7 +215,7 @@
                 <div data-role="category-field" class="{{ 'hidden' if tx.transaction_type.value == 'transfer' else '' }}">
                   <select
                     name="category_id"
-                    class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                    class="w-full rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:focus:border-emerald-500"
                   >
                     {% for cat in all_categories %}
                     <option value="{{ cat.id }}" {{ 'selected' if tx.category_id == cat.id else '' }}>
@@ -228,7 +228,7 @@
                 <div data-role="to-account-field" class="{{ '' if tx.transaction_type.value == 'transfer' else 'hidden' }}">
                   <select
                     name="to_account_id"
-                    class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                    class="w-full rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:focus:border-emerald-500"
                   >
                     <option value="">選擇轉入帳戶</option>
                     {% for acct in active_accounts %}
@@ -247,7 +247,7 @@
                   name="to_amount"
                   value="{{ tx.to_amount if tx.to_amount is not none else '' }}"
                   placeholder="實際轉入金額（跨幣別留空則按匯率換算）"
-                  class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  class="w-full rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#131B2E] placeholder:text-slate-400 focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:placeholder:text-slate-500 dark:focus:border-emerald-500"
                 />
               </div>
 
@@ -256,7 +256,7 @@
                   type="date"
                   name="occurred_on"
                   value="{{ tx.occurred_on }}"
-                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:focus:border-emerald-500"
                 />
                 <input
                   type="text"
@@ -264,13 +264,13 @@
                   value="{{ tx.note }}"
                   maxlength="200"
                   placeholder="備註"
-                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] placeholder:text-slate-400 focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:placeholder:text-slate-500 dark:focus:border-emerald-500"
                 />
               </div>
 
               <button
                 type="submit"
-                class="w-full rounded-lg bg-slate-800 py-1.5 text-xs font-semibold text-white hover:bg-slate-900"
+                class="w-full rounded-lg bg-[#131B2E] py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:border dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30"
               >
                 儲存變更
               </button>
@@ -289,7 +289,7 @@
             <input type="hidden" name="filter_account_id" value="{{ selected_account_id or '' }}" />
             <button
               type="submit"
-              class="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-medium text-rose-600 hover:bg-rose-50"
+              class="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-50 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20"
             >
               刪除
             </button>
@@ -300,7 +300,7 @@
       {% endfor %}
     </ul>
     {% else %}
-    <p class="mt-3 rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500">
+    <p class="mt-3 rounded-xl border border-[#D1D9E6]/50 bg-[#F4F6FB] p-3 text-center text-xs text-[#4B5563] dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-400">
       此條件下沒有符合的交易紀錄，可點擊底部中間「+」按鈕快速記帳。
     </p>
     {% endif %}

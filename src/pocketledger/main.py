@@ -7,6 +7,8 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect
+from starlette.responses import Response
+from starlette.types import Scope
 
 from pocketledger.api.v1 import api_v1_router
 from pocketledger.config import Settings
@@ -19,6 +21,15 @@ from pocketledger.web.routes import router as web_router
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = PACKAGE_DIR / "static"
+
+
+class _RevalidatingStaticFiles(StaticFiles):
+    """Serve local static assets with ETag revalidation to prevent stale CSS/JS."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        response.headers.setdefault("Cache-Control", "no-cache")
+        return response
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -58,7 +69,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.session_factory = session_factory
 
-    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    app.mount("/static", _RevalidatingStaticFiles(directory=str(STATIC_DIR)), name="static")
     app.include_router(api_v1_router)
     app.include_router(web_router)
     return app

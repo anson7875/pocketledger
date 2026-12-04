@@ -8,6 +8,7 @@ from typing import cast
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from pocketledger.domain.errors import ValidationError
 from pocketledger.web.icons import resolve_category_icon_name
 
 EXTERNAL_URL_RE = re.compile(r"https?://", re.IGNORECASE)
@@ -21,6 +22,12 @@ class _FakeFxFetcher:
     def fetch_rates_to_base(self, base_currency: str) -> tuple[date, dict[str, Decimal]]:
         _ = base_currency
         return self.as_of_date, dict(self.rates)
+
+
+class _FailingFxFetcher:
+    def fetch_rates_to_base(self, base_currency: str) -> tuple[date, dict[str, Decimal]]:
+        _ = base_currency
+        raise ValidationError("模擬離線狀態")
 
 
 def test_multi_currency_accounts_cross_transfers_and_frozen_overview(client: TestClient) -> None:
@@ -260,22 +267,89 @@ def test_pwa_multi_currency_accounts_transactions_and_settings_fx_ui(
     assert updated_accounts["日常港幣"]["balance"] == "299.50"
     assert updated_accounts["外幣美金"]["balance"] == "190.00"
 
-    # Settings FX manual save & refresh with fake fetcher
-    save_fx = client.post(
-        "/settings/fx-rates/save",
-        data={"from_currency": "JPY", "rate": "0.051234"},
-    )
-    assert save_fx.status_code == 200
-    assert "1 JPY = 0.051234 HKD" in save_fx.text
+    # Settings page must no longer show manual FX rates panel
+    settings_page_resp = client.get("/settings")
+    assert settings_page_resp.status_code == 200
+    assert "多幣別與匯率設定" not in settings_page_resp.text
+
+    # FX Calculator page + auto-refresh API/PWA with fake & failing fetchers
+    calc_page = client.get("/fx-calculator")
+    assert calc_page.status_code == 200
+    assert 'inputmode="decimal"' in calc_page.text
+    for code in ("HKD", "USD", "JPY", "CNY", "TWD", "GBP", "EUR", "SGD", "AUD", "CAD", "KRW"):
+        assert code in calc_page.text
+    assert not EXTERNAL_URL_RE.search(calc_page.text)
 
     app = cast(FastAPI, client.app)
     app.state.fx_fetcher = _FakeFxFetcher(
         date.today(),
         {"USD": Decimal("7.791000"), "JPY": Decimal("0.052500")},
     )
-    refresh_fx = client.post("/settings/fx-rates/refresh")
-    assert refresh_fx.status_code == 200
-    assert "已更新" in refresh_fx.text
+    api_auto = client.post("/api/v1/fx-rates/auto-refresh?force=true")
+    assert api_auto.status_code == 200
+    api_auto_json = api_auto.json()
+    assert api_auto_json["refreshed"] is True
+    assert api_auto_json["changed"] is True
+    assert api_auto_json["status"] == "updated"
+
+    # Throttled call without force skips refetch
+    api_fresh = client.post("/api/v1/fx-rates/auto-refresh?force=false")
+    assert api_fresh.status_code == 200
+    assert api_fresh.json()["refreshed"] is False
+    assert api_fresh.json()["status"] == "fresh"
+
+    # Live conversion partial: 100 USD -> 779.10 HKD, comma stripping, empty, and invalid input
+    conv_usd = client.get(
+        "/fx-calculator/convert",
+        params={"from_currency": "USD", "amount": "100"},
+    )
+    assert conv_usd.status_code == 200
+    assert "HK$ 779.10" in conv_usd.text
+
+    conv_comma = client.get(
+        "/fx-calculator/convert",
+        params={"from_currency": "HKD", "amount": "1,000.50"},
+    )
+    assert conv_comma.status_code == 200
+    assert "JPY" in conv_comma.text
+
+    conv_empty = client.get("/fx-calculator/convert", params={"from_currency": "HKD", "amount": ""})
+    assert conv_empty.status_code == 200
+    assert "USD 0.00" in conv_empty.text
+
+    conv_bad = client.get(
+        "/fx-calculator/convert",
+        params={"from_currency": "HKD", "amount": "abc"},
+    )
+    assert conv_bad.status_code == 200
+    assert "請輸入有效數字" in conv_bad.text
+
+    # PWA HTMX auto-refresh updates rates & returns OOB status
+    app.state.fx_fetcher = _FakeFxFetcher(
+        date.today(),
+        {"USD": Decimal("7.800000"), "JPY": Decimal("0.053000")},
+    )
+    pwa_refresh = client.post(
+        "/fx-calculator/auto-refresh?force=true",
+        data={"amount": "100", "from_currency": "USD"},
+    )
+    assert pwa_refresh.status_code == 200
+    assert "HK$ 780.00" in pwa_refresh.text
+    assert 'hx-swap-oob="true"' in pwa_refresh.text
+
+    # Offline fallback returns 200 gracefully without breaking
+    app.state.fx_fetcher = _FailingFxFetcher()
+    offline_api = client.post("/api/v1/fx-rates/auto-refresh?force=true")
+    assert offline_api.status_code == 200
+    assert offline_api.json()["status"] == "offline_fallback"
+
+    offline_pwa = client.post(
+        "/fx-calculator/auto-refresh?force=true",
+        data={"amount": "100", "from_currency": "USD"},
+    )
+    assert offline_pwa.status_code == 200
+    assert "離線快取匯率" in offline_pwa.text
+    assert "HK$ 780.00" in offline_pwa.text
 
     # Record a 餐飲 expense so Overview & Transactions render the croissant Lucide SVG icon
     food_cat_id = next(
