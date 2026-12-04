@@ -1,34 +1,34 @@
 {% if preview_error %}
-<div class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+<div class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/50 dark:text-rose-300">
   {{ preview_error }}
 </div>
 {% elif preview %}
 <div class="flex flex-wrap items-center gap-1.5">
-  <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ 'bg-emerald-50 text-emerald-700' if preview.transaction_type.value == 'income' else 'bg-rose-50 text-rose-600' }}">
+  <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400' if preview.transaction_type.value == 'income' else 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400' }}">
     {{ transaction_type_labels[preview.transaction_type] }}
   </span>
-  <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-800">
+  <span class="rounded-full bg-[#F4F6FB] px-2.5 py-1 text-xs font-semibold tabular-nums text-[#131B2E] dark:bg-[#0F141C] dark:text-slate-100">
     {{ format_money(preview.amount, preview.currency) }}
   </span>
-  <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+  <span class="rounded-full bg-[#F4F6FB] px-2.5 py-1 text-xs font-medium text-[#131B2E] dark:bg-[#0F141C] dark:text-slate-200">
     #{{ preview.category_name }}
     {% if preview.category_will_be_created %}
-    <span class="ml-0.5 text-[10px] font-semibold text-emerald-600">(將自動建立)</span>
+    <span class="ml-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">(將自動建立)</span>
     {% endif %}
   </span>
-  <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+  <span class="rounded-full bg-[#F4F6FB] px-2.5 py-1 text-xs font-medium text-[#131B2E] dark:bg-[#0F141C] dark:text-slate-200">
     @{{ preview.account_name }}
   </span>
   {% if preview.note %}
-  <span class="rounded-full bg-slate-50 px-2.5 py-1 text-xs text-slate-500">
+  <span class="rounded-full bg-[#F4F6FB] px-2.5 py-1 text-xs text-[#4B5563] dark:bg-[#0F141C] dark:text-slate-400">
     {{ preview.note }}
   </span>
   {% endif %}
 </div>
 {% else %}
-<div class="space-y-1 rounded-xl bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
-  <p>支出：<code class="rounded bg-white px-1 py-0.5 text-slate-700">晚餐 240 #餐飲 @&lt;帳戶&gt;</code></p>
-  <p>收入：<code class="rounded bg-white px-1 py-0.5 text-emerald-700">+薪水 18000 #薪資 @&lt;帳戶&gt;</code></p>
-  <p class="text-[10px] text-slate-400">#分類 與 @&lt;帳戶&gt; 皆為選填，省略 @&lt;帳戶&gt; 會自動記在預設帳戶。</p>
+<div class="space-y-1 rounded-xl border border-[#D1D9E6]/50 bg-[#F4F6FB] px-3 py-2 text-[11px] leading-relaxed text-[#4B5563] dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-400">
+  <p>支出：<code class="rounded bg-white px-1 py-0.5 text-[#131B2E] dark:bg-[#131922] dark:text-slate-200">晚餐 240 #餐飲 @&lt;帳戶&gt;</code></p>
+  <p>收入：<code class="rounded bg-white px-1 py-0.5 text-emerald-700 dark:bg-[#131922] dark:text-emerald-400">+薪水 18000 #薪資 @&lt;帳戶&gt;</code></p>
+  <p class="text-[10px] text-[#4B5563] dark:text-slate-400">#分類 與 @&lt;帳戶&gt; 皆為選填，省略 @&lt;帳戶&gt; 會自動記在預設帳戶。</p>
 </div>
 {% endif %}

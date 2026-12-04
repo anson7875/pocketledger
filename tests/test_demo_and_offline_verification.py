@@ -164,6 +164,7 @@ def test_pwa_demo_reset_guard_and_full_offline_zero_cdn_verification(
         "/settings",
         "/analytics",
         "/receipts/scan",
+        "/fx-calculator",
         "/partials/quick-entry-modal",
     ]
     for route in html_routes:

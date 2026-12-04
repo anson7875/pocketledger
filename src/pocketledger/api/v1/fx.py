@@ -15,6 +15,7 @@ from pocketledger.schemas.fx import (
     ExchangeConvertResponse,
     ExchangeRateResponse,
     ExchangeRateUpsert,
+    FxAutoRefreshResponse,
 )
 from pocketledger.services import fx as fx_service
 
@@ -148,3 +149,41 @@ def refresh_fx_rates_endpoint(
     except DomainError as exc:
         _raise_http_error(exc)
     return [ExchangeRateResponse.model_validate(item) for item in rows]
+
+
+@router.post(
+    "/fx-rates/auto-refresh",
+    response_model=FxAutoRefreshResponse,
+    summary="Auto-refresh cached Exchange Rates on page reload with offline fallback",
+)
+def auto_refresh_fx_rates_endpoint(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    base_currency: Annotated[str | None, Query()] = None,
+    force: Annotated[bool, Query()] = False,
+) -> FxAutoRefreshResponse:
+    """Refresh public FX rates without failing when offline."""
+    settings = _get_settings(request)
+    target_base = base_currency or settings.default_currency
+    custom_fetcher = cast(
+        fx_service.FxRateFetcher | None,
+        getattr(request.app.state, "fx_fetcher", None),
+    )
+    try:
+        result = fx_service.auto_refresh_exchange_rates_if_stale(
+            db,
+            base_currency=target_base,
+            fetcher=custom_fetcher,
+            force=force,
+        )
+    except DomainError as exc:
+        _raise_http_error(exc)
+    return FxAutoRefreshResponse(
+        refreshed=result.refreshed,
+        changed=result.changed,
+        status=result.status,
+        rate_count=result.rate_count,
+        latest_as_of_date=result.latest_as_of_date,
+        latest_source=result.latest_source,
+        message=result.message,
+    )

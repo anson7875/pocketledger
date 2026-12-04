@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  darkMode: "class",
   content: [
     "./src/pocketledger/templates/**/*.html",
     "./src/pocketledger/web/**/*.py",

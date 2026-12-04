@@ -1,23 +1,23 @@
-<section id="backup-settings-panel" class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+<section id="backup-settings-panel" class="rounded-2xl border border-[#D1D9E6]/60 bg-white p-4 shadow-sm dark:border-[#1F2937] dark:bg-[#131922] dark:shadow-none">
   <div class="flex items-center justify-between">
-    <h2 class="text-sm font-bold text-slate-900">本地備份與還原</h2>
-    <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+    <h2 class="text-sm font-bold text-[#131B2E] dark:text-slate-50">本地備份與還原</h2>
+    <span class="rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-400">
       僅儲存在本機
     </span>
   </div>
 
-  <p class="mt-2 text-xs leading-relaxed text-slate-500">
+  <p class="mt-2 text-xs leading-relaxed text-[#4B5563] dark:text-slate-400">
     可將目前所有帳戶、分類、個人交易、分帳群組與還款紀錄匯出為本機 JSON 備份檔，或從備份檔完整還原（檔案僅於記憶體解析，不會寫入額外暫存檔）。
   </p>
 
   {% if backup_flash_message %}
-  <div class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+  <div class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/50 dark:text-emerald-300">
     {{ backup_flash_message }}
   </div>
   {% endif %}
 
   {% if backup_flash_error %}
-  <div class="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+  <div class="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/50 dark:text-rose-300">
     {{ backup_flash_error }}
   </div>
   {% endif %}
@@ -25,7 +25,7 @@
   <a
     href="/api/v1/backup/export"
     download
-    class="mt-3 flex w-full items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 py-2.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+    class="mt-3 flex w-full items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 py-2.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-400 dark:hover:bg-emerald-500/25"
   >
     匯出 JSON 備份檔
   </a>
@@ -39,10 +39,10 @@
     hx-target="#settings-page-content"
     hx-swap="outerHTML"
     hx-confirm="確定要以備份檔覆蓋目前所有本地資料嗎？此操作無法復原。"
-    class="mt-3 space-y-2.5 border-t border-slate-100 pt-3"
+    class="mt-3 space-y-2.5 border-t border-slate-100 pt-3 dark:border-[#1F2937]"
   >
     <div>
-      <label class="mb-1 block text-[11px] font-semibold text-slate-600" for="backup-file-input">
+      <label class="mb-1 block text-[11px] font-semibold text-[#4B5563] dark:text-slate-300" for="backup-file-input">
         選擇備份檔還原（.json）
       </label>
       <input
@@ -51,24 +51,24 @@
         name="backup_file"
         accept=".json,application/json"
         required
-        class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-700 file:mr-2 file:rounded-lg file:border-0 file:bg-slate-800 file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-white"
+        class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-2.5 py-2 text-xs text-[#131B2E] file:mr-2 file:rounded-lg file:border-0 file:bg-[#131B2E] file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-white dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-300 dark:file:bg-emerald-500/20 dark:file:text-emerald-300"
       />
     </div>
 
-    <label class="flex items-start gap-2 rounded-xl bg-slate-50 p-2.5 text-xs text-slate-700">
+    <label class="flex items-start gap-2 rounded-xl border border-[#D1D9E6]/50 bg-[#F4F6FB] p-2.5 text-xs text-[#131B2E] dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-300">
       <input
         type="checkbox"
         name="confirm_restore"
         value="true"
         required
-        class="mt-0.5 rounded border-slate-300 text-emerald-600"
+        class="mt-0.5 rounded border-slate-300 text-emerald-600 dark:border-[#1F2937] dark:bg-[#131922]"
       />
       <span>我確認以選取的 JSON 備份檔取代目前所有本地帳本資料。</span>
     </label>
 
     <button
       type="submit"
-      class="w-full rounded-xl bg-slate-800 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-slate-900"
+      class="w-full rounded-xl bg-[#131B2E] py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 dark:border dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30"
     >
       匯入並還原備份
     </button>

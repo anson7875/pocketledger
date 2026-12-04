@@ -47,7 +47,8 @@ def _error_alert_html(message: str) -> HTMLResponse:
     safe_msg = escape(message)
     return HTMLResponse(
         f'<div class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs '
-        f'font-medium text-rose-700" role="alert">{safe_msg}</div>'
+        f"font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/50 "
+        f'dark:text-rose-300" role="alert">{safe_msg}</div>'
     )
 
 

@@ -16,6 +16,9 @@ EXTERNAL_URL_RE = re.compile(r"""(?:src|href)\s*=\s*["']https?://""", re.IGNOREC
         ("/groups", "分帳群組"),
         ("/accounts", "帳戶"),
         ("/settings", "設定"),
+        ("/analytics", "淨資產與分析"),
+        ("/receipts/scan", "掃描收據"),
+        ("/fx-calculator", "匯率計算機"),
     ],
 )
 def test_pwa_shell_pages_render_zero_cdn_assets(
@@ -28,6 +31,9 @@ def test_pwa_shell_pages_render_zero_cdn_assets(
     html = response.text
 
     assert expected_title in html
+    assert "PocketLedger" not in html
+    assert "pocketledger-theme" in html
+    assert 'aria-label="切換深淺色主題"' in html
     header_match = re.search(r"<header\b[^>]*>.*?</header>", html, re.DOTALL)
     assert header_match is not None
     header_html = header_match.group(0)
@@ -39,9 +45,28 @@ def test_pwa_shell_pages_render_zero_cdn_assets(
     assert "分帳" in html
     assert "帳戶" in html
     assert 'href="/manifest.json"' in html
-    assert 'href="/static/css/app.css"' in html
+    assert 'href="/static/css/app.css?v=' in html
     assert 'src="/static/js/htmx.min.js"' in html
     assert EXTERNAL_URL_RE.search(html) is None
+
+
+def test_overview_bento_layout_and_tabular_nums(client: TestClient) -> None:
+    response = client.get("/")
+    assert response.status_code == 200
+    html = response.text
+
+    for marker in (
+        "帳戶總餘額",
+        "本月收入",
+        "本月支出",
+        "本月淨收支",
+        "本月預算",
+        "分類支出佔比",
+        "近期交易",
+        "tabular-nums",
+    ):
+        assert marker in html
+    assert ("結餘正向" in html) or ("入不敷出" in html)
 
 
 def test_quick_entry_modal_partial_renders(client: TestClient) -> None:
@@ -49,6 +74,7 @@ def test_quick_entry_modal_partial_renders(client: TestClient) -> None:
     assert response.status_code == 200
     assert "快速輸入" in response.text
     assert "表單輸入" in response.text
+    assert "PocketLedger" not in response.text
 
 
 def test_pwa_manifest_and_static_assets_served_locally(client: TestClient) -> None:
@@ -62,3 +88,7 @@ def test_pwa_manifest_and_static_assets_served_locally(client: TestClient) -> No
         asset_resp = client.get(asset)
         assert asset_resp.status_code == 200
         assert len(asset_resp.content) > 0
+        if asset == "/static/css/app.css":
+            assert ".dark " in asset_resp.text or ".dark\\:" in asset_resp.text
+            assert "no-cache" in asset_resp.headers.get("cache-control", "")
+            assert EXTERNAL_URL_RE.search(asset_resp.text) is None

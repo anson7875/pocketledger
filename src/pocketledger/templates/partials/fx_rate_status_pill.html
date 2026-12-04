@@ -1,0 +1,8 @@
+<div
+  id="fx-rate-status"
+  {% if oob %}hx-swap-oob="true"{% endif %}
+  class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold tabular-nums {{ 'border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-400' if refresh_status_kind == 'live' else ('border-amber-200/80 bg-amber-50 text-amber-800 dark:border-amber-500/25 dark:bg-amber-500/15 dark:text-amber-300' if refresh_status_kind == 'offline' else 'border-[#D1D9E6]/80 bg-white text-[#4B5563] dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-300') }}"
+>
+  <span class="h-1.5 w-1.5 rounded-full {{ 'bg-emerald-500 dark:bg-emerald-400' if refresh_status_kind == 'live' else ('bg-amber-500 dark:bg-amber-400' if refresh_status_kind == 'offline' else 'bg-slate-400 dark:bg-slate-500') }}"></span>
+  <span>{{ refresh_status_text }}</span>
+</div>

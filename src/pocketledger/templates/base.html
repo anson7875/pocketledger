@@ -3,34 +3,94 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#10B981" />
+  <meta name="theme-color" content="#F4F6FB" />
+  <script>
+    (function () {
+      var STORAGE_KEY = "pocketledger-theme";
+      function applyTheme(isDark) {
+        var root = document.documentElement;
+        root.classList.toggle("dark", isDark);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) {
+          meta.setAttribute("content", isDark ? "#0B0F14" : "#F4F6FB");
+        }
+      }
+      var saved = null;
+      try {
+        saved = localStorage.getItem(STORAGE_KEY);
+      } catch (e) {}
+      var prefersDark =
+        window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      applyTheme(saved === "dark" || (saved !== "light" && prefersDark));
+      window.toggleAppTheme = function () {
+        var nextDark = !document.documentElement.classList.contains("dark");
+        applyTheme(nextDark);
+        try {
+          localStorage.setItem(STORAGE_KEY, nextDark ? "dark" : "light");
+        } catch (e) {}
+      };
+    })();
+  </script>
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <title>{{ page_title }} · PocketLedger</title>
+  <title>{{ page_title }}</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/static/icons/icon.svg" />
-  <link rel="stylesheet" href="/static/css/app.css" />
+  <link rel="stylesheet" href="/static/css/app.css?v=20261204-fxcalc" />
   <script src="/static/js/htmx.min.js" defer></script>
-  <script src="/static/js/pull-to-refresh.js" defer></script>
+  <script src="/static/js/pull-to-refresh.js?v=20261204-fxcalc" defer></script>
 </head>
-<body class="bg-slate-100 text-slate-900">
-  <div class="mx-auto flex min-h-dvh max-w-md flex-col bg-slate-50 shadow-sm">
+<body class="bg-[#EEF2F9] text-[#131B2E] antialiased transition-colors duration-200 dark:bg-[#06090D] dark:text-slate-50">
+  <div class="mx-auto flex min-h-dvh max-w-md flex-col bg-[#F4F6FB] shadow-sm dark:border-x dark:border-[#1F2937]/70 dark:bg-[#0B0F14] dark:shadow-none">
     <!-- Top Header -->
-    <header class="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur">
+    <header class="sticky top-0 z-20 flex items-center justify-between border-b border-[#D1D9E6]/60 bg-white/90 px-4 py-3 backdrop-blur-md dark:border-[#1F2937] dark:bg-[#0F141C]/90">
       <div class="flex items-center gap-2.5">
-        <img src="/static/icons/icon.svg" alt="App Icon" class="h-8 w-8 rounded-lg shadow-sm" />
-        <span class="text-base font-bold tracking-tight text-slate-900">{{ page_title }}</span>
+        <img src="/static/icons/icon.svg" alt="App Icon" class="h-8 w-8 rounded-xl shadow-sm" />
+        <span class="text-base font-extrabold tracking-tight text-[#131B2E] dark:text-slate-50">{{ page_title }}</span>
       </div>
       <div class="flex items-center gap-2">
-        <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-          {{ default_currency }}
-        </span>
+        <a
+          href="/fx-calculator"
+          aria-label="匯率計算機"
+          title="匯率計算機"
+          class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums transition active:scale-95 {{ 'border-emerald-400 bg-emerald-100 text-emerald-800 dark:border-emerald-400/50 dark:bg-emerald-500/25 dark:text-emerald-300' if active_tab == 'fx_calculator' else 'border-emerald-200/80 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-400 dark:hover:bg-emerald-500/25' }}"
+        >
+          <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 3 4 7l4 4" />
+            <path d="M4 7h16" />
+            <path d="m16 21 4-4-4-4" />
+            <path d="M20 17H4" />
+          </svg>
+          <span>{{ default_currency }}</span>
+        </a>
         <button
           type="button"
-          onclick="window.location.reload()"
+          onclick="window.toggleAppTheme()"
+          aria-label="切換深淺色主題"
+          title="切換深淺色主題"
+          class="flex h-8 w-8 items-center justify-center rounded-full border border-[#D1D9E6]/80 bg-white text-[#4B5563] transition hover:bg-slate-50 hover:text-[#131B2E] active:scale-95 dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-300 dark:hover:bg-[#1C2430] dark:hover:text-slate-50"
+        >
+          <svg class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path>
+            <path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path>
+            <path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path>
+            <path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path>
+            <path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+          <svg class="block h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+        <button
+          type="button"
+          onclick="window.refreshPageWithFx(this)"
           aria-label="重新整理"
           title="重新整理"
-          class="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-800 active:scale-95"
+          class="flex h-8 w-8 items-center justify-center rounded-full border border-[#D1D9E6]/80 bg-white text-[#4B5563] transition hover:bg-slate-50 hover:text-[#131B2E] active:scale-95 dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-300 dark:hover:bg-[#1C2430] dark:hover:text-slate-50"
         >
           <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" />
@@ -40,7 +100,7 @@
           href="/settings"
           aria-label="設定"
           title="設定"
-          class="flex h-7 w-7 items-center justify-center rounded-full border transition active:scale-95 {{ 'border-emerald-200 bg-emerald-50 text-emerald-600' if active_tab == 'settings' else 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800' }}"
+          class="flex h-8 w-8 items-center justify-center rounded-full border transition active:scale-95 {{ 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-400' if active_tab == 'settings' else 'border-[#D1D9E6]/80 bg-white text-[#4B5563] hover:bg-slate-50 hover:text-[#131B2E] dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-300 dark:hover:bg-[#1C2430] dark:hover:text-slate-50' }}"
         >
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path>
@@ -54,7 +114,7 @@
     <div
       id="ptr-indicator"
       aria-hidden="true"
-      class="pointer-events-none fixed left-1/2 top-14 z-40 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 opacity-0 shadow-md transition-opacity"
+      class="pointer-events-none fixed left-1/2 top-14 z-40 flex h-9 w-9 items-center justify-center rounded-full border border-[#D1D9E6]/80 bg-white text-[#4B5563] opacity-0 shadow-md transition-opacity dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-300"
       style="transform: translate(-50%, -24px);"
     >
       <svg id="ptr-icon" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
@@ -70,12 +130,12 @@
     <!-- Bottom 4+1 Navigation Bar -->
     <nav
       aria-label="主導覽列"
-      class="pb-safe fixed bottom-0 left-1/2 z-30 w-full max-w-md -translate-x-1/2 border-t border-slate-200 bg-white/95 backdrop-blur"
+      class="pb-safe fixed bottom-0 left-1/2 z-30 w-full max-w-md -translate-x-1/2 border-t border-slate-200/80 bg-white/95 backdrop-blur-md dark:border-[#1F2937] dark:bg-[#0F141C]/90"
     >
-      <div class="grid h-16 grid-cols-5 items-center px-2">
+      <div class="grid h-16 grid-cols-5 items-center gap-1 px-2">
         <a
           href="/"
-          class="flex flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors {{ 'text-emerald-600' if active_tab == 'overview' else 'text-slate-500 hover:text-slate-800' }}"
+          class="flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition-colors {{ 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-400' if active_tab == 'overview' else 'text-[#4B5563] hover:text-[#131B2E] dark:text-slate-400 dark:hover:text-slate-100' }}"
         >
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z" />
@@ -85,7 +145,7 @@
 
         <a
           href="/transactions"
-          class="flex flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors {{ 'text-emerald-600' if active_tab == 'transactions' else 'text-slate-500 hover:text-slate-800' }}"
+          class="flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition-colors {{ 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-400' if active_tab == 'transactions' else 'text-[#4B5563] hover:text-[#131B2E] dark:text-slate-400 dark:hover:text-slate-100' }}"
         >
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4 4 4m6 0v12m0 0 4-4m-4 4-4-4" />
@@ -100,7 +160,7 @@
             hx-get="/partials/quick-entry-modal"
             hx-target="#modal-root"
             hx-swap="innerHTML"
-            class="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-500/30 transition hover:bg-emerald-600 active:scale-95"
+            class="-mt-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#1E1B4B] to-[#065F46] text-white shadow-lg shadow-emerald-900/25 transition hover:opacity-95 active:scale-95 dark:from-emerald-500 dark:to-teal-500 dark:text-[#0B0F14] dark:shadow-emerald-500/30"
           >
             <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
@@ -110,7 +170,7 @@
 
         <a
           href="/groups"
-          class="flex flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors {{ 'text-emerald-600' if active_tab == 'groups' else 'text-slate-500 hover:text-slate-800' }}"
+          class="flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition-colors {{ 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-400' if active_tab == 'groups' else 'text-[#4B5563] hover:text-[#131B2E] dark:text-slate-400 dark:hover:text-slate-100' }}"
         >
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M17 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1m18 0v-1a4 4 0 0 0-3-3.87M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm6 1a3 3 0 1 1-6 0" />
@@ -120,7 +180,7 @@
 
         <a
           href="/accounts"
-          class="flex flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors {{ 'text-emerald-600' if active_tab == 'accounts' else 'text-slate-500 hover:text-slate-800' }}"
+          class="flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition-colors {{ 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-400' if active_tab == 'accounts' else 'text-[#4B5563] hover:text-[#131B2E] dark:text-slate-400 dark:hover:text-slate-100' }}"
         >
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm14 5h2" />

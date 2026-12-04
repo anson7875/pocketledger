@@ -1,78 +1,81 @@
 <section id="accounts-panel" class="space-y-4">
   {% if account_flash_error %}
-  <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700" role="alert">
+  <div class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/50 dark:text-rose-300" role="alert">
     {{ account_flash_error }}
   </div>
   {% elif account_flash_message %}
-  <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-700" role="status">
+  <div class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/50 dark:text-emerald-300" role="status">
     {{ account_flash_message }}
   </div>
   {% endif %}
 
-  <!-- Total Active Balance Hero Card -->
-  <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-    <div class="flex items-center justify-between">
-      <p class="text-xs font-medium text-slate-500">使用中帳戶總淨額</p>
-      <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+  <!-- Total Active Balance Gradient Hero Card -->
+  <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1E1B4B] via-[#13384A] to-[#065F46] p-5 text-white shadow-md dark:border dark:border-emerald-500/25 dark:from-[#0F172A] dark:via-[#0D2829] dark:to-[#064E3B]">
+    <div class="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-emerald-400/15 blur-2xl"></div>
+    <div class="pointer-events-none absolute -bottom-8 -left-8 h-28 w-28 rounded-full bg-indigo-400/20 blur-2xl"></div>
+
+    <div class="relative flex items-center justify-between gap-2">
+      <p class="text-xs font-medium text-white/80">使用中帳戶總淨額</p>
+      <span class="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-white backdrop-blur-sm">
         {{ active_accounts | length }} 個帳戶
       </span>
     </div>
-    <p class="mt-1 text-2xl font-bold tracking-tight {{ 'text-rose-600' if total_balance < 0 else 'text-slate-900' }}">
+    <p class="relative mt-2 text-2xl font-extrabold tracking-tight tabular-nums {{ 'text-rose-200' if total_balance < 0 else 'text-white' }}">
       {{ total_balance_display }}
     </p>
   </div>
 
   <!-- Active Accounts List -->
-  <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-    <h2 class="text-sm font-bold text-slate-900">我的帳戶</h2>
+  <div class="rounded-2xl border border-[#D1D9E6]/60 bg-white p-4 shadow-sm dark:border-[#1F2937] dark:bg-[#131922] dark:shadow-none">
+    <h2 class="text-sm font-bold text-[#131B2E] dark:text-slate-50">我的帳戶</h2>
 
     {% if active_accounts %}
-    <ul class="mt-3 divide-y divide-slate-100">
+    <ul class="mt-3 divide-y divide-slate-100 dark:divide-[#1F2937]">
       {% for acct in active_accounts %}
       <li class="py-3 first:pt-1 last:pb-1">
         <div class="flex items-start justify-between gap-2">
           <div>
-            <div class="flex items-center gap-1.5">
-              <span class="text-sm font-semibold text-slate-900">{{ acct.name }}</span>
-              <span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-sm font-semibold text-[#131B2E] dark:text-slate-100">{{ acct.name }}</span>
+              <span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-[#4B5563] dark:bg-[#0F141C] dark:text-slate-400">
                 {{ account_type_labels[acct.account_type] }}
               </span>
               {% if acct.currency != default_currency %}
-              <span class="rounded-md bg-sky-100 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700">
+              <span class="rounded-md bg-sky-100 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:bg-sky-500/15 dark:text-sky-400">
                 {{ acct.currency }}
               </span>
               {% endif %}
               {% if acct.is_default %}
-              <span class="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+              <span class="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
                 預設
               </span>
               {% endif %}
             </div>
-            <p class="mt-0.5 text-[11px] text-slate-400">
+            <p class="mt-0.5 text-[11px] tabular-nums text-[#4B5563] dark:text-slate-400">
               初始 {{ format_money(acct.initial_balance, acct.currency) }}
             </p>
           </div>
 
           <div class="text-right">
-            <p class="text-sm font-bold tabular-nums {{ 'text-rose-600' if acct.balance < 0 else 'text-slate-900' }}">
+            <p class="text-sm font-bold tabular-nums {{ 'text-rose-600 dark:text-rose-400' if acct.balance < 0 else 'text-[#131B2E] dark:text-slate-50' }}">
               {{ format_money(acct.balance, acct.currency) }}
             </p>
             {% if acct.currency != default_currency %}
-            <p class="mt-0.5 text-[11px] tabular-nums text-slate-400">
+            <p class="mt-0.5 text-[11px] tabular-nums text-[#4B5563] dark:text-slate-400">
               ≈ {{ format_money(account_base_balances[acct.id], default_currency) }}
             </p>
             {% endif %}
           </div>
         </div>
 
-        <div class="mt-2 flex flex-wrap items-center gap-2">
+        <div class="mt-2.5 flex flex-wrap items-center gap-2">
           {% if not acct.is_default %}
           <button
             type="button"
             hx-post="/accounts/{{ acct.id }}/default"
             hx-target="#accounts-panel"
             hx-swap="outerHTML"
-            class="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+            class="rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-400 dark:hover:bg-emerald-500/25"
           >
             設為預設
           </button>
@@ -83,7 +86,7 @@
             hx-post="/accounts/{{ acct.id }}/archive"
             hx-target="#accounts-panel"
             hx-swap="outerHTML"
-            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
+            class="rounded-xl border border-[#D1D9E6]/80 bg-white px-2.5 py-1 text-[11px] font-medium text-[#4B5563] transition hover:bg-slate-50 hover:text-[#131B2E] dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-300 dark:hover:bg-[#1C2430] dark:hover:text-slate-50"
           >
             封存
           </button>
@@ -93,21 +96,21 @@
             hx-post="/accounts/{{ acct.id }}/delete"
             hx-target="#accounts-panel"
             hx-swap="outerHTML"
-            class="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-medium text-rose-600 hover:bg-rose-50"
+            class="rounded-xl border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-50 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20"
           >
             刪除
           </button>
         </div>
 
         <details class="mt-2">
-          <summary class="cursor-pointer text-[11px] font-medium text-slate-500 hover:text-slate-800">
+          <summary class="cursor-pointer text-[11px] font-semibold text-[#4B5563] hover:text-[#131B2E] dark:text-slate-400 dark:hover:text-slate-200">
             編輯帳戶
           </summary>
           <form
             hx-post="/accounts/{{ acct.id }}/edit"
             hx-target="#accounts-panel"
             hx-swap="outerHTML"
-            class="mt-2 grid grid-cols-1 gap-2 rounded-xl bg-slate-50 p-3"
+            class="mt-2 grid grid-cols-1 gap-2 rounded-xl border border-[#D1D9E6]/50 bg-[#F4F6FB] p-3 dark:border-[#1F2937] dark:bg-[#0F141C]"
           >
             <input
               type="text"
@@ -115,13 +118,13 @@
               value="{{ acct.name }}"
               required
               maxlength="80"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900"
+              class="w-full rounded-lg border border-[#D1D9E6]/80 bg-white px-3 py-1.5 text-xs text-[#131B2E] placeholder:text-slate-400 focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:placeholder:text-slate-500 dark:focus:border-emerald-500"
               placeholder="帳戶名稱"
             />
             <div class="grid grid-cols-2 gap-2">
               <select
                 name="account_type"
-                class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                class="w-full rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:focus:border-emerald-500"
               >
                 {% for t in account_types %}
                 <option value="{{ t.value }}" {{ 'selected' if acct.account_type == t else '' }}>
@@ -135,13 +138,13 @@
                 name="initial_balance"
                 value="{{ acct.initial_balance }}"
                 required
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900"
+                class="w-full rounded-lg border border-[#D1D9E6]/80 bg-white px-3 py-1.5 text-xs tabular-nums text-[#131B2E] placeholder:text-slate-400 focus:border-[#00685F] focus:outline-none dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:placeholder:text-slate-500 dark:focus:border-emerald-500"
                 placeholder="初始餘額"
               />
             </div>
             <button
               type="submit"
-              class="rounded-lg bg-slate-800 py-1.5 text-xs font-semibold text-white hover:bg-slate-900"
+              class="rounded-lg bg-[#131B2E] py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:border dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30"
             >
               儲存變更
             </button>
@@ -151,7 +154,7 @@
       {% endfor %}
     </ul>
     {% else %}
-    <p class="mt-3 rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500">
+    <p class="mt-3 rounded-xl border border-[#D1D9E6]/50 bg-[#F4F6FB] p-3 text-center text-xs text-[#4B5563] dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-400">
       尚未建立帳戶，請在下方新增第一個帳戶（例如「現金」或「銀行」）。
     </p>
     {% endif %}
@@ -163,16 +166,16 @@
     hx-post="/accounts/transfer"
     hx-target="#accounts-page-content"
     hx-swap="outerHTML"
-    class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"
+    class="rounded-2xl border border-[#D1D9E6]/60 bg-white p-4 shadow-sm dark:border-[#1F2937] dark:bg-[#131922] dark:shadow-none"
   >
     <div class="flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
-        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+      <div class="flex items-center gap-2.5">
+        <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400">
           {{ render_icon('arrow-left-right', css_class='h-4 w-4') }}
         </span>
         <div>
-          <h3 class="text-sm font-bold text-slate-900">帳戶互轉／換匯</h3>
-          <p class="text-[11px] text-slate-400">同幣別轉帳或跨幣別兌換（如 HKD → USD）</p>
+          <h3 class="text-sm font-bold text-[#131B2E] dark:text-slate-50">帳戶互轉／換匯</h3>
+          <p class="text-[11px] text-[#4B5563] dark:text-slate-400">同幣別轉帳或跨幣別兌換（如 HKD → USD）</p>
         </div>
       </div>
     </div>
@@ -180,10 +183,10 @@
     <div class="mt-3 space-y-2.5">
       <div class="grid grid-cols-2 gap-2">
         <div>
-          <label class="mb-1 block text-[11px] font-medium text-slate-500">轉出帳戶</label>
+          <label class="mb-1 block text-[11px] font-medium text-[#4B5563] dark:text-slate-400">轉出帳戶</label>
           <select
             name="account_id"
-            class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+            class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-2.5 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
           >
             {% for acct in active_accounts %}
             <option value="{{ acct.id }}" {{ 'selected' if acct.is_default else '' }}>
@@ -193,10 +196,10 @@
           </select>
         </div>
         <div>
-          <label class="mb-1 block text-[11px] font-medium text-slate-500">轉入帳戶</label>
+          <label class="mb-1 block text-[11px] font-medium text-[#4B5563] dark:text-slate-400">轉入帳戶</label>
           <select
             name="to_account_id"
-            class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+            class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-2.5 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
           >
             {% for acct in active_accounts %}
             <option value="{{ acct.id }}" {{ 'selected' if loop.index == 2 else '' }}>
@@ -214,14 +217,14 @@
           name="amount"
           required
           placeholder="轉出金額"
-          class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+          class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs tabular-nums text-[#131B2E] placeholder:text-slate-400 focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
         />
         <input
           type="text"
           inputmode="decimal"
           name="to_amount"
           placeholder="轉入金額（留空自動換算）"
-          class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+          class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs tabular-nums text-[#131B2E] placeholder:text-slate-400 focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
         />
       </div>
 
@@ -230,20 +233,20 @@
           type="date"
           name="occurred_on"
           value="{{ today_iso }}"
-          class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+          class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
         />
         <input
           type="text"
           name="note"
           maxlength="200"
           placeholder="備註（例：兌換美金）"
-          class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
+          class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs text-[#131B2E] placeholder:text-slate-400 focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
         />
       </div>
 
       <button
         type="submit"
-        class="w-full rounded-xl bg-sky-600 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-700"
+        class="w-full rounded-xl bg-sky-600 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-sky-700 active:scale-[0.99] dark:bg-sky-500 dark:text-[#0B0F14] dark:hover:bg-sky-400"
       >
         確認轉帳／換匯
       </button>
@@ -256,10 +259,10 @@
     hx-post="/accounts/create"
     hx-target="#accounts-page-content"
     hx-swap="outerHTML"
-    class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"
+    class="rounded-2xl border border-[#D1D9E6]/60 bg-white p-4 shadow-sm dark:border-[#1F2937] dark:bg-[#131922] dark:shadow-none"
     data-role="recurring-schedule-form"
   >
-    <h3 class="text-sm font-bold text-slate-900">新增帳戶</h3>
+    <h3 class="text-sm font-bold text-[#131B2E] dark:text-slate-50">新增帳戶</h3>
     <div class="mt-3 space-y-2.5">
       <input
         type="text"
@@ -267,12 +270,12 @@
         required
         maxlength="80"
         placeholder="帳戶名稱（例：錢包、HSBC、八達通）"
-        class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+        class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs text-[#131B2E] placeholder:text-slate-400 focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
       />
       <div class="grid grid-cols-3 gap-2">
         <select
           name="account_type"
-          class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+          class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-2.5 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
         >
           {% for t in account_types %}
           <option value="{{ t.value }}">{{ account_type_labels[t] }}</option>
@@ -280,7 +283,7 @@
         </select>
         <select
           name="currency"
-          class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+          class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-2.5 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
         >
           {% for code, label in supported_currencies %}
           <option value="{{ code }}" {{ 'selected' if code == default_currency else '' }}>
@@ -294,22 +297,22 @@
           name="initial_balance"
           value="0.00"
           placeholder="初始餘額"
-          class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+          class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs tabular-nums text-[#131B2E] placeholder:text-slate-400 focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
         />
       </div>
-      <label class="flex items-center gap-2 text-xs text-slate-600">
-        <input type="checkbox" name="is_default" value="true" class="rounded border-slate-300 text-emerald-600" />
+      <label class="flex items-center gap-2 text-xs text-[#4B5563] dark:text-slate-300">
+        <input type="checkbox" name="is_default" value="true" class="rounded border-slate-300 text-emerald-600 dark:border-[#1F2937] dark:bg-[#0F141C]" />
         <span>設為預設記帳帳戶</span>
       </label>
 
-      <div data-role="acct-recurring-box" class="space-y-2 rounded-xl border border-sky-100 bg-sky-50/60 p-3">
-        <label class="flex items-center gap-2 text-xs font-medium text-slate-700">
+      <div data-role="acct-recurring-box" class="space-y-2 rounded-xl border border-sky-200/80 bg-sky-50/60 p-3 dark:border-sky-500/25 dark:bg-sky-950/30">
+        <label class="flex items-center gap-2 text-xs font-medium text-[#131B2E] dark:text-slate-200">
           <input
             type="checkbox"
             name="enable_recurring"
             value="true"
             onchange="this.closest('[data-role=acct-recurring-box]').querySelector('[data-role=acct-recurring-fields]').classList.toggle('hidden', !this.checked)"
-            class="rounded border-slate-300 text-sky-600"
+            class="rounded border-slate-300 text-sky-600 dark:border-[#1F2937] dark:bg-[#0F141C]"
           />
           <span>同時設定一筆定期收支（例：每月發薪）</span>
         </label>
@@ -319,7 +322,7 @@
             <select
               name="recurring_transaction_type"
               onchange="syncRecurringTypeCategories(this.closest('form'))"
-              class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50"
             >
               <option value="income">收入（發薪／入帳）</option>
               <option value="expense">支出（固定帳單）</option>
@@ -329,7 +332,7 @@
               inputmode="decimal"
               name="recurring_amount"
               placeholder="固定金額（例：26500）"
-              class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#131B2E] placeholder:text-slate-400 dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:placeholder:text-slate-500"
             />
           </div>
 
@@ -339,12 +342,12 @@
               name="recurring_name"
               maxlength="120"
               placeholder="項目名稱（例：每月發薪）"
-              class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] placeholder:text-slate-400 dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50 dark:placeholder:text-slate-500"
             />
             <select
               name="recurring_category_id"
               data-role="recurring-category-select"
-              class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50"
             >
               {% for cat in income_categories %}
               <option value="{{ cat.id }}" data-tx-type="income">{{ cat.name }}（收入）</option>
@@ -359,7 +362,7 @@
             <select
               name="recurring_frequency"
               onchange="syncRecurringFrequencyFields(this.closest('[data-role=recurring-schedule-form]'))"
-              class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50"
             >
               {% for freq in recurring_frequencies %}
               <option value="{{ freq.value }}">{{ recurring_frequency_labels[freq] }}</option>
@@ -369,14 +372,14 @@
               type="date"
               name="recurring_start_on"
               value="{{ today_iso }}"
-              class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50"
             />
           </div>
 
           <div data-role="dom-field">
             <select
               name="recurring_day_of_month"
-              class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              class="w-full rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50"
             >
               {% for d in range(1, 32) %}
               <option value="{{ d }}">每月 {{ d }} 號{% if d >= 29 %}（月底自動調整）{% endif %}</option>
@@ -388,7 +391,7 @@
             <select
               name="recurring_nth_weekday"
               data-role="nth-field"
-              class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50"
             >
               {% for val, label in nth_options %}
               <option value="{{ val }}">{{ label }}</option>
@@ -396,7 +399,7 @@
             </select>
             <select
               name="recurring_weekday"
-              class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              class="rounded-lg border border-[#D1D9E6]/80 bg-white px-2.5 py-1.5 text-xs text-[#131B2E] dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-50"
             >
               {% for val, label in weekday_options %}
               <option value="{{ val }}">{{ label }}</option>
@@ -408,7 +411,7 @@
 
       <button
         type="submit"
-        class="w-full rounded-xl bg-emerald-500 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600"
+        class="w-full rounded-xl bg-gradient-to-r from-[#1E1B4B] to-[#065F46] py-2.5 text-xs font-semibold text-white shadow-sm transition hover:opacity-95 active:scale-[0.99] dark:from-emerald-500 dark:to-teal-500 dark:text-[#0B0F14]"
       >
         建立帳戶
       </button>
@@ -450,23 +453,23 @@
 
   <!-- Archived Accounts -->
   {% if archived_accounts %}
-  <details class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-    <summary class="cursor-pointer text-xs font-semibold text-slate-600">
-      已封存帳戶（{{ archived_accounts | length }}）
+  <details class="rounded-2xl border border-[#D1D9E6]/60 bg-white p-4 shadow-sm dark:border-[#1F2937] dark:bg-[#131922] dark:shadow-none">
+    <summary class="cursor-pointer text-xs font-semibold text-[#4B5563] hover:text-[#131B2E] dark:text-slate-300 dark:hover:text-slate-50">
+      已封存帳戶（<span class="tabular-nums">{{ archived_accounts | length }}</span>）
     </summary>
-    <ul class="mt-3 divide-y divide-slate-100">
+    <ul class="mt-3 divide-y divide-slate-100 dark:divide-[#1F2937]">
       {% for acct in archived_accounts %}
       <li class="flex items-center justify-between py-2 text-xs">
         <div>
-          <span class="font-medium text-slate-600">{{ acct.name }}</span>
-          <span class="ml-1 text-slate-400">({{ account_type_labels[acct.account_type] }})</span>
+          <span class="font-medium text-[#131B2E] dark:text-slate-200">{{ acct.name }}</span>
+          <span class="ml-1 text-[#4B5563] dark:text-slate-400">({{ account_type_labels[acct.account_type] }})</span>
         </div>
         <button
           type="button"
           hx-post="/accounts/{{ acct.id }}/unarchive"
           hx-target="#accounts-panel"
           hx-swap="outerHTML"
-          class="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+          class="rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-400 dark:hover:bg-emerald-500/25"
         >
           恢復
         </button>
