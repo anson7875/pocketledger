@@ -204,3 +204,91 @@ def test_parse_gross_minus_discount_reconciliation_when_net_label_missing() -> N
 
     assert parsed.total_amount == Decimal("221.00")
     assert len(parsed.items) == 2
+
+
+def test_parse_multiline_wrapped_items_compact_date_and_member_pii_masking() -> None:
+    sample = [
+        "萬寧 mannings",
+        "九龍某商場1樓108號舖 電話:",
+        "23456789",
+        "使立消喉糖特強鎮痛殺菌",
+        "配方  49.00",
+        "DARLIE全亮白星耀日本晚",
+        "櫻牙膏  42.90",
+        "萬寧GUARDIAN女裝旅行棉",
+        "內褲大碼  1  19.50",
+        "ACNES樂膚潔抗菌痘痘貼  2  83.60",
+        "精選護膚/彩妝產品買2件75",
+        "折  -20.90",
+        "---",
+        "總金額  195.00",
+        "促銷優惠總金額  -20.90",
+        "實際應付金額  174.10",
+        "抹零  0.00",
+        "Co-brand  174.10",
+        "************0000",
+        "06122026/18:36/236/061/0540/100236061",
+        "yuu ID:900000000000",
+        "萬寧會員:MN0001234567",
+    ]
+    parsed = parse_receipt_text(sample)
+
+    assert parsed.merchant == "萬寧 Mannings"
+    assert parsed.occurred_on == date(2026, 12, 6)
+    assert parsed.total_amount == Decimal("174.10")
+    assert len(parsed.items) == 4
+
+    assert parsed.items[0].description == "使立消喉糖特強鎮痛殺菌配方"
+    assert parsed.items[0].quantity == 1
+    assert parsed.items[0].amount == Decimal("49.00")
+
+    assert parsed.items[1].description == "DARLIE全亮白星耀日本晚櫻牙膏"
+    assert parsed.items[1].quantity == 1
+    assert parsed.items[1].amount == Decimal("42.90")
+
+    assert parsed.items[2].description == "萬寧GUARDIAN女裝旅行棉內褲大碼"
+    assert parsed.items[2].quantity == 1
+    assert parsed.items[2].amount == Decimal("19.50")
+
+    assert parsed.items[3].description == "ACNES樂膚潔抗菌痘痘貼"
+    assert parsed.items[3].quantity == 2
+    assert parsed.items[3].amount == Decimal("83.60")
+
+    # Store address, phone, member ID, and negative promo text must never leak
+    assert "23456789" not in parsed.masked_text
+    assert "MN0001234567" not in parsed.masked_text
+    all_desc = " ".join(item.description for item in parsed.items)
+    for unwanted in ("商場", "23456789", "護膚", "折"):
+        assert unwanted not in all_desc
+
+
+def test_parse_wrapped_price_or_qty_only_lines_and_english_spacing() -> None:
+    sample = [
+        "7-ELEVEN",
+        "維他檸檬茶六包裝",
+        "HK$ 28.50",
+        "特濃咖啡大杯裝",
+        "x2  48.00",
+        "日式飯糰三文魚",
+        "1  16.00",
+        "COCA COLA ZERO",
+        "SUGAR 330ML  15.00",
+        "TOTAL  107.50",
+    ]
+    parsed = parse_receipt_text(sample)
+
+    assert parsed.merchant == "7-Eleven"
+    assert parsed.total_amount == Decimal("107.50")
+    assert len(parsed.items) == 4
+    assert parsed.items[0].description == "維他檸檬茶六包裝"
+    assert parsed.items[0].quantity == 1
+    assert parsed.items[0].amount == Decimal("28.50")
+    assert parsed.items[1].description == "特濃咖啡大杯裝"
+    assert parsed.items[1].quantity == 2
+    assert parsed.items[1].amount == Decimal("48.00")
+    assert parsed.items[2].description == "日式飯糰三文魚"
+    assert parsed.items[2].quantity == 1
+    assert parsed.items[2].amount == Decimal("16.00")
+    assert parsed.items[3].description == "COCA COLA ZERO SUGAR 330ML"
+    assert parsed.items[3].quantity == 1
+    assert parsed.items[3].amount == Decimal("15.00")
