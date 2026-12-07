@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "quantize_cases": [
+    {
+      "input": "0",
+      "input_type": "str",
+      "expected": "0.00"
+    },
+    {
+      "input": "0.005",
+      "input_type": "str",
+      "expected": "0.01"
+    },
+    {
+      "input": "-0.005",
+      "input_type": "str",
+      "expected": "-0.01"
+    },
+    {
+      "input": "1.005",
+      "input_type": "str",
+      "expected": "1.01"
+    },
+    {
+      "input": "-1.005",
+      "input_type": "str",
+      "expected": "-1.01"
+    },
+    {
+      "input": "2.345",
+      "input_type": "str",
+      "expected": "2.35"
+    },
+    {
+      "input": "-2.345",
+      "input_type": "str",
+      "expected": "-2.35"
+    },
+    {
+      "input": "1234567.89",
+      "input_type": "str",
+      "expected": "1234567.89"
+    },
+    {
+      "input": "-9876.50",
+      "input_type": "str",
+      "expected": "-9876.50"
+    },
+    {
+      "input": " 42 ",
+      "input_type": "str",
+      "expected": "42.00"
+    },
+    {
+      "input": 100,
+      "input_type": "int",
+      "expected": "100.00"
+    }
+  ],
+  "format_cases": [
+    {
+      "amount": "0",
+      "currency": "HKD",
+      "expected": "HK$ 0.00"
+    },
+    {
+      "amount": "1234.56",
+      "currency": "HKD",
+      "expected": "HK$ 1,234.56"
+    },
+    {
+      "amount": "-12.34",
+      "currency": "HKD",
+      "expected": "-HK$ 12.34"
+    },
+    {
+      "amount": "1234567.89",
+      "currency": "USD",
+      "expected": "USD 1,234,567.89"
+    },
+    {
+      "amount": "-9876.5",
+      "currency": "JPY",
+      "expected": "-JPY 9,876.50"
+    },
+    {
+      "amount": "42",
+      "currency": "hkd",
+      "expected": "HK$ 42.00"
+    }
+  ],
+  "invalid_inputs": [
+    "",
+    "abc",
+    "NaN",
+    "Infinity"
+  ]
+}
