@@ -2,15 +2,25 @@
 
 import re
 from datetime import date
+from typing import Self
 
+import pytest
 from fastapi.testclient import TestClient
 
 EXTERNAL_URL_RE = re.compile(r"""https?://""", re.IGNORECASE)
 
 
+class _FixedDate(date):
+    @classmethod
+    def today(cls) -> Self:
+        return cls(2026, 12, 1)
+
+
 def test_recurring_rules_api_catchup_idempotency_pause_delete_and_backup(
     client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr("pocketledger.services.recurring.date", _FixedDate)
     bank = client.post(
         "/api/v1/accounts",
         json={

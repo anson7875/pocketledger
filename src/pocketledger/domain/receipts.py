@@ -210,6 +210,14 @@ _PHONE_CONTEXT_LINE_RE = re.compile(
     r"(?im)^([^\r\n]*?(?:TEL|PHONE|MOBILE|CONTACT|[電电][話话]|手[提機机]|[聯联][絡络]|MEMBER|[會会][員员]|YUU|MONEYBACK|易[賞赏][錢钱])[^\r\n]*?)"
     r"(?<!\d)([2356789]\d{3}[ -]?\d{4})(?!\.\d)(?!\d)"
 )
+_PHONE_NEXT_LINE_RE = re.compile(
+    r"(?im)^([^\r\n]*?(?:TEL|PHONE|MOBILE|CONTACT|[電电][話话])[^\r\n]*?[:：]?\s*\n\s*)"
+    r"([2356789]\d{3}[ -]?\d{4})(?!\.\d)(?!\d)"
+)
+_MEMBER_ID_RE = re.compile(
+    r"(?im)^([^\r\n]*?(?:MEMBER(?:\s*(?:ID|NO\.?))?|[會会][員员](?:編號|编号|號碼|号码|ID)?)\s*[:：#]\s*)"
+    r"([A-Z]{0,4}\d{6,16})(?!\d)"
+)
 
 _REF_NO_RE = re.compile(
     r"(?im)(?:RECEIPT\s*NO\.?|INV(?:OICE)?\s*NO\.?|REF(?:ERENCE)?\s*(?:NO\.?)?|"
@@ -222,6 +230,9 @@ _DATE_DMY4_RE = re.compile(
     r"(?<!\d)(0?[1-9]|[12]\d|3[01])[-/.](0?[1-9]|1[0-2])[-/.](20\d{2})(?!\d)"
 )
 _DATE_DMY2_RE = re.compile(r"(?<!\d)(0?[1-9]|[12]\d|3[01])[-/.](0?[1-9]|1[0-2])[-/.](\d{2})(?!\d)")
+_DATE_DMY_COMPACT_RE = re.compile(
+    r"(?<!\d)(0[1-9]|[12]\d|3[01])(0[1-9]|1[0-2])(20\d{2})(?=[/\sT]|$)"
+)
 
 _STRICT_PRICE_RE = re.compile(
     r"(?:(?:HK\$|HKD|\$)\s*(-?\d{1,6}(?:,\d{3})*(?:\.\d{1,2})?)|(-?\d{1,6}(?:,\d{3})*\.\d{1,2}))\s*$"
@@ -230,6 +241,13 @@ _LOOSE_TOTAL_PRICE_RE = re.compile(r"(?:HK\$|HKD|\$)?\s*(-?\d{1,5}(?:,\d{3})*(?:
 _QTY_PREFIX_RE = re.compile(r"^\s*(?:(\d{1,2})\s*[xX×*]\s+|[xX×](\d{1,2})\s+)")
 _QTY_SUFFIX_RE = re.compile(r"\s+[xX×](\d{1,2})\s*$")
 _QTY_COLUMN_RE = re.compile(r"\s{2,}(\d{1,2})\s*$")
+_STANDALONE_QTY_RE = re.compile(r"^(?:(\d{1,2})|[xX×*]\s*(\d{1,2})|(\d{1,2})\s*[xX×*])$")
+_PURE_NUMBER_OR_PUNCT_RE = re.compile(r"^[\d\s\-/:.#*()+=]+$")
+_ADDRESS_LINE_RE = re.compile(
+    r"(?i)(?:號[舖鋪]|号铺|商[場场]|廣[場场]|广场|大[廈厦]|工業大廈|地下|G/F|\b\d+/F\b|"
+    r"\bSHOP\s*[A-Z0-9]|\bUNIT\s*[A-Z0-9]|\bFLOOR\b|\bPLAZA\b|\bMALL\b|\bROAD\b|"
+    r"\bSTREET\b|\bESTATE\b|\d+\s*[樓楼]\s*\d+)"
+)
 _DECORATIVE_LINE_RE = re.compile(r"^[\s\-_=*~·•.+#/\\|]+$")
 
 
@@ -277,7 +295,9 @@ def mask_receipt_pii(text: str) -> str:
     masked = _FULL_CARD_RE.sub("****", masked)
     masked = _MASKED_CARD_RE.sub("****", masked)
     masked = _OCTOPUS_ID_RE.sub(r"\1****", masked)
+    masked = _MEMBER_ID_RE.sub(r"\1****", masked)
     masked = _HK_INTL_PHONE_RE.sub("****", masked)
+    masked = _PHONE_NEXT_LINE_RE.sub(r"\1****", masked)
     # Apply phone line rule twice in case a single line includes two phone numbers
     for _ in range(2):
         masked = _PHONE_CONTEXT_LINE_RE.sub(r"\1****", masked)
@@ -309,14 +329,14 @@ def compute_receipt_fingerprint(
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _detect_merchant(lines: Sequence[str]) -> str | None:
+def _detect_merchant_with_index(lines: Sequence[str]) -> tuple[str | None, int | None]:
     upper_lines = [line.upper() for line in lines[:8]]
     for canonical, keywords in _MERCHANT_ALIASES:
-        for line_upper in upper_lines:
+        for idx, line_upper in enumerate(upper_lines):
             if any(kw in line_upper for kw in keywords):
-                return canonical
+                return canonical, idx
 
-    for line in lines[:5]:
+    for idx, line in enumerate(lines[:5]):
         upper = line.upper()
         if _DECORATIVE_LINE_RE.match(line):
             continue
@@ -325,8 +345,13 @@ def _detect_merchant(lines: Sequence[str]) -> str | None:
         if _STRICT_PRICE_RE.search(line):
             continue
         if len(line) >= 2:
-            return line[:80]
-    return None
+            return line[:80], idx
+    return None, None
+
+
+def _detect_merchant(lines: Sequence[str]) -> str | None:
+    merchant, _ = _detect_merchant_with_index(lines)
+    return merchant
 
 
 def _extract_date(lines: Sequence[str]) -> date | None:
@@ -349,6 +374,11 @@ def _extract_date(lines: Sequence[str]) -> date | None:
         for match in _DATE_DMY2_RE.finditer(line):
             try:
                 return date(2000 + int(match.group(3)), int(match.group(2)), int(match.group(1)))
+            except ValueError:
+                continue
+        for match in _DATE_DMY_COMPACT_RE.finditer(line):
+            try:
+                return date(int(match.group(3)), int(match.group(2)), int(match.group(1)))
             except ValueError:
                 continue
     return None
@@ -478,52 +508,118 @@ def _extract_total_and_boundary(
     return None, len(lines)
 
 
-def _extract_items(lines: Sequence[str], boundary_idx: int) -> tuple[ReceiptLineItem, ...]:
+def _is_non_item_continuation_line(line: str) -> bool:
+    if "****" in line:
+        return True
+    if _PURE_NUMBER_OR_PUNCT_RE.match(line):
+        return True
+    if _ADDRESS_LINE_RE.search(line):
+        return True
+    if _REF_NO_RE.search(line):
+        return True
+    return any(
+        pattern.search(line)
+        for pattern in (
+            _DATE_CJK_RE,
+            _DATE_YMD_RE,
+            _DATE_DMY4_RE,
+            _DATE_DMY2_RE,
+            _DATE_DMY_COMPACT_RE,
+        )
+    )
+
+
+def _join_wrapped_desc(parts: Sequence[str]) -> str:
+    merged = ""
+    for raw_part in parts:
+        part = raw_part.strip()
+        if not part:
+            continue
+        if not merged:
+            merged = part
+        elif (
+            merged[-1].isascii()
+            and merged[-1].isalnum()
+            and part[0].isascii()
+            and part[0].isalnum()
+        ):
+            merged = f"{merged} {part}"
+        else:
+            merged = f"{merged}{part}"
+    return merged
+
+
+def _extract_items(
+    lines: Sequence[str],
+    boundary_idx: int,
+    *,
+    merchant_line_idx: int | None = None,
+) -> tuple[ReceiptLineItem, ...]:
     items: list[ReceiptLineItem] = []
+    pending_desc_parts: list[str] = []
     excluded_keywords = (
         *_NON_TOTAL_EXCLUSIONS,
         *_TOTAL_KEYWORDS,
         *_SUBTOTAL_KEYWORDS,
         *_SUMMARY_ONLY_KEYWORDS,
     )
-    for line in lines[:boundary_idx]:
+    for idx, line in enumerate(lines[:boundary_idx]):
         upper = line.upper()
-        if _DECORATIVE_LINE_RE.match(line):
-            continue
-        if _contains_any(upper, excluded_keywords):
-            continue
-        if _contains_any(upper, _HEADER_SKIP_KEYWORDS):
+        if (
+            idx == merchant_line_idx
+            or _DECORATIVE_LINE_RE.match(line)
+            or _contains_any(upper, excluded_keywords)
+            or _contains_any(upper, _HEADER_SKIP_KEYWORDS)
+        ):
+            pending_desc_parts.clear()
             continue
 
         parsed = _parse_trailing_amount(line, allow_loose_integer=False)
         if parsed is None:
+            if _is_non_item_continuation_line(line):
+                pending_desc_parts.clear()
+                continue
+            chunk = re.sub(r"\s+", " ", line).strip(" -*·:")
+            if chunk:
+                pending_desc_parts.append(chunk)
+                pending_desc_parts = pending_desc_parts[-2:]
             continue
+
+        prefix_parts = list(pending_desc_parts)
+        pending_desc_parts.clear()
         amount, raw_desc = parsed
-        if amount <= ZERO or not raw_desc:
+        if amount <= ZERO or (not raw_desc and not prefix_parts):
             continue
 
         qty = 1
         desc = raw_desc
-        prefix_match = _QTY_PREFIX_RE.match(desc)
-        if prefix_match:
-            qty_raw = prefix_match.group(1) or prefix_match.group(2)
+        standalone_qty = _STANDALONE_QTY_RE.match(desc) if (prefix_parts and desc) else None
+        if standalone_qty:
+            qty_raw = standalone_qty.group(1) or standalone_qty.group(2) or standalone_qty.group(3)
             qty = max(1, int(qty_raw))
-            desc = desc[prefix_match.end() :].strip()
+            desc = ""
         else:
-            suffix_match = _QTY_SUFFIX_RE.search(desc)
-            if suffix_match:
-                qty = max(1, int(suffix_match.group(1)))
-                desc = desc[: suffix_match.start()].strip()
+            prefix_match = _QTY_PREFIX_RE.match(desc)
+            if prefix_match:
+                qty_raw = prefix_match.group(1) or prefix_match.group(2)
+                qty = max(1, int(qty_raw))
+                desc = desc[prefix_match.end() :].strip()
             else:
-                col_match = _QTY_COLUMN_RE.search(desc)
-                if col_match:
-                    qty = max(1, int(col_match.group(1)))
-                    desc = desc[: col_match.start()].strip()
+                suffix_match = _QTY_SUFFIX_RE.search(desc)
+                if suffix_match:
+                    qty = max(1, int(suffix_match.group(1)))
+                    desc = desc[: suffix_match.start()].strip()
+                else:
+                    col_match = _QTY_COLUMN_RE.search(desc)
+                    if col_match:
+                        qty = max(1, int(col_match.group(1)))
+                        desc = desc[: col_match.start()].strip()
 
-        desc = re.sub(r"\s+", " ", desc).strip(" -*·:")
-        if not desc or desc == "****":
+        full_desc = _join_wrapped_desc([*prefix_parts, desc])
+        full_desc = re.sub(r"\s+", " ", full_desc).strip(" -*·:")
+        if not full_desc or full_desc == "****":
             continue
-        items.append(ReceiptLineItem(description=desc[:100], amount=amount, quantity=qty))
+        items.append(ReceiptLineItem(description=full_desc[:100], amount=amount, quantity=qty))
     return tuple(items)
 
 
@@ -566,11 +662,11 @@ def parse_receipt_text(
             suggested_note="掃描收據支出",
         )
 
-    merchant = _detect_merchant(lines)
+    merchant, merchant_line_idx = _detect_merchant_with_index(lines)
     occurred_on = _extract_date(lines)
     reference_no = _extract_reference_no(lines)
     total_amount, boundary_idx = _extract_total_and_boundary(lines)
-    items = _extract_items(lines, boundary_idx)
+    items = _extract_items(lines, boundary_idx, merchant_line_idx=merchant_line_idx)
 
     if total_amount is None and items:
         total_amount = quantize_money(sum((item.amount for item in items), start=ZERO))
