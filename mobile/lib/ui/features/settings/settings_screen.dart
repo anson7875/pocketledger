@@ -9,6 +9,7 @@ import '../../../domain/fx.dart';
 import '../../../providers/app_providers.dart';
 import '../../widgets/bento_shared.dart';
 import '../fx/fx_calculator_screen.dart';
+import 'merchant_rules_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -161,6 +162,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ],
               ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.auto_awesome_outlined),
+              title: const Text(
+                '商戶自動分類規則',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              ),
+              subtitle: const Text('管理收據掃描時的商戶關鍵字對應分類'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const MerchantRulesScreen(),
+                  ),
+                );
+              },
             ),
           ),
           const SizedBox(height: 14),

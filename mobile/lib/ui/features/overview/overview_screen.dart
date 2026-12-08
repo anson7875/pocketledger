@@ -8,6 +8,7 @@ import '../../../services/overview_service.dart';
 import '../../theme/bento_theme.dart';
 import '../../widgets/bento_shared.dart';
 import '../quick_entry/quick_entry_sheet.dart';
+import '../receipts/receipt_scan_screen.dart';
 
 class OverviewScreen extends ConsumerWidget {
   const OverviewScreen({super.key});
@@ -321,12 +322,15 @@ class _OverviewBody extends ConsumerWidget {
             const SizedBox(width: 10),
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () => showAppSnackBar(
-                  context,
-                  '離線收據掃描 OCR 將於 M3 里程碑上線',
-                ),
+                onPressed: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ReceiptScanScreen(),
+                    ),
+                  );
+                },
                 icon: const Icon(Icons.document_scanner_outlined, size: 18),
-                label: const Text('掃描收據 (M3)'),
+                label: const Text('掃描收據'),
               ),
             ),
           ],

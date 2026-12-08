@@ -13,6 +13,7 @@ import '../../../services/quick_entry_service.dart';
 import '../../../services/transactions_service.dart';
 import '../../theme/bento_theme.dart';
 import '../../widgets/bento_shared.dart';
+import '../receipts/receipt_scan_screen.dart';
 
 Future<void> showQuickEntrySheet(
   BuildContext context, {
@@ -280,15 +281,33 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                   ),
                 ),
                 if (!_isEditing)
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('快捷輸入')),
-                      ButtonSegment(value: true, label: Text('完整表單')),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: '掃描收據',
+                        onPressed: () async {
+                          final nav = Navigator.of(context);
+                          nav.pop();
+                          await nav.push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const ReceiptScanScreen(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.document_scanner_outlined),
+                      ),
+                      SegmentedButton<bool>(
+                        segments: const [
+                          ButtonSegment(value: false, label: Text('快捷')),
+                          ButtonSegment(value: true, label: Text('表單')),
+                        ],
+                        selected: {_isFullForm},
+                        onSelectionChanged: (sel) {
+                          setState(() => _isFullForm = sel.first);
+                        },
+                      ),
                     ],
-                    selected: {_isFullForm},
-                    onSelectionChanged: (sel) {
-                      setState(() => _isFullForm = sel.first);
-                    },
                   ),
               ],
             ),

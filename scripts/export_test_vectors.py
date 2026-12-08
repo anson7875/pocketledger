@@ -330,6 +330,194 @@ def build_fx_vectors() -> dict[str, object]:
     }
 
 
+def build_ocr_grouping_vectors() -> dict[str, object]:
+    """Generate golden test vectors for spatial OCR box line-grouping."""
+    _ensure_src_on_path()
+    from pocketledger.ocr.base import OcrBox
+    from pocketledger.ocr.rapid_engine import group_ocr_boxes_into_lines
+
+    scenarios: list[tuple[str, list[OcrBox]]] = [
+        ("empty", []),
+        (
+            "two_column_with_gap_and_low_score",
+            [
+                OcrBox("WELLCOME", 40.0, 30.0, 22.0, 0.98, x_right=200.0),
+                OcrBox("LOW_NOISE", 40.0, 50.0, 18.0, 0.20, x_right=150.0),
+                OcrBox("FUJI APPLE", 40.0, 70.0, 20.0, 0.95, x_right=210.0),
+                OcrBox("25.00", 420.0, 72.0, 20.0, 0.97, x_right=500.0),
+                OcrBox("FRESH MILK", 40.0, 102.0, 20.0, 0.94, x_right=210.0),
+                OcrBox("32.50", 420.0, 101.0, 20.0, 0.96, x_right=500.0),
+                OcrBox("TOTAL", 40.0, 180.0, 22.0, 0.99, x_right=160.0),
+                OcrBox("57.50", 420.0, 181.0, 22.0, 0.99, x_right=500.0),
+            ],
+        ),
+        (
+            "overlapping_columns_do_not_merge",
+            [
+                OcrBox("ITEM A", 40.0, 100.0, 20.0, 0.95, x_right=240.0),
+                OcrBox("ITEM B", 50.0, 108.0, 20.0, 0.95, x_right=250.0),
+            ],
+        ),
+    ]
+
+    cases: list[dict[str, object]] = []
+    for name, boxes in scenarios:
+        cases.append(
+            {
+                "name": name,
+                "boxes": [
+                    {
+                        "text": b.text,
+                        "x_left": b.x_left,
+                        "y_center": b.y_center,
+                        "height": b.height,
+                        "score": b.score,
+                        "x_right": b.x_right,
+                    }
+                    for b in boxes
+                ],
+                "expected": group_ocr_boxes_into_lines(boxes),
+            }
+        )
+
+    return {"schema_version": 1, "cases": cases}
+
+
+def build_receipts_vectors() -> dict[str, object]:
+    """Generate golden test vectors for HK receipt parsing, PII masking, and fingerprints."""
+    _ensure_src_on_path()
+    from pocketledger.domain.receipts import mask_receipt_pii, parse_receipt_text
+
+    pii_samples = [
+        "VISA **** **** **** 1234\nAUTH CODE: AB9876\nCARDHOLDER: CHAN TAI MAN",
+        "八達通 Octopus: 12345678(9)\n餘額: $125.40",
+        "TEL: 2345 6789  MOBILE: 9123-4567\n+852 6123 4567",
+        "電話:\n9876 5432\n會員編號: MB12345678",
+        "ＷＥＬＬＣＯＭＥ\n電話：２３４５－６７８９\n卡號 4111 2222 3333 4444",
+    ]
+    pii_cases = [{"input": s, "expected": mask_receipt_pii(s)} for s in pii_samples]
+
+    receipt_samples: list[tuple[str, str | list[str]]] = [
+        (
+            "wellcome_multiline_and_discount",
+            [
+                "ＷＥＬＬＣＯＭＥ　ＳＵＰＥＲＭＡＲＫＥＴ",
+                "SHOP 12 G/F PLAZA",
+                "2026年12月08日",
+                "INV NO: W-998812",
+                "維他檸檬茶 250ML",
+                "6包裝  25.00",
+                "JAPANESE",
+                "STRAWBERRY  48.50",
+                "2x 日清合味道杯麵  24.00",
+                "鮮奶 1L  x2  36.00",
+                "--------------------------------",
+                "TOTAL  133.50",
+                "促銷優惠  -13.50",
+                "實際應付金額  120.00",
+                "八達通 87654321(0)  120.00",
+                "TEL: 2123 4567",
+            ],
+        ),
+        (
+            "parknshop_dmy4_and_qty_column",
+            "\n".join(
+                [
+                    "PARKnSHOP TASTE",
+                    "Date: 08/12/2026",
+                    "Receipt No. PNS-4412",
+                    "Organic Eggs   2    $34.00",
+                    "Sourdough Bread    $28.50",
+                    "SUBTOTAL   $62.50",
+                    "GRAND TOTAL   $62.50",
+                    "VISA **** 5678",
+                ]
+            ),
+        ),
+        (
+            "seven_eleven_dmy2_and_standalone_qty",
+            [
+                "7-ELEVEN",
+                "08/12/26",
+                "REF: 7E-102",
+                "熱豆漿",
+                "x2  18.00",
+                "FISH BALL  14.00",
+                "TOTAL  32.00",
+            ],
+        ),
+        (
+            "compact_date_fallback_sum",
+            [
+                "大家樂",
+                "08122026",
+                "焗豬扒飯  58.00",
+                "凍奶茶  6.00",
+            ],
+        ),
+        (
+            "ticket_header_glued_timestamp_and_unit_price",
+            [
+                "#00",
+                "23456789",
+                "手搖茶飲店",
+                "Opened:  2026-06-1617:37:37",
+                "1X  鮮芋牛奶西米露  @26.0  26.0",
+                "Sub Total:  $26",
+                "Total:  $26",
+            ],
+        ),
+        (
+            "divider_garbled_total_with_payment_footer",
+            [
+                "大快活 Fairwood",
+                "京都肉排飯+灼菜 ×1",
+                "58.0",
+                "美極野菌雞飯+菜 x 1  60.0",
+                "---",
+                "然十  118.0",
+                "八達通  87654321  118.0",
+                "八達通餘額:  18.5",
+            ],
+        ),
+        ("empty_text", "   \n  "),
+    ]
+
+    receipt_cases: list[dict[str, object]] = []
+    for name, raw in receipt_samples:
+        parsed = parse_receipt_text(raw, currency="HKD")
+        receipt_cases.append(
+            {
+                "name": name,
+                "raw": raw,
+                "merchant": parsed.merchant,
+                "occurred_on": parsed.occurred_on.isoformat() if parsed.occurred_on else None,
+                "total_amount": str(parsed.total_amount)
+                if parsed.total_amount is not None
+                else None,
+                "currency": parsed.currency,
+                "reference_no": parsed.reference_no,
+                "masked_text": parsed.masked_text,
+                "fingerprint": parsed.fingerprint,
+                "suggested_note": parsed.suggested_note,
+                "items": [
+                    {
+                        "description": item.description,
+                        "amount": str(item.amount),
+                        "quantity": item.quantity,
+                    }
+                    for item in parsed.items
+                ],
+            }
+        )
+
+    return {
+        "schema_version": 1,
+        "pii_cases": pii_cases,
+        "receipt_cases": receipt_cases,
+    }
+
+
 def main() -> None:
     """Write all golden test vector JSON files."""
     VECTORS_DIR.mkdir(parents=True, exist_ok=True)
@@ -339,6 +527,8 @@ def main() -> None:
         "overview.json": build_overview_vectors(),
         "quick_entry.json": build_quick_entry_vectors(),
         "fx.json": build_fx_vectors(),
+        "ocr_grouping.json": build_ocr_grouping_vectors(),
+        "receipts.json": build_receipts_vectors(),
     }
     for filename, data in outputs.items():
         target = VECTORS_DIR / filename

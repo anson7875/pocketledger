@@ -5,11 +5,14 @@ import '../data/db/database.dart';
 import '../data/fx_api/fx_fetchers.dart';
 import '../domain/enums.dart';
 import '../domain/overview.dart';
+import '../platform/ocr/offline_ocr_channel.dart';
 import '../services/accounts_service.dart';
 import '../services/categories_service.dart';
 import '../services/fx_service.dart';
+import '../services/merchant_rules_service.dart';
 import '../services/overview_service.dart';
 import '../services/quick_entry_service.dart';
+import '../services/receipts_service.dart';
 import '../services/settings_service.dart';
 import '../services/transactions_service.dart';
 
@@ -61,6 +64,22 @@ final quickEntryServiceProvider = Provider<QuickEntryService>((ref) {
 
 final settingsServiceProvider = Provider<SettingsService>((ref) {
   return SettingsService(ref.watch(databaseProvider));
+});
+
+final merchantRulesServiceProvider = Provider<MerchantRulesService>((ref) {
+  return MerchantRulesService(ref.watch(databaseProvider));
+});
+
+final receiptsServiceProvider = Provider<ReceiptsService>((ref) {
+  return ReceiptsService(
+    ref.watch(databaseProvider),
+    ref.watch(merchantRulesServiceProvider),
+    ref.watch(transactionsServiceProvider),
+  );
+});
+
+final offlineOcrScannerProvider = Provider<OfflineOcrScanner>((ref) {
+  return const MethodChannelOfflineOcrScanner();
 });
 
 /// Incremented whenever local SQLite data changes to refresh reactive providers.
@@ -183,6 +202,13 @@ final fxRatesListProvider = FutureProvider<List<ExchangeRateView>>((ref) async {
   return service.listLatestExchangeRates(toCurrency: baseCurrency);
 });
 
+final merchantRulesProvider =
+    FutureProvider<List<MerchantRuleView>>((ref) async {
+  ref.watch(ledgerRevisionProvider);
+  final service = ref.watch(merchantRulesServiceProvider);
+  return service.listMerchantRules();
+});
+
 /// Refresh FX rates if stale (or when [force] is true), safely falling back offline.
 Future<FxAutoRefreshResult> triggerFxRefresh(
   WidgetRef ref, {
@@ -208,6 +234,7 @@ Future<FxAutoRefreshResult> triggerFxRefresh(
 Future<void> bootstrapPocketLedger(ProviderContainer container) async {
   final settings = container.read(settingsServiceProvider);
   final categories = container.read(categoriesServiceProvider);
+  final merchantRules = container.read(merchantRulesServiceProvider);
   final fxService = container.read(fxServiceProvider);
   final accounts = container.read(accountsServiceProvider);
 
@@ -217,6 +244,7 @@ Future<void> bootstrapPocketLedger(ProviderContainer container) async {
   container.read(themeModeProvider.notifier).state = themeMode;
 
   await categories.seedDefaultCategories();
+  await merchantRules.seedDefaultMerchantRules();
   await fxService.seedDefaultExchangeRates(baseCurrency: currency);
   await accounts.seedStarterAccountIfEmpty(defaultCurrency: currency);
 }

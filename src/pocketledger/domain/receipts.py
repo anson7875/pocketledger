@@ -225,7 +225,9 @@ _REF_NO_RE = re.compile(
 )
 
 _DATE_CJK_RE = re.compile(r"(20\d{2})\s*年\s*(0?[1-9]|1[0-2])\s*月\s*(0?[1-9]|[12]\d|3[01])\s*日")
-_DATE_YMD_RE = re.compile(r"(?<!\d)(20\d{2})[-/.](0?[1-9]|1[0-2])[-/.](0?[1-9]|[12]\d|3[01])(?!\d)")
+_DATE_YMD_RE = re.compile(
+    r"(?<!\d)(20\d{2})[-/.](0?[1-9]|1[0-2])[-/.]([12]\d|3[01]|0?[1-9])(?:(?=\d{2}:\d{2})|(?!\d))"
+)
 _DATE_DMY4_RE = re.compile(
     r"(?<!\d)(0?[1-9]|[12]\d|3[01])[-/.](0?[1-9]|1[0-2])[-/.](20\d{2})(?!\d)"
 )
@@ -239,8 +241,9 @@ _STRICT_PRICE_RE = re.compile(
 )
 _LOOSE_TOTAL_PRICE_RE = re.compile(r"(?:HK\$|HKD|\$)?\s*(-?\d{1,5}(?:,\d{3})*(?:\.\d{1,2})?)\s*$")
 _QTY_PREFIX_RE = re.compile(r"^\s*(?:(\d{1,2})\s*[xX×*]\s+|[xX×](\d{1,2})\s+)")
-_QTY_SUFFIX_RE = re.compile(r"\s+[xX×](\d{1,2})\s*$")
+_QTY_SUFFIX_RE = re.compile(r"(?:\s+[xX×]\s*|\s*×\s*)(\d{1,2})\s*$")
 _QTY_COLUMN_RE = re.compile(r"\s{2,}(\d{1,2})\s*$")
+_UNIT_PRICE_SUFFIX_RE = re.compile(r"\s*@\s*(?:HK\$|HKD|\$)?\d{1,6}(?:,\d{3})*(?:\.\d{1,2})?\s*$")
 _STANDALONE_QTY_RE = re.compile(r"^(?:(\d{1,2})|[xX×*]\s*(\d{1,2})|(\d{1,2})\s*[xX×*])$")
 _PURE_NUMBER_OR_PUNCT_RE = re.compile(r"^[\d\s\-/:.#*()+=]+$")
 _ADDRESS_LINE_RE = re.compile(
@@ -249,6 +252,25 @@ _ADDRESS_LINE_RE = re.compile(
     r"\bSTREET\b|\bESTATE\b|\d+\s*[樓楼]\s*\d+)"
 )
 _DECORATIVE_LINE_RE = re.compile(r"^[\s\-_=*~·•.+#/\\|]+$")
+
+_PAYMENT_FOOTER_CJK: tuple[str, ...] = (
+    "八達通",
+    "現金",
+    "找續",
+    "找零",
+    "餘額",
+    "銀聯",
+    "支付寶",
+    "微信",
+    "轉數快",
+    "實收",
+    "實付",
+)
+_PAYMENT_FOOTER_ASCII_RE = re.compile(
+    r"(?i)(?:\bOCTOPUS\b|\bVISA\b|\bMASTERCARD\b|\bUNIONPAY\b|\bAMEX\b|\bPAYME\b|"
+    r"\bALIPAY\b|\bWECHAT\b|\bFPS\b|\bCASH\b|\bCHANGE(?:\s+DUE)?\b|"
+    r"\bRECEIVED\b|\bCO-BRAND\b|\bBALANCE\b)"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -338,7 +360,13 @@ def _detect_merchant_with_index(lines: Sequence[str]) -> tuple[str | None, int |
 
     for idx, line in enumerate(lines[:5]):
         upper = line.upper()
-        if _DECORATIVE_LINE_RE.match(line):
+        if (
+            "****" in line
+            or _DECORATIVE_LINE_RE.match(line)
+            or _PURE_NUMBER_OR_PUNCT_RE.match(line)
+        ):
+            continue
+        if _ADDRESS_LINE_RE.search(line):
             continue
         if _contains_any(upper, _HEADER_SKIP_KEYWORDS):
             continue
@@ -419,6 +447,36 @@ _CJK_SIMP_TO_TRAD_TABLE = str.maketrans(
 def _contains_any(upper_line: str, keywords: Sequence[str]) -> bool:
     normalized = upper_line.translate(_CJK_SIMP_TO_TRAD_TABLE)
     return any(kw in normalized or kw in upper_line for kw in keywords)
+
+
+def _is_payment_footer_line(line: str) -> bool:
+    return bool(
+        _contains_any(line.upper(), _PAYMENT_FOOTER_CJK) or _PAYMENT_FOOTER_ASCII_RE.search(line)
+    )
+
+
+def _find_first_payment_idx(lines: Sequence[str]) -> int | None:
+    seen_priced_line = False
+    for idx, line in enumerate(lines):
+        if seen_priced_line and _is_payment_footer_line(line):
+            return idx
+        parsed = _parse_trailing_amount(line, allow_loose_integer=False)
+        if parsed is not None and parsed[0] > ZERO:
+            seen_priced_line = True
+    return None
+
+
+def _extract_payment_amount(lines: Sequence[str], payment_idx: int | None) -> Decimal | None:
+    if payment_idx is None:
+        return None
+    parsed = _parse_trailing_amount(lines[payment_idx], allow_loose_integer=True)
+    if parsed is not None and parsed[0] > ZERO:
+        return parsed[0]
+    if payment_idx + 1 < len(lines):
+        next_parsed = _parse_trailing_amount(lines[payment_idx + 1], allow_loose_integer=False)
+        if next_parsed is not None and next_parsed[0] > ZERO and not next_parsed[1]:
+            return next_parsed[0]
+    return None
 
 
 def _find_total_by_keywords(
@@ -505,7 +563,62 @@ def _extract_total_and_boundary(
     if sub_match is not None:
         return sub_match[0], _resolve_summary_boundary(lines, sub_match[1])
 
-    return None, len(lines)
+    first_payment_idx = _find_first_payment_idx(lines)
+    search_end = first_payment_idx if first_payment_idx is not None else len(lines)
+    pay_amt = _extract_payment_amount(lines, first_payment_idx)
+
+    div_idx: int | None = None
+    for idx in range(search_end - 1, 0, -1):
+        if _DECORATIVE_LINE_RE.match(lines[idx]):
+            div_idx = idx
+            break
+
+    if div_idx is not None:
+        pre_pos: list[Decimal] = []
+        pre_all: list[Decimal] = []
+        for pre_line in lines[:div_idx]:
+            parsed_pre = _parse_trailing_amount(pre_line, allow_loose_integer=False)
+            if parsed_pre is not None:
+                pre_all.append(parsed_pre[0])
+                if parsed_pre[0] > ZERO:
+                    pre_pos.append(parsed_pre[0])
+
+        section = lines[div_idx + 1 : search_end]
+        sec_all: list[Decimal] = []
+        sec_pos: list[Decimal] = []
+        sec_neg: list[Decimal] = []
+        for sec_line in section:
+            parsed_sec = _parse_trailing_amount(sec_line, allow_loose_integer=False)
+            if parsed_sec is not None:
+                sec_all.append(parsed_sec[0])
+                if parsed_sec[0] > ZERO:
+                    sec_pos.append(parsed_sec[0])
+                elif parsed_sec[0] < ZERO:
+                    sec_neg.append(parsed_sec[0])
+
+        if pre_pos:
+            if first_payment_idx is not None and not sec_all:
+                return None, div_idx
+
+            pre_sum = quantize_money(sum(pre_pos, start=ZERO))
+            pre_net_sum = quantize_money(sum(pre_all, start=ZERO))
+
+            if len(sec_pos) == 1 and len(section) <= 4:
+                cand = sec_pos[0]
+                if (
+                    cand == pre_sum
+                    or (pre_net_sum > ZERO and cand == pre_net_sum)
+                    or (pay_amt is not None and cand == pay_amt)
+                ):
+                    return cand, div_idx
+            elif len(sec_pos) == 2 and sec_neg and len(section) <= 5:
+                gross, net = sec_pos[0], sec_pos[1]
+                if any(quantize_money(gross + d) == net for d in sec_neg) and (
+                    gross == pre_sum or pay_amt == net
+                ):
+                    return net, div_idx
+
+    return None, search_end
 
 
 def _is_non_item_continuation_line(line: str) -> bool:
@@ -592,7 +705,7 @@ def _extract_items(
             continue
 
         qty = 1
-        desc = raw_desc
+        desc = _UNIT_PRICE_SUFFIX_RE.sub("", raw_desc).strip()
         standalone_qty = _STANDALONE_QTY_RE.match(desc) if (prefix_parts and desc) else None
         if standalone_qty:
             qty_raw = standalone_qty.group(1) or standalone_qty.group(2) or standalone_qty.group(3)
@@ -667,6 +780,18 @@ def parse_receipt_text(
     reference_no = _extract_reference_no(lines)
     total_amount, boundary_idx = _extract_total_and_boundary(lines)
     items = _extract_items(lines, boundary_idx, merchant_line_idx=merchant_line_idx)
+
+    if total_amount is None and len(items) >= 2:
+        prev_sum = quantize_money(sum((item.amount for item in items[:-1]), start=ZERO))
+        last_item = items[-1]
+        first_payment_idx = _find_first_payment_idx(lines)
+        pay_amt = _extract_payment_amount(lines, first_payment_idx)
+        if last_item.amount == prev_sum and (
+            (pay_amt is not None and pay_amt == last_item.amount)
+            or (len(items) >= 3 and len(last_item.description) <= 4)
+        ):
+            total_amount = last_item.amount
+            items = items[:-1]
 
     if total_amount is None and items:
         total_amount = quantize_money(sum((item.amount for item in items), start=ZERO))
