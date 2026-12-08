@@ -266,6 +266,70 @@ def build_quick_entry_vectors() -> dict[str, object]:
     }
 
 
+def build_fx_vectors() -> dict[str, object]:
+    """Generate golden test vectors for FX rates, conversions, and cross-rate math."""
+    _ensure_src_on_path()
+    from pocketledger.domain.fx import (
+        DEFAULT_HKD_RATES,
+        convert_amount,
+        derive_cross_rate,
+        normalize_currency,
+        quantize_rate,
+    )
+
+    quantize_rate_inputs: list[str | int] = [
+        "1",
+        "7.78",
+        "0.0521235",
+        "0.0521234",
+        "149.615384615",
+        10,
+    ]
+    quantize_rate_cases = [
+        {"input": raw, "expected": str(quantize_rate(raw))} for raw in quantize_rate_inputs
+    ]
+
+    convert_inputs: list[tuple[str, str]] = [
+        ("100.00", "7.780000"),
+        ("1000.00", "0.052000"),
+        ("123.45", "0.128535"),
+        ("0.00", "9.850000"),
+    ]
+    convert_cases = [
+        {
+            "amount": amt,
+            "rate": rate,
+            "expected": str(convert_amount(Decimal(amt), Decimal(rate))),
+        }
+        for amt, rate in convert_inputs
+    ]
+
+    cross_rate_inputs: list[tuple[str, str]] = [
+        ("7.780000", "0.052000"),
+        ("0.052000", "7.780000"),
+        ("9.850000", "8.400000"),
+        ("1.080000", "0.240000"),
+    ]
+    cross_rate_cases = [
+        {
+            "from_to_base": f_rate,
+            "to_to_base": t_rate,
+            "expected": str(derive_cross_rate(Decimal(f_rate), Decimal(t_rate))),
+        }
+        for f_rate, t_rate in cross_rate_inputs
+    ]
+
+    return {
+        "schema_version": 1,
+        "default_hkd_rates": {k: str(v) for k, v in DEFAULT_HKD_RATES.items()},
+        "normalize_valid": [{"input": " hkd ", "expected": normalize_currency(" hkd ")}],
+        "normalize_invalid": ["", "HK", "HKDD", "HK1", "港幣A"],
+        "quantize_rate_cases": quantize_rate_cases,
+        "convert_cases": convert_cases,
+        "cross_rate_cases": cross_rate_cases,
+    }
+
+
 def main() -> None:
     """Write all golden test vector JSON files."""
     VECTORS_DIR.mkdir(parents=True, exist_ok=True)
@@ -274,6 +338,7 @@ def main() -> None:
         "balances.json": build_balances_vectors(),
         "overview.json": build_overview_vectors(),
         "quick_entry.json": build_quick_entry_vectors(),
+        "fx.json": build_fx_vectors(),
     }
     for filename, data in outputs.items():
         target = VECTORS_DIR / filename

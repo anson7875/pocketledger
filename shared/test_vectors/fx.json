@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "default_hkd_rates": {
+    "HKD": "1.000000",
+    "USD": "7.780000",
+    "JPY": "0.052000",
+    "CNY": "1.080000",
+    "TWD": "0.240000",
+    "GBP": "9.850000",
+    "EUR": "8.400000",
+    "SGD": "5.800000",
+    "AUD": "5.050000",
+    "CAD": "5.550000",
+    "KRW": "0.005600"
+  },
+  "normalize_valid": [
+    {
+      "input": " hkd ",
+      "expected": "HKD"
+    }
+  ],
+  "normalize_invalid": [
+    "",
+    "HK",
+    "HKDD",
+    "HK1",
+    "港幣A"
+  ],
+  "quantize_rate_cases": [
+    {
+      "input": "1",
+      "expected": "1.000000"
+    },
+    {
+      "input": "7.78",
+      "expected": "7.780000"
+    },
+    {
+      "input": "0.0521235",
+      "expected": "0.052124"
+    },
+    {
+      "input": "0.0521234",
+      "expected": "0.052123"
+    },
+    {
+      "input": "149.615384615",
+      "expected": "149.615385"
+    },
+    {
+      "input": 10,
+      "expected": "10.000000"
+    }
+  ],
+  "convert_cases": [
+    {
+      "amount": "100.00",
+      "rate": "7.780000",
+      "expected": "778.00"
+    },
+    {
+      "amount": "1000.00",
+      "rate": "0.052000",
+      "expected": "52.00"
+    },
+    {
+      "amount": "123.45",
+      "rate": "0.128535",
+      "expected": "15.87"
+    },
+    {
+      "amount": "0.00",
+      "rate": "9.850000",
+      "expected": "0.00"
+    }
+  ],
+  "cross_rate_cases": [
+    {
+      "from_to_base": "7.780000",
+      "to_to_base": "0.052000",
+      "expected": "149.615385"
+    },
+    {
+      "from_to_base": "0.052000",
+      "to_to_base": "7.780000",
+      "expected": "0.006684"
+    },
+    {
+      "from_to_base": "9.850000",
+      "to_to_base": "8.400000",
+      "expected": "1.172619"
+    },
+    {
+      "from_to_base": "1.080000",
+      "to_to_base": "0.240000",
+      "expected": "4.500000"
+    }
+  ]
+}

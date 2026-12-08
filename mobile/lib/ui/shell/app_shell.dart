@@ -3,12 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../providers/app_providers.dart';
 import '../features/accounts/accounts_screen.dart';
+import '../features/fx/fx_calculator_screen.dart';
 import '../features/overview/overview_screen.dart';
 import '../features/quick_entry/quick_entry_sheet.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/transactions/transactions_screen.dart';
 import '../theme/bento_theme.dart';
-import '../widgets/bento_shared.dart';
 
 class AppShell extends ConsumerWidget {
   const AppShell({super.key});
@@ -73,8 +73,13 @@ class AppShell extends ConsumerWidget {
                 ),
               ),
               visualDensity: VisualDensity.compact,
-              onPressed: () =>
-                  showAppSnackBar(context, '匯率計算機與即時匯率更新將於 M2 上線'),
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const FxCalculatorScreen(),
+                  ),
+                );
+              },
             ),
           ),
           IconButton(
@@ -92,11 +97,6 @@ class AppShell extends ConsumerWidget {
                   : Icons.dark_mode_outlined,
               size: 20,
             ),
-          ),
-          IconButton(
-            tooltip: '重新整理',
-            onPressed: () => bumpLedgerRevision(ref),
-            icon: const Icon(Icons.refresh_rounded, size: 20),
           ),
           IconButton(
             tooltip: '設定',

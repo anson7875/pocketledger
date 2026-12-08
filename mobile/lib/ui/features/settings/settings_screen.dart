@@ -1,12 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../data/db/converters.dart';
 import '../../../data/db/database.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/errors.dart';
 import '../../../domain/fx.dart';
 import '../../../providers/app_providers.dart';
 import '../../widgets/bento_shared.dart';
+import '../fx/fx_calculator_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -24,6 +26,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final baseCurrency = ref.watch(defaultCurrencyProvider);
     final showArchived = ref.watch(showArchivedCategoriesProvider);
     final categoriesAsync = ref.watch(categoriesProvider);
+    final fxMetaAsync = ref.watch(fxMetaProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -85,7 +88,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           .read(settingsServiceProvider)
                           .setDefaultCurrency(val);
                       await ref
-                          .read(fxLookupServiceProvider)
+                          .read(fxServiceProvider)
                           .seedDefaultExchangeRates(baseCurrency: saved);
                       ref.read(defaultCurrencyProvider.notifier).state = saved;
                       bumpLedgerRevision(ref);
@@ -93,6 +96,68 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         showAppSnackBar(context, '主要幣別已更新為 $saved');
                       }
                     },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        '多幣別與匯率快照',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      FilledButton.tonalIcon(
+                        onPressed: () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const FxCalculatorScreen(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(
+                          Icons.currency_exchange_rounded,
+                          size: 16,
+                        ),
+                        label: const Text('匯率計算機'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  fxMetaAsync.when(
+                    data: (meta) {
+                      final dateLabel = meta.latestAsOfDate != null
+                          ? IsoDateTextConverter.formatIsoDate(
+                              meta.latestAsOfDate!,
+                            )
+                          : '尚無';
+                      final srcLabel = switch (meta.latestSource) {
+                        'api' => '即時 API',
+                        'manual' => '手動設定',
+                        'seed' => '內建種子',
+                        _ => '未知',
+                      };
+                      return Text(
+                        '目前快取 ${meta.rateCount} 組兌 $baseCurrency 匯率（最新：$dateLabel · $srcLabel）。',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      );
+                    },
+                    loading: () => const Text('讀取匯率快照中…'),
+                    error: (err, _) => Text('載入匯率資訊失敗：$err'),
                   ),
                 ],
               ),

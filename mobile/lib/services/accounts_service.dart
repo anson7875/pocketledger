@@ -7,7 +7,7 @@ import '../domain/enums.dart';
 import '../domain/errors.dart';
 import '../domain/fx.dart';
 import '../domain/money.dart';
-import 'fx_lookup_service.dart';
+import 'fx_service.dart';
 
 class AccountSummary {
   const AccountSummary({
@@ -39,7 +39,7 @@ class AccountsService {
   AccountsService(this._db, this._fxService);
 
   final AppDatabase _db;
-  final FxLookupService _fxService;
+  final FxService _fxService;
 
   Future<AccountSummary> seedStarterAccountIfEmpty({
     String defaultCurrency = 'HKD',

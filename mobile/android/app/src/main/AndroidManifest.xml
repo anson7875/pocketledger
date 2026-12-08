@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Used solely to fetch public FX rates (base currency code only, zero PII). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:label="PocketLedger"
         android:name="${applicationName}"

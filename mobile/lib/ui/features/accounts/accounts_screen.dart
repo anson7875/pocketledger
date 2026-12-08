@@ -22,6 +22,7 @@ class AccountsScreen extends ConsumerWidget {
 
     return RefreshIndicator(
       onRefresh: () async {
+        await triggerFxRefresh(ref, force: false);
         bumpLedgerRevision(ref);
         await ref.read(accountsProvider.future);
       },

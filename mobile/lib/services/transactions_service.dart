@@ -8,7 +8,7 @@ import '../domain/errors.dart';
 import '../domain/fx.dart';
 import '../domain/money.dart';
 import '../domain/overview.dart';
-import 'fx_lookup_service.dart';
+import 'fx_service.dart';
 
 class TransactionView {
   const TransactionView({
@@ -64,7 +64,7 @@ class TransactionsService {
   TransactionsService(this._db, this._fxService);
 
   final AppDatabase _db;
-  final FxLookupService _fxService;
+  final FxService _fxService;
 
   Future<List<TransactionView>> listTransactions({
     String? month,

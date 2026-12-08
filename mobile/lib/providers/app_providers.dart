@@ -2,11 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
+import '../data/fx_api/fx_fetchers.dart';
 import '../domain/enums.dart';
 import '../domain/overview.dart';
 import '../services/accounts_service.dart';
 import '../services/categories_service.dart';
-import '../services/fx_lookup_service.dart';
+import '../services/fx_service.dart';
 import '../services/overview_service.dart';
 import '../services/quick_entry_service.dart';
 import '../services/settings_service.dart';
@@ -22,21 +23,25 @@ final categoriesServiceProvider = Provider<CategoriesService>((ref) {
   return CategoriesService(ref.watch(databaseProvider));
 });
 
-final fxLookupServiceProvider = Provider<FxLookupService>((ref) {
-  return FxLookupService(ref.watch(databaseProvider));
+final fxServiceProvider = Provider<FxService>((ref) {
+  return FxService(ref.watch(databaseProvider));
+});
+
+final fxFetcherProvider = Provider<FxRateFetcher>((ref) {
+  return createDefaultFxFetcher();
 });
 
 final accountsServiceProvider = Provider<AccountsService>((ref) {
   return AccountsService(
     ref.watch(databaseProvider),
-    ref.watch(fxLookupServiceProvider),
+    ref.watch(fxServiceProvider),
   );
 });
 
 final transactionsServiceProvider = Provider<TransactionsService>((ref) {
   return TransactionsService(
     ref.watch(databaseProvider),
-    ref.watch(fxLookupServiceProvider),
+    ref.watch(fxServiceProvider),
   );
 });
 
@@ -79,6 +84,9 @@ final activeTabProvider = StateProvider<int>((ref) => 0);
 final showArchivedAccountsProvider = StateProvider<bool>((ref) => false);
 
 final showArchivedCategoriesProvider = StateProvider<bool>((ref) => false);
+
+final fxLastStatusProvider =
+    StateProvider<FxAutoRefreshResult?>((ref) => null);
 
 class TransactionsFilter {
   const TransactionsFilter({
@@ -161,11 +169,46 @@ final activeCategoriesProvider = FutureProvider<List<Category>>((ref) async {
   return service.listCategories(includeArchived: false);
 });
 
+final fxMetaProvider = FutureProvider<FxRateMeta>((ref) async {
+  ref.watch(ledgerRevisionProvider);
+  final baseCurrency = ref.watch(defaultCurrencyProvider);
+  final service = ref.watch(fxServiceProvider);
+  return service.getLatestFxMeta(toCurrency: baseCurrency);
+});
+
+final fxRatesListProvider = FutureProvider<List<ExchangeRateView>>((ref) async {
+  ref.watch(ledgerRevisionProvider);
+  final baseCurrency = ref.watch(defaultCurrencyProvider);
+  final service = ref.watch(fxServiceProvider);
+  return service.listLatestExchangeRates(toCurrency: baseCurrency);
+});
+
+/// Refresh FX rates if stale (or when [force] is true), safely falling back offline.
+Future<FxAutoRefreshResult> triggerFxRefresh(
+  WidgetRef ref, {
+  bool force = false,
+}) async {
+  final baseCurrency = ref.read(defaultCurrencyProvider);
+  final fxService = ref.read(fxServiceProvider);
+  final fetcher = ref.read(fxFetcherProvider);
+
+  final result = await fxService.autoRefreshExchangeRatesIfStale(
+    baseCurrency: baseCurrency,
+    fetcher: fetcher,
+    force: force,
+  );
+  ref.read(fxLastStatusProvider.notifier).state = result;
+  if (result.changed) {
+    bumpLedgerRevision(ref);
+  }
+  return result;
+}
+
 /// Run idempotent startup seeding and hydrate persisted settings into Riverpod.
 Future<void> bootstrapPocketLedger(ProviderContainer container) async {
   final settings = container.read(settingsServiceProvider);
   final categories = container.read(categoriesServiceProvider);
-  final fxLookup = container.read(fxLookupServiceProvider);
+  final fxService = container.read(fxServiceProvider);
   final accounts = container.read(accountsServiceProvider);
 
   final currency = await settings.getDefaultCurrency();
@@ -174,6 +217,6 @@ Future<void> bootstrapPocketLedger(ProviderContainer container) async {
   container.read(themeModeProvider.notifier).state = themeMode;
 
   await categories.seedDefaultCategories();
-  await fxLookup.seedDefaultExchangeRates(baseCurrency: currency);
+  await fxService.seedDefaultExchangeRates(baseCurrency: currency);
   await accounts.seedStarterAccountIfEmpty(defaultCurrency: currency);
 }
