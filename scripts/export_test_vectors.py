@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -11,12 +12,15 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 VECTORS_DIR = REPO_ROOT / "shared" / "test_vectors"
 
 
-def build_money_vectors() -> dict[str, object]:
-    """Generate golden test vectors for money quantization and formatting."""
+def _ensure_src_on_path() -> None:
     src_dir = str(REPO_ROOT / "src")
     if src_dir not in sys.path:
         sys.path.insert(0, src_dir)
 
+
+def build_money_vectors() -> dict[str, object]:
+    """Generate golden test vectors for money quantization and formatting."""
+    _ensure_src_on_path()
     from pocketledger.domain.money import format_money, quantize_money
 
     quantize_inputs: list[tuple[str, Decimal | str | int]] = [
@@ -72,12 +76,208 @@ def build_money_vectors() -> dict[str, object]:
     }
 
 
+def build_balances_vectors() -> dict[str, object]:
+    """Generate golden test vectors for account balance calculation."""
+    _ensure_src_on_path()
+    from pocketledger.domain.balances import calculate_account_balance
+
+    inputs = [
+        ("0", "0", "0"),
+        ("1000.00", "500.25", "120.10"),
+        ("0.00", "100.005", "50.005"),
+        ("-200.00", "50.00", "100.00"),
+        ("1234.56", "0", "1234.56"),
+    ]
+
+    cases: list[dict[str, str]] = []
+    for initial, inflows, outflows in inputs:
+        expected = calculate_account_balance(
+            Decimal(initial),
+            inflows=Decimal(inflows),
+            outflows=Decimal(outflows),
+        )
+        cases.append(
+            {
+                "initial_balance": initial,
+                "inflows": inflows,
+                "outflows": outflows,
+                "expected": str(expected),
+            }
+        )
+
+    return {"schema_version": 1, "cases": cases}
+
+
+def build_overview_vectors() -> dict[str, object]:
+    """Generate golden test vectors for calendar-month helpers and category breakdowns."""
+    _ensure_src_on_path()
+    from pocketledger.domain.errors import ValidationError
+    from pocketledger.domain.overview import (
+        compute_category_breakdown,
+        month_date_range,
+        parse_month_param,
+        shift_month,
+    )
+
+    today_ref = date(2026, 12, 8)
+    valid_months: list[dict[str, object]] = []
+    for raw in [None, "", "  ", "2024-02", "2026-01", "2026-12"]:
+        year, month_num = parse_month_param(raw, today=today_ref)
+        start_d, end_d = month_date_range(year, month_num)
+        valid_months.append(
+            {
+                "input": raw,
+                "today": today_ref.isoformat(),
+                "year": year,
+                "month": month_num,
+                "start_date": start_d.isoformat(),
+                "end_date": end_d.isoformat(),
+                "prev_month": shift_month(year, month_num, -1),
+                "next_month": shift_month(year, month_num, 1),
+            }
+        )
+
+    invalid_months: list[str] = ["2026-13", "2026-00", "26-12", "2026/12", "1899-12", "2101-01"]
+    for bad in invalid_months:
+        try:
+            parse_month_param(bad, today=today_ref)
+        except ValidationError:
+            pass
+        else:
+            msg = f"Expected ValidationError for {bad!r}"
+            raise AssertionError(msg)
+
+    breakdown_scenarios: list[tuple[str, list[tuple[int, str, Decimal]], Decimal]] = [
+        ("empty", [], Decimal("0.00")),
+        ("zero_total", [(1, "餐飲", Decimal("10.00"))], Decimal("0.00")),
+        (
+            "equal_three_way_rounding",
+            [
+                (1, "餐飲", Decimal("100.00")),
+                (2, "交通", Decimal("100.00")),
+                (3, "購物", Decimal("100.00")),
+            ],
+            Decimal("300.00"),
+        ),
+        (
+            "tie_sort_and_aggregation",
+            [
+                (2, "交通", Decimal("25.00")),
+                (1, "餐飲", Decimal("30.00")),
+                (1, "餐飲", Decimal("20.00")),
+                (3, "娛樂", Decimal("50.00")),
+                (4, "其他", Decimal("25.00")),
+            ],
+            Decimal("150.00"),
+        ),
+    ]
+
+    breakdown_cases: list[dict[str, object]] = []
+    for name, rows, total in breakdown_scenarios:
+        result = compute_category_breakdown(rows, total)
+        breakdown_cases.append(
+            {
+                "name": name,
+                "total_expenses": str(total),
+                "expenses": [
+                    {"category_id": cid, "category_name": cname, "amount": str(amt)}
+                    for cid, cname, amt in rows
+                ],
+                "expected": [
+                    {
+                        "category_id": item.category_id,
+                        "category_name": item.category_name,
+                        "total": str(item.total),
+                        "percentage": str(item.percentage),
+                        "color": item.color,
+                        "dash_length": str(item.dash_length),
+                        "dash_gap": str(item.dash_gap),
+                        "dash_offset": str(item.dash_offset),
+                    }
+                    for item in result
+                ],
+            }
+        )
+
+    return {
+        "schema_version": 1,
+        "valid_months": valid_months,
+        "invalid_months": invalid_months,
+        "breakdown_cases": breakdown_cases,
+    }
+
+
+def build_quick_entry_vectors() -> dict[str, object]:
+    """Generate golden test vectors for Quick Entry shorthand parsing."""
+    _ensure_src_on_path()
+    from pocketledger.domain.errors import ValidationError
+    from pocketledger.domain.quick_entry import parse_quick_entry_text
+
+    valid_inputs = [
+        "晚餐 240 #餐飲 @現金",
+        "+薪水 18,000 #薪資 @銀行",
+        "咖啡 HK$45.5",
+        "午餐 +120",
+        "計程車 $85.20 @八達通",
+        "240",
+        "+ 500 獎金",
+    ]
+    valid_cases: list[dict[str, object]] = []
+    for raw in valid_inputs:
+        parsed = parse_quick_entry_text(raw)
+        valid_cases.append(
+            {
+                "input": raw,
+                "transaction_type": parsed.transaction_type.value,
+                "amount": str(parsed.amount),
+                "note": parsed.note,
+                "category_name": parsed.category_name,
+                "account_name": parsed.account_name,
+            }
+        )
+
+    invalid_inputs = [
+        "",
+        "   ",
+        "+",
+        "晚餐",
+        "晚餐 -50",
+        "晚餐 0",
+        "晚餐 10 20",
+        "晚餐 50 #餐飲 #其他",
+        "晚餐 50 @現金 @銀行",
+        "晚餐 50 #",
+        "晚餐 50 @",
+    ]
+    invalid_cases: list[dict[str, str]] = []
+    for raw in invalid_inputs:
+        try:
+            parse_quick_entry_text(raw)
+        except ValidationError as exc:
+            invalid_cases.append({"input": raw, "error": str(exc)})
+        else:
+            msg = f"Expected ValidationError for {raw!r}"
+            raise AssertionError(msg)
+
+    return {
+        "schema_version": 1,
+        "valid_cases": valid_cases,
+        "invalid_cases": invalid_cases,
+    }
+
+
 def main() -> None:
     """Write all golden test vector JSON files."""
     VECTORS_DIR.mkdir(parents=True, exist_ok=True)
-    money_path = VECTORS_DIR / "money.json"
-    payload = json.dumps(build_money_vectors(), ensure_ascii=False, indent=2) + "\n"
-    money_path.write_text(payload, encoding="utf-8")
+    outputs: dict[str, dict[str, object]] = {
+        "money.json": build_money_vectors(),
+        "balances.json": build_balances_vectors(),
+        "overview.json": build_overview_vectors(),
+        "quick_entry.json": build_quick_entry_vectors(),
+    }
+    for filename, data in outputs.items():
+        target = VECTORS_DIR / filename
+        target.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

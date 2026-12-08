@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "valid_months": [
+    {
+      "input": null,
+      "today": "2026-12-08",
+      "year": 2026,
+      "month": 12,
+      "start_date": "2026-12-01",
+      "end_date": "2026-12-31",
+      "prev_month": "2026-11",
+      "next_month": "2027-01"
+    },
+    {
+      "input": "",
+      "today": "2026-12-08",
+      "year": 2026,
+      "month": 12,
+      "start_date": "2026-12-01",
+      "end_date": "2026-12-31",
+      "prev_month": "2026-11",
+      "next_month": "2027-01"
+    },
+    {
+      "input": "  ",
+      "today": "2026-12-08",
+      "year": 2026,
+      "month": 12,
+      "start_date": "2026-12-01",
+      "end_date": "2026-12-31",
+      "prev_month": "2026-11",
+      "next_month": "2027-01"
+    },
+    {
+      "input": "2024-02",
+      "today": "2026-12-08",
+      "year": 2024,
+      "month": 2,
+      "start_date": "2024-02-01",
+      "end_date": "2024-02-29",
+      "prev_month": "2024-01",
+      "next_month": "2024-03"
+    },
+    {
+      "input": "2026-01",
+      "today": "2026-12-08",
+      "year": 2026,
+      "month": 1,
+      "start_date": "2026-01-01",
+      "end_date": "2026-01-31",
+      "prev_month": "2025-12",
+      "next_month": "2026-02"
+    },
+    {
+      "input": "2026-12",
+      "today": "2026-12-08",
+      "year": 2026,
+      "month": 12,
+      "start_date": "2026-12-01",
+      "end_date": "2026-12-31",
+      "prev_month": "2026-11",
+      "next_month": "2027-01"
+    }
+  ],
+  "invalid_months": [
+    "2026-13",
+    "2026-00",
+    "26-12",
+    "2026/12",
+    "1899-12",
+    "2101-01"
+  ],
+  "breakdown_cases": [
+    {
+      "name": "empty",
+      "total_expenses": "0.00",
+      "expenses": [],
+      "expected": []
+    },
+    {
+      "name": "zero_total",
+      "total_expenses": "0.00",
+      "expenses": [
+        {
+          "category_id": 1,
+          "category_name": "餐飲",
+          "amount": "10.00"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "equal_three_way_rounding",
+      "total_expenses": "300.00",
+      "expenses": [
+        {
+          "category_id": 1,
+          "category_name": "餐飲",
+          "amount": "100.00"
+        },
+        {
+          "category_id": 2,
+          "category_name": "交通",
+          "amount": "100.00"
+        },
+        {
+          "category_id": 3,
+          "category_name": "購物",
+          "amount": "100.00"
+        }
+      ],
+      "expected": [
+        {
+          "category_id": 2,
+          "category_name": "交通",
+          "total": "100.00",
+          "percentage": "33.3",
+          "color": "#10B981",
+          "dash_length": "33.3",
+          "dash_gap": "66.7",
+          "dash_offset": "0.0"
+        },
+        {
+          "category_id": 3,
+          "category_name": "購物",
+          "total": "100.00",
+          "percentage": "33.3",
+          "color": "#0EA5E9",
+          "dash_length": "33.3",
+          "dash_gap": "66.7",
+          "dash_offset": "-33.3"
+        },
+        {
+          "category_id": 1,
+          "category_name": "餐飲",
+          "total": "100.00",
+          "percentage": "33.3",
+          "color": "#F59E0B",
+          "dash_length": "33.4",
+          "dash_gap": "66.6",
+          "dash_offset": "-66.6"
+        }
+      ]
+    },
+    {
+      "name": "tie_sort_and_aggregation",
+      "total_expenses": "150.00",
+      "expenses": [
+        {
+          "category_id": 2,
+          "category_name": "交通",
+          "amount": "25.00"
+        },
+        {
+          "category_id": 1,
+          "category_name": "餐飲",
+          "amount": "30.00"
+        },
+        {
+          "category_id": 1,
+          "category_name": "餐飲",
+          "amount": "20.00"
+        },
+        {
+          "category_id": 3,
+          "category_name": "娛樂",
+          "amount": "50.00"
+        },
+        {
+          "category_id": 4,
+          "category_name": "其他",
+          "amount": "25.00"
+        }
+      ],
+      "expected": [
+        {
+          "category_id": 3,
+          "category_name": "娛樂",
+          "total": "50.00",
+          "percentage": "33.3",
+          "color": "#10B981",
+          "dash_length": "33.3",
+          "dash_gap": "66.7",
+          "dash_offset": "0.0"
+        },
+        {
+          "category_id": 1,
+          "category_name": "餐飲",
+          "total": "50.00",
+          "percentage": "33.3",
+          "color": "#0EA5E9",
+          "dash_length": "33.3",
+          "dash_gap": "66.7",
+          "dash_offset": "-33.3"
+        },
+        {
+          "category_id": 2,
+          "category_name": "交通",
+          "total": "25.00",
+          "percentage": "16.7",
+          "color": "#F59E0B",
+          "dash_length": "16.7",
+          "dash_gap": "83.3",
+          "dash_offset": "-66.6"
+        },
+        {
+          "category_id": 4,
+          "category_name": "其他",
+          "total": "25.00",
+          "percentage": "16.7",
+          "color": "#8B5CF6",
+          "dash_length": "16.7",
+          "dash_gap": "83.3",
+          "dash_offset": "-83.3"
+        }
+      ]
+    }
+  ]
+}
