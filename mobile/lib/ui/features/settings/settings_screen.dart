@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,9 +7,12 @@ import '../../../data/db/database.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/errors.dart';
 import '../../../domain/fx.dart';
+import '../../../domain/money.dart';
 import '../../../providers/app_providers.dart';
 import '../../widgets/bento_shared.dart';
+import '../analytics/analytics_screen.dart';
 import '../fx/fx_calculator_screen.dart';
+import '../recurring/recurring_screen.dart';
 import 'merchant_rules_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -28,6 +32,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final showArchived = ref.watch(showArchivedCategoriesProvider);
     final categoriesAsync = ref.watch(categoriesProvider);
     final fxMetaAsync = ref.watch(fxMetaProvider);
+    final budgetAsync = ref.watch(monthlyBudgetProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -76,10 +81,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   DropdownButtonFormField<String>(
                     key: ValueKey(baseCurrency),
                     initialValue: baseCurrency,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: '主要結算幣別'),
                     items: [
                       for (final (code, label) in supportedCurrencies)
-                        DropdownMenuItem(value: code, child: Text(label)),
+                        DropdownMenuItem(
+                          value: code,
+                          child: Text(
+                            label,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                        ),
                     ],
                     onChanged: (val) async {
                       if (val == null) {
@@ -181,6 +194,159 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 );
               },
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.savings_outlined),
+                  title: const Text(
+                    '每月支出預算',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: budgetAsync.when(
+                    data: (budget) => Text(
+                      budget != null
+                          ? '目前上限：${formatMoney(budget, currency: baseCurrency)}'
+                          : '尚未設定每月預算',
+                    ),
+                    loading: () => const Text('讀取預算中…'),
+                    error: (_, _) => const Text('讀取預算失敗'),
+                  ),
+                  trailing: const Icon(Icons.edit_outlined, size: 18),
+                  onTap: () => _showBudgetDialog(
+                    context,
+                    baseCurrency,
+                    budgetAsync.valueOrNull,
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.event_repeat_rounded),
+                  title: const Text(
+                    '每月定期自動記帳規則',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: const Text('管理每月固定日期／星期／每週自動入帳'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const RecurringScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.insights_rounded),
+                  title: const Text(
+                    '財務分析與年度報表',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: const Text('查看淨資產走勢與匯出年度 CSV／JSON'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AnalyticsScreen(),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'v1 JSON 備份與還原（相容電腦版）',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '匯出完整帳務、分帳、規則與匯率快照，可直接與電腦版 PocketLedger 雙向互通。',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.tonalIcon(
+                          onPressed: () =>
+                              _exportBackupFile(context, baseCurrency),
+                          icon: const Icon(Icons.download_outlined, size: 16),
+                          label: const Text('匯出備份檔'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _restoreBackupFromFile(context),
+                          icon: const Icon(Icons.upload_file_outlined, size: 16),
+                          label: const Text('從檔案還原'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => _restoreBackupFromPaste(context),
+                    icon: const Icon(Icons.content_paste_go_rounded, size: 16),
+                    label: const Text('貼上 JSON 內容還原'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    '示範資料與資料重置',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.tonalIcon(
+                          onPressed: () =>
+                              _loadDemoData(context, baseCurrency),
+                          icon: const Icon(Icons.auto_fix_high_rounded, size: 16),
+                          label: const Text('載入香港示範資料'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () =>
+                              _resetAllData(context, baseCurrency),
+                          icon: const Icon(
+                            Icons.restart_alt_rounded,
+                            size: 16,
+                          ),
+                          label: const Text('清空並重置'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 14),
@@ -393,6 +559,221 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } on DomainError catch (e) {
       if (mounted) {
         showAppSnackBar(context, e.message, isError: true);
+      }
+    }
+  }
+
+  Future<void> _showBudgetDialog(
+    BuildContext context,
+    String baseCurrency,
+    Decimal? existing,
+  ) async {
+    final res = await showTextPromptDialog(
+      context,
+      title: '設定每月支出預算',
+      initialValue: existing != null ? formatMoneyString(existing) : '',
+      labelText: '每月預算 ($baseCurrency)',
+      hintText: '8000.00',
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      confirmLabel: '儲存',
+      confirmAction: 'save',
+      extraActionLabel: existing != null ? '清除預算' : null,
+      extraActionValue: existing != null ? 'clear' : null,
+    );
+    if (res == null) {
+      return;
+    }
+    try {
+      if (res.action == 'save') {
+        await ref.read(budgetServiceProvider).setMonthlyBudget(res.text);
+        bumpLedgerRevision(ref);
+        if (mounted) {
+          showAppSnackBar(this.context, '已更新每月預算');
+        }
+      } else if (res.action == 'clear') {
+        await ref.read(budgetServiceProvider).clearMonthlyBudget();
+        bumpLedgerRevision(ref);
+        if (mounted) {
+          showAppSnackBar(this.context, '已清除每月預算');
+        }
+      }
+    } on DomainError catch (exc) {
+      if (mounted) {
+        showAppSnackBar(this.context, exc.message, isError: true);
+      }
+    }
+  }
+
+  Future<void> _exportBackupFile(
+    BuildContext context,
+    String baseCurrency,
+  ) async {
+    try {
+      final jsonStr = await ref
+          .read(backupServiceProvider)
+          .exportBackupJson(currency: baseCurrency);
+      final todayIso = IsoDateTextConverter.formatIsoDate(DateTime.now());
+      final saved = await ref.read(localPlatformActionsProvider).saveTextFile(
+            filename: 'pocketledger_backup_$todayIso.json',
+            mimeType: 'application/json',
+            content: jsonStr,
+          );
+      if (mounted && saved) {
+        showAppSnackBar(this.context, '已匯出 v1 JSON 備份檔');
+      }
+    } on DomainError catch (exc) {
+      if (mounted) {
+        showAppSnackBar(this.context, exc.message, isError: true);
+      }
+    }
+  }
+
+  Future<void> _restoreBackupFromFile(BuildContext context) async {
+    try {
+      final rawJson =
+          await ref.read(localPlatformActionsProvider).pickTextFile();
+      if (!mounted || rawJson == null) {
+        return;
+      }
+      await _confirmAndRestoreJson(this.context, rawJson);
+    } on DomainError catch (exc) {
+      if (mounted) {
+        showAppSnackBar(this.context, exc.message, isError: true);
+      }
+    }
+  }
+
+  Future<void> _restoreBackupFromPaste(BuildContext context) async {
+    final res = await showTextPromptDialog(
+      context,
+      title: '貼上 JSON 備份還原',
+      hintText: '{"schema_version": 1, ...}',
+      autofocus: false,
+      maxLines: 8,
+      confirmLabel: '檢查並還原',
+    );
+    if (res != null && mounted) {
+      await _confirmAndRestoreJson(this.context, res.text);
+    }
+  }
+
+  Future<void> _confirmAndRestoreJson(
+    BuildContext context,
+    String rawJson,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dlgCtx) => AlertDialog(
+        title: const Text('確認覆蓋現有資料？'),
+        content: const Text('還原 v1 JSON 備份會清空並取代目前手機上的所有本地帳務與分帳紀錄。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dlgCtx).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dlgCtx).pop(true),
+            child: const Text('確認覆蓋還原'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+
+    try {
+      final summary =
+          await ref.read(backupServiceProvider).restoreBackupJson(rawJson);
+      if (summary.restoredCurrency != null) {
+        ref.read(defaultCurrencyProvider.notifier).state =
+            summary.restoredCurrency!;
+      }
+      bumpLedgerRevision(ref);
+      if (mounted) {
+        showAppSnackBar(
+          this.context,
+          '還原完成：${summary.accountsRestored} 帳戶、${summary.transactionsRestored} 交易、${summary.groupsRestored} 群組',
+        );
+      }
+    } on DomainError catch (exc) {
+      if (mounted) {
+        showAppSnackBar(this.context, exc.message, isError: true);
+      }
+    }
+  }
+
+  Future<void> _loadDemoData(BuildContext context, String baseCurrency) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dlgCtx) => AlertDialog(
+        title: const Text('載入香港示範資料？'),
+        content: const Text('這會取代目前所有本地紀錄，建立帳戶、收支、分帳群組、定期規則與預算範例。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dlgCtx).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dlgCtx).pop(true),
+            child: const Text('確認載入'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+    try {
+      final summary = await ref
+          .read(demoServiceProvider)
+          .resetAndLoadDemoData(currency: baseCurrency);
+      bumpLedgerRevision(ref);
+      if (mounted) {
+        showAppSnackBar(
+          this.context,
+          '已載入示範資料（${summary.accountsCreated} 帳戶 · ${summary.transactionsCreated} 筆交易 · ${summary.groupsCreated} 分帳群組）',
+        );
+      }
+    } on DomainError catch (exc) {
+      if (mounted) {
+        showAppSnackBar(this.context, exc.message, isError: true);
+      }
+    }
+  }
+
+  Future<void> _resetAllData(BuildContext context, String baseCurrency) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dlgCtx) => AlertDialog(
+        title: const Text('清空所有帳務資料？'),
+        content: const Text('確定要清除所有本地交易、帳戶與分帳，重置為預設分類與現金帳戶嗎？此動作無法復原。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dlgCtx).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dlgCtx).pop(true),
+            child: const Text('確認清空'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+    try {
+      await ref
+          .read(demoServiceProvider)
+          .clearAllDataToDefault(defaultCurrency: baseCurrency);
+      bumpLedgerRevision(ref);
+      if (mounted) {
+        showAppSnackBar(this.context, '已重置為初始預設狀態');
+      }
+    } on DomainError catch (exc) {
+      if (mounted) {
+        showAppSnackBar(this.context, exc.message, isError: true);
       }
     }
   }

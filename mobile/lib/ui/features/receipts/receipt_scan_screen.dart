@@ -569,12 +569,17 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
                 DropdownButtonFormField<int>(
                   key: ValueKey('rec_acc_$effectiveAccountId'),
                   initialValue: effectiveAccountId,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: '扣款帳戶'),
                   items: [
                     for (final acc in accounts)
                       DropdownMenuItem(
                         value: acc.id,
-                        child: Text('${acc.name} (${acc.currency})'),
+                        child: Text(
+                          '${acc.name} (${acc.currency})',
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
                       ),
                   ],
                   onChanged: (val) => setState(() => _accountId = val),
@@ -583,12 +588,17 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
                 DropdownButtonFormField<int>(
                   key: ValueKey('rec_cat_$effectiveCategoryId'),
                   initialValue: effectiveCategoryId,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: '支出分類'),
                   items: [
                     for (final cat in expenseCategories)
                       DropdownMenuItem(
                         value: cat.id,
-                        child: Text(cat.name),
+                        child: Text(
+                          cat.name,
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
                       ),
                   ],
                   onChanged: (val) => setState(() => _categoryId = val),

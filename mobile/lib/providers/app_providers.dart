@@ -1,19 +1,29 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
 import '../data/fx_api/fx_fetchers.dart';
+import '../domain/analytics.dart';
 import '../domain/enums.dart';
 import '../domain/overview.dart';
+import '../platform/local_platform_actions.dart';
 import '../platform/ocr/offline_ocr_channel.dart';
 import '../services/accounts_service.dart';
+import '../services/analytics_service.dart';
+import '../services/backup_service.dart';
+import '../services/budget_service.dart';
 import '../services/categories_service.dart';
+import '../services/demo_service.dart';
 import '../services/fx_service.dart';
+import '../services/groups_service.dart';
 import '../services/merchant_rules_service.dart';
 import '../services/overview_service.dart';
 import '../services/quick_entry_service.dart';
 import '../services/receipts_service.dart';
+import '../services/recurring_service.dart';
 import '../services/settings_service.dart';
+import '../services/settlements_service.dart';
 import '../services/transactions_service.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -48,10 +58,15 @@ final transactionsServiceProvider = Provider<TransactionsService>((ref) {
   );
 });
 
+final budgetServiceProvider = Provider<BudgetService>((ref) {
+  return BudgetService(ref.watch(databaseProvider));
+});
+
 final overviewServiceProvider = Provider<OverviewService>((ref) {
   return OverviewService(
     ref.watch(accountsServiceProvider),
     ref.watch(transactionsServiceProvider),
+    ref.watch(budgetServiceProvider),
   );
 });
 
@@ -78,8 +93,59 @@ final receiptsServiceProvider = Provider<ReceiptsService>((ref) {
   );
 });
 
+final groupsServiceProvider = Provider<GroupsService>((ref) {
+  return GroupsService(
+    ref.watch(databaseProvider),
+    ref.watch(fxServiceProvider),
+  );
+});
+
+final settlementsServiceProvider = Provider<SettlementsService>((ref) {
+  return SettlementsService(
+    ref.watch(databaseProvider),
+    ref.watch(groupsServiceProvider),
+  );
+});
+
+final recurringServiceProvider = Provider<RecurringService>((ref) {
+  return RecurringService(
+    ref.watch(databaseProvider),
+    ref.watch(fxServiceProvider),
+  );
+});
+
+final analyticsServiceProvider = Provider<AnalyticsService>((ref) {
+  return AnalyticsService(
+    ref.watch(databaseProvider),
+    ref.watch(fxServiceProvider),
+  );
+});
+
+final backupServiceProvider = Provider<BackupService>((ref) {
+  return BackupService(ref.watch(databaseProvider));
+});
+
+final demoServiceProvider = Provider<DemoService>((ref) {
+  return DemoService(
+    ref.watch(databaseProvider),
+    ref.watch(categoriesServiceProvider),
+    ref.watch(merchantRulesServiceProvider),
+    ref.watch(fxServiceProvider),
+    ref.watch(accountsServiceProvider),
+    ref.watch(transactionsServiceProvider),
+    ref.watch(groupsServiceProvider),
+    ref.watch(settlementsServiceProvider),
+    ref.watch(recurringServiceProvider),
+    ref.watch(budgetServiceProvider),
+  );
+});
+
 final offlineOcrScannerProvider = Provider<OfflineOcrScanner>((ref) {
   return const MethodChannelOfflineOcrScanner();
+});
+
+final localPlatformActionsProvider = Provider<LocalPlatformActions>((ref) {
+  return const MethodChannelLocalPlatformActions();
 });
 
 /// Incremented whenever local SQLite data changes to refresh reactive providers.
@@ -103,6 +169,11 @@ final activeTabProvider = StateProvider<int>((ref) => 0);
 final showArchivedAccountsProvider = StateProvider<bool>((ref) => false);
 
 final showArchivedCategoriesProvider = StateProvider<bool>((ref) => false);
+
+final analyticsMonthsProvider = StateProvider<int>((ref) => 6);
+
+final selectedAnnualYearProvider =
+    StateProvider<int>((ref) => DateTime.now().year);
 
 final fxLastStatusProvider =
     StateProvider<FxAutoRefreshResult?>((ref) => null);
@@ -209,7 +280,56 @@ final merchantRulesProvider =
   return service.listMerchantRules();
 });
 
-/// Refresh FX rates if stale (or when [force] is true), safely falling back offline.
+final groupsProvider = FutureProvider<List<SplitGroupSummary>>((ref) async {
+  ref.watch(ledgerRevisionProvider);
+  return ref.watch(groupsServiceProvider).listGroups();
+});
+
+final groupDetailProvider =
+    FutureProvider.family<SplitGroupDetail, int>((ref, groupId) async {
+  ref.watch(ledgerRevisionProvider);
+  return ref.watch(groupsServiceProvider).getGroup(groupId);
+});
+
+final groupSettlementsProvider =
+    FutureProvider.family<GroupSettlementOverview, int>((ref, groupId) async {
+  ref.watch(ledgerRevisionProvider);
+  return ref.watch(settlementsServiceProvider).getGroupSettlements(groupId);
+});
+
+final recurringRulesProvider =
+    FutureProvider<List<RecurringRuleView>>((ref) async {
+  ref.watch(ledgerRevisionProvider);
+  return ref.watch(recurringServiceProvider).listRecurringRules();
+});
+
+final monthlyBudgetProvider = FutureProvider<Decimal?>((ref) async {
+  ref.watch(ledgerRevisionProvider);
+  return ref.watch(budgetServiceProvider).getMonthlyBudget();
+});
+
+final analyticsOverviewProvider =
+    FutureProvider<AnalyticsOverview>((ref) async {
+  ref.watch(ledgerRevisionProvider);
+  final months = ref.watch(analyticsMonthsProvider);
+  final baseCurrency = ref.watch(defaultCurrencyProvider);
+  return ref.watch(analyticsServiceProvider).getAnalyticsOverview(
+        months: months,
+        baseCurrency: baseCurrency,
+      );
+});
+
+final annualSummaryProvider = FutureProvider<AnnualSummary>((ref) async {
+  ref.watch(ledgerRevisionProvider);
+  final year = ref.watch(selectedAnnualYearProvider);
+  final baseCurrency = ref.watch(defaultCurrencyProvider);
+  return ref.watch(analyticsServiceProvider).getAnnualSummary(
+        year: year,
+        baseCurrency: baseCurrency,
+      );
+});
+
+/// Refresh FX rates if stale and materialize any due recurring rules.
 Future<FxAutoRefreshResult> triggerFxRefresh(
   WidgetRef ref, {
   bool force = false,
@@ -218,25 +338,30 @@ Future<FxAutoRefreshResult> triggerFxRefresh(
   final fxService = ref.read(fxServiceProvider);
   final fetcher = ref.read(fxFetcherProvider);
 
+  final recurringCreated = await ref
+      .read(recurringServiceProvider)
+      .processDueRecurringRules(baseCurrency: baseCurrency);
+
   final result = await fxService.autoRefreshExchangeRatesIfStale(
     baseCurrency: baseCurrency,
     fetcher: fetcher,
     force: force,
   );
   ref.read(fxLastStatusProvider.notifier).state = result;
-  if (result.changed) {
+  if (result.changed || recurringCreated > 0) {
     bumpLedgerRevision(ref);
   }
   return result;
 }
 
-/// Run idempotent startup seeding and hydrate persisted settings into Riverpod.
+/// Run idempotent startup seeding, due recurring rules, and hydrate persisted settings.
 Future<void> bootstrapPocketLedger(ProviderContainer container) async {
   final settings = container.read(settingsServiceProvider);
   final categories = container.read(categoriesServiceProvider);
   final merchantRules = container.read(merchantRulesServiceProvider);
   final fxService = container.read(fxServiceProvider);
   final accounts = container.read(accountsServiceProvider);
+  final recurring = container.read(recurringServiceProvider);
 
   final currency = await settings.getDefaultCurrency();
   final themeMode = await settings.getThemeMode();
@@ -247,4 +372,5 @@ Future<void> bootstrapPocketLedger(ProviderContainer container) async {
   await merchantRules.seedDefaultMerchantRules();
   await fxService.seedDefaultExchangeRates(baseCurrency: currency);
   await accounts.seedStarterAccountIfEmpty(defaultCurrency: currency);
+  await recurring.processDueRecurringRules(baseCurrency: currency);
 }

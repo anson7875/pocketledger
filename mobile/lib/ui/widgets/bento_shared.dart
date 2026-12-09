@@ -250,3 +250,118 @@ class TransactionRowTile extends StatelessWidget {
     );
   }
 }
+
+/// Safe modal text-prompt dialog whose [TextEditingController] lives inside a
+/// [StatefulWidget] so disposal happens only after the route finishes unmounting.
+Future<({String action, String text})?> showTextPromptDialog(
+  BuildContext context, {
+  required String title,
+  String initialValue = '',
+  String? labelText,
+  String? hintText,
+  bool autofocus = true,
+  TextInputType? keyboardType,
+  int maxLines = 1,
+  String confirmLabel = '儲存',
+  String confirmAction = 'save',
+  String? extraActionLabel,
+  String? extraActionValue,
+}) {
+  return showDialog<({String action, String text})>(
+    context: context,
+    builder: (_) => _TextPromptDialog(
+      title: title,
+      initialValue: initialValue,
+      labelText: labelText,
+      hintText: hintText,
+      autofocus: autofocus,
+      keyboardType: keyboardType,
+      maxLines: maxLines,
+      confirmLabel: confirmLabel,
+      confirmAction: confirmAction,
+      extraActionLabel: extraActionLabel,
+      extraActionValue: extraActionValue,
+    ),
+  );
+}
+
+class _TextPromptDialog extends StatefulWidget {
+  const _TextPromptDialog({
+    required this.title,
+    required this.initialValue,
+    this.labelText,
+    this.hintText,
+    required this.autofocus,
+    this.keyboardType,
+    required this.maxLines,
+    required this.confirmLabel,
+    required this.confirmAction,
+    this.extraActionLabel,
+    this.extraActionValue,
+  });
+
+  final String title;
+  final String initialValue;
+  final String? labelText;
+  final String? hintText;
+  final bool autofocus;
+  final TextInputType? keyboardType;
+  final int maxLines;
+  final String confirmLabel;
+  final String confirmAction;
+  final String? extraActionLabel;
+  final String? extraActionValue;
+
+  @override
+  State<_TextPromptDialog> createState() => _TextPromptDialogState();
+}
+
+class _TextPromptDialogState extends State<_TextPromptDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialValue,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        autofocus: widget.autofocus,
+        keyboardType: widget.keyboardType,
+        maxLines: widget.maxLines,
+        decoration: InputDecoration(
+          labelText: widget.labelText,
+          hintText: widget.hintText,
+        ),
+      ),
+      actions: [
+        if (widget.extraActionLabel != null && widget.extraActionValue != null)
+          TextButton(
+            onPressed: () => Navigator.of(context).pop((
+              action: widget.extraActionValue!,
+              text: _controller.text,
+            )),
+            child: Text(widget.extraActionLabel!),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop((
+            action: widget.confirmAction,
+            text: _controller.text,
+          )),
+          child: Text(widget.confirmLabel),
+        ),
+      ],
+    );
+  }
+}

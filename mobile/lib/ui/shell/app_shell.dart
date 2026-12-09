@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../providers/app_providers.dart';
 import '../features/accounts/accounts_screen.dart';
 import '../features/fx/fx_calculator_screen.dart';
+import '../features/groups/groups_screen.dart';
 import '../features/overview/overview_screen.dart';
 import '../features/quick_entry/quick_entry_sheet.dart';
 import '../features/settings/settings_screen.dart';
@@ -116,7 +117,7 @@ class AppShell extends ConsumerWidget {
         children: const [
           OverviewScreen(),
           TransactionsScreen(),
-          _GroupsComingSoonTab(),
+          GroupsScreen(),
           AccountsScreen(),
         ],
       ),
@@ -284,61 +285,6 @@ class _NavItem extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _GroupsComingSoonTab extends StatelessWidget {
-  const _GroupsComingSoonTab();
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '即將推出 · M4',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  '群組分帳與最少結算計畫',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '將於 M4 完整整合均分／指定金額／份數分攤、個人分帳連動與 v1 JSON 備份互通；M5 規劃端對端加密即時分組同步。',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

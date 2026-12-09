@@ -7,14 +7,50 @@ import 'package:pocketledger_mobile/data/db/database.dart';
 import 'package:pocketledger_mobile/data/fx_api/fx_fetchers.dart';
 import 'package:pocketledger_mobile/domain/ocr_grouping.dart';
 import 'package:pocketledger_mobile/main.dart';
+import 'package:pocketledger_mobile/platform/local_platform_actions.dart';
 import 'package:pocketledger_mobile/platform/ocr/offline_ocr_channel.dart';
 import 'package:pocketledger_mobile/providers/app_providers.dart';
+
+class _FakeLocalPlatformActions implements LocalPlatformActions {
+  String? contactToPick = '小明';
+  String? lastSavedFilename;
+  String? lastSavedContent;
+  String? textToPick;
+  String? lastSharedText;
+  String? lastSharedSubject;
+
+  @override
+  Future<String?> pickContactName() async => contactToPick;
+
+  @override
+  Future<bool> saveTextFile({
+    required String filename,
+    required String mimeType,
+    required String content,
+  }) async {
+    lastSavedFilename = filename;
+    lastSavedContent = content;
+    return true;
+  }
+
+  @override
+  Future<String?> pickTextFile({
+    List<String> mimeTypes = const ['application/json', 'text/plain'],
+  }) async =>
+      textToPick;
+
+  @override
+  Future<void> shareText({required String text, String? subject}) async {
+    lastSharedText = text;
+    lastSharedSubject = subject;
+  }
+}
 
 class _TestFxFetcher implements FxRateFetcher {
   @override
   Future<FxFetchSnapshot> fetchRatesToBase(String baseCurrency) async {
     return (
-      DateTime(2026, 12, 8),
+      DateTime.now(),
       {
         'USD': Decimal.parse('7.800000'),
         'JPY': Decimal.parse('0.052000'),
@@ -167,6 +203,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('掃描收據'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('掃描收據'));
     await tester.pumpAndSettle();
 
@@ -186,5 +224,304 @@ void main() {
 
     // Back on Overview with updated expense recorded
     expect(find.text(r'-HK$ 18.50'), findsWidgets);
+  });
+
+  testWidgets(
+      'Groups tab creates group with contact picker, adds split expense, and shares settlement',
+      (WidgetTester tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final fakePlatform = _FakeLocalPlatformActions();
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        fxFetcherProvider.overrideWithValue(_TestFxFetcher()),
+        offlineOcrScannerProvider.overrideWithValue(_FakeOfflineOcrScanner()),
+        localPlatformActionsProvider.overrideWithValue(fakePlatform),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await bootstrapPocketLedger(container);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const PocketLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Switch to 分帳 tab
+    await tester.tap(find.text('分帳'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('建立第一個分帳群組'), findsOneWidget);
+    await tester.tap(find.text('建立第一個分帳群組'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, '群組名稱'),
+      '大阪自由行',
+    );
+    await tester.tap(find.text('從聯絡人挑選'));
+    await tester.pumpAndSettle();
+    expect(find.text('小明'), findsWidgets);
+
+    await tester.tap(find.text('建立群組'));
+    await tester.pumpAndSettle();
+
+    // Open group detail if list is shown
+    if (find.text('新增分帳').evaluate().isEmpty) {
+      await tester.tap(find.text('大阪自由行'));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.text('新增分帳'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, '消費說明'),
+      '大阪燒晚餐',
+    );
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (w) =>
+            w is TextField &&
+            (w.decoration?.labelText?.startsWith('總金額') ?? false),
+      ),
+      '300',
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('儲存群組消費'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('儲存群組消費'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('大阪燒晚餐'), findsOneWidget);
+    expect(find.textContaining('小明 → 我'), findsWidgets);
+
+    await tester.ensureVisible(find.text('分享結算'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('分享結算'));
+    await tester.pumpAndSettle();
+
+    expect(fakePlatform.lastSharedText, contains('大阪自由行'));
+    expect(fakePlatform.lastSharedSubject, contains('大阪自由行'));
+  });
+
+  testWidgets(
+      'Overview budget, Analytics export, Recurring screen, and Settings demo + backup round-trip',
+      (WidgetTester tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final fakePlatform = _FakeLocalPlatformActions();
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        fxFetcherProvider.overrideWithValue(_TestFxFetcher()),
+        offlineOcrScannerProvider.overrideWithValue(_FakeOfflineOcrScanner()),
+        localPlatformActionsProvider.overrideWithValue(fakePlatform),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await bootstrapPocketLedger(container);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const PocketLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Set monthly budget directly from Overview card
+    await tester.ensureVisible(find.text('設定每月支出預算'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('設定每月支出預算'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (w) =>
+            w is TextField &&
+            (w.decoration?.labelText?.startsWith('每月總支出上限') ?? false),
+      ),
+      '8000',
+    );
+    await tester.tap(find.text('儲存'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('每月支出預算'), findsOneWidget);
+    expect(find.textContaining('預算正常'), findsOneWidget);
+
+    // 2. Navigate to Recurring screen
+    await tester.scrollUntilVisible(find.text('每月定期記帳'), 200);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('每月定期記帳'));
+    await tester.pumpAndSettle();
+    expect(find.text('定期自動記帳'), findsOneWidget);
+    expect(find.text('檢查到期'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // 3. Navigate to Analytics screen and export annual CSV
+    await tester.scrollUntilVisible(find.text('分析與報表'), 200);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('分析與報表'));
+    await tester.pumpAndSettle();
+    expect(find.text('財務分析與年度報表'), findsOneWidget);
+    expect(find.text('淨資產走勢'), findsOneWidget);
+
+    await tester.tap(find.text('年度報表與匯出'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('匯出年度 CSV'), 200);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('匯出年度 CSV'));
+    await tester.pumpAndSettle();
+    expect(fakePlatform.lastSavedFilename, endsWith('.csv'));
+    expect(fakePlatform.lastSavedContent, isNotEmpty);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // 4. Open Settings, load HK demo data, export v1 JSON backup, and restore
+    await tester.tap(find.byTooltip('設定'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('載入香港示範資料'),
+      250,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('載入香港示範資料'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('確認載入'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(find.text('匯出備份檔'), -200);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('匯出備份檔'));
+    await tester.pumpAndSettle();
+
+    expect(fakePlatform.lastSavedFilename, endsWith('.json'));
+    expect(fakePlatform.lastSavedContent, contains('"schema_version": 1'));
+
+    fakePlatform.textToPick = fakePlatform.lastSavedContent;
+    await tester.scrollUntilVisible(find.text('從檔案還原'), 200);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('從檔案還原'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('確認覆蓋還原'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('還原完成：'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Narrow 360px screen renders demo dropdowns in GroupExpense and Recurring sheets without overflow',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final db = AppDatabase(NativeDatabase.memory());
+    final fakePlatform = _FakeLocalPlatformActions();
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        fxFetcherProvider.overrideWithValue(_TestFxFetcher()),
+        offlineOcrScannerProvider.overrideWithValue(_FakeOfflineOcrScanner()),
+        localPlatformActionsProvider.overrideWithValue(fakePlatform),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await bootstrapPocketLedger(container);
+    await container.read(demoServiceProvider).resetAndLoadDemoData(
+          currency: 'HKD',
+          referenceDate: DateTime(2026, 12, 8),
+        );
+    container.read(ledgerRevisionProvider.notifier).state++;
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const PocketLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Open Groups tab -> demo group -> 新增分帳 (Sync Personal Share dropdowns)
+    await tester.tap(find.text('分帳'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('西貢週末聚餐'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('新增分帳'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('同步我的份額到個人記帳'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('同步我的份額到個人記帳'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('扣款帳戶'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('扣款帳戶'), findsOneWidget);
+    expect(find.text('支出分類'), findsOneWidget);
+
+    // Select a longer account name from 扣款帳戶 dropdown at 360px width
+    await tester.tap(
+      find.widgetWithText(DropdownButtonFormField<int>, '扣款帳戶'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('PayMe 電子錢包').last);
+    await tester.pumpAndSettle();
+
+    // Close GroupExpense sheet and return to Overview
+    Navigator.of(tester.element(find.text('新增群組消費'))).pop();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // 2. Switch to Overview -> RecurringScreen -> 新增規則 -> monthlyNthWeekday dropdowns
+    await tester.tap(find.text('總覽'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('每月定期記帳'), 200);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('每月定期記帳'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('新增規則'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('重複週期'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(
+        DropdownButtonFormField<dynamic>,
+        '重複週期',
+      ).evaluate().isNotEmpty
+          ? find.widgetWithText(DropdownButtonFormField<dynamic>, '重複週期')
+          : find.text('每月固定幾號').last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('每月第幾個星期幾').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('第幾個'), findsOneWidget);
+    expect(find.text('星期幾'), findsOneWidget);
   });
 }

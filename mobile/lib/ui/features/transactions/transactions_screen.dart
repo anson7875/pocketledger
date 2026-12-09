@@ -89,12 +89,20 @@ class TransactionsScreen extends ConsumerWidget {
                     items: [
                       const DropdownMenuItem<int?>(
                         value: null,
-                        child: Text('全部帳戶'),
+                        child: Text(
+                          '全部帳戶',
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
                       ),
                       for (final acc in accounts)
                         DropdownMenuItem<int?>(
                           value: acc.id,
-                          child: Text(acc.name),
+                          child: Text(
+                            acc.name,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
                         ),
                     ],
                     onChanged: (val) {
@@ -123,12 +131,20 @@ class TransactionsScreen extends ConsumerWidget {
                     items: [
                       const DropdownMenuItem<int?>(
                         value: null,
-                        child: Text('全部分類'),
+                        child: Text(
+                          '全部分類',
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
                       ),
                       for (final cat in categories)
                         DropdownMenuItem<int?>(
                           value: cat.id,
-                          child: Text(cat.name),
+                          child: Text(
+                            cat.name,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
                         ),
                     ],
                     onChanged: (val) {

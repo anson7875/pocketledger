@@ -444,10 +444,18 @@ class _AccountFormSheetState extends ConsumerState<_AccountFormSheet> {
             const SizedBox(height: 12),
             DropdownButtonFormField<AccountType>(
               initialValue: _accountType,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: '帳戶類型'),
               items: [
                 for (final t in AccountType.values)
-                  DropdownMenuItem(value: t, child: Text(t.labelZh)),
+                  DropdownMenuItem(
+                    value: t,
+                    child: Text(
+                      t.labelZh,
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                    ),
+                  ),
               ],
               onChanged: (val) {
                 if (val != null) {
@@ -459,10 +467,18 @@ class _AccountFormSheetState extends ConsumerState<_AccountFormSheet> {
             if (!_isEditing) ...[
               DropdownButtonFormField<String>(
                 initialValue: _currency,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: '幣別'),
                 items: [
                   for (final (code, label) in supportedCurrencies)
-                    DropdownMenuItem(value: code, child: Text(label)),
+                    DropdownMenuItem(
+                      value: code,
+                      child: Text(
+                        label,
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
                 ],
                 onChanged: (val) {
                   if (val != null) {
@@ -606,12 +622,17 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
             DropdownButtonFormField<int>(
               key: ValueKey(_fromAccountId),
               initialValue: _fromAccountId,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: '轉出帳戶'),
               items: [
                 for (final acc in widget.accounts)
                   DropdownMenuItem(
                     value: acc.id,
-                    child: Text('${acc.name} (${acc.currency})'),
+                    child: Text(
+                      '${acc.name} (${acc.currency})',
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                    ),
                   ),
               ],
               onChanged: (val) {
@@ -632,12 +653,17 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
             DropdownButtonFormField<int>(
               key: ValueKey(_toAccountId),
               initialValue: _toAccountId,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: '轉入帳戶'),
               items: [
                 for (final acc in widget.accounts.where((a) => a.id != _fromAccountId))
                   DropdownMenuItem(
                     value: acc.id,
-                    child: Text('${acc.name} (${acc.currency})'),
+                    child: Text(
+                      '${acc.name} (${acc.currency})',
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                    ),
                   ),
               ],
               onChanged: (val) {

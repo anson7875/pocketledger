@@ -120,10 +120,18 @@ class MerchantRulesScreen extends ConsumerWidget {
               const SizedBox(height: 12),
               DropdownButtonFormField<int>(
                 initialValue: selectedCatId,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: '對應支出分類'),
                 items: [
                   for (final Category cat in expenseCats)
-                    DropdownMenuItem(value: cat.id, child: Text(cat.name)),
+                    DropdownMenuItem(
+                      value: cat.id,
+                      child: Text(
+                        cat.name,
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
                 ],
                 onChanged: (val) {
                   if (val != null) {

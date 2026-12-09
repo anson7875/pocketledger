@@ -1,13 +1,16 @@
 import AVFoundation
+import ContactsUI
 import Flutter
 import ImageIO
 import PhotosUI
 import UIKit
+import UniformTypeIdentifiers
 import Vision
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var ocrHandler: OfflineOcrHandler?
+  private var filesHandler: LocalPlatformFilesHandler?
 
   override func application(
     _ application: UIApplication,
@@ -18,14 +21,26 @@ import Vision
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let messenger = engineBridge.applicationRegistrar.messenger()
+
     let channel = FlutterMethodChannel(
       name: "pocketledger/offline_ocr",
-      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+      binaryMessenger: messenger
     )
     let handler = OfflineOcrHandler()
     self.ocrHandler = handler
     channel.setMethodCallHandler { [weak handler] call, result in
       handler?.handle(call: call, result: result)
+    }
+
+    let filesChannel = FlutterMethodChannel(
+      name: "pocketledger/local_files",
+      binaryMessenger: messenger
+    )
+    let fHandler = LocalPlatformFilesHandler()
+    self.filesHandler = fHandler
+    filesChannel.setMethodCallHandler { [weak fHandler] call, result in
+      fHandler?.handle(call: call, result: result)
     }
   }
 }
@@ -379,5 +394,176 @@ private final class ReceiptCameraViewController: UIViewController,
     dismiss(animated: true) { [onCapture] in
       onCapture(data)
     }
+  }
+}
+
+private final class LocalPlatformFilesHandler: NSObject,
+  CNContactPickerDelegate,
+  UIDocumentPickerDelegate
+{
+  private var pendingResult: FlutterResult?
+
+  func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "pickContactName":
+      guard beginCall(result) else { return }
+      startContactPickFlow()
+    case "saveTextFile":
+      let args = call.arguments as? [String: Any]
+      let filename = args?["filename"] as? String ?? "pocketledger.txt"
+      let content = args?["content"] as? String ?? ""
+      shareTempFile(filename: filename, content: content, result: result)
+    case "pickTextFile":
+      guard beginCall(result) else { return }
+      startOpenDocumentFlow()
+    case "shareText":
+      let args = call.arguments as? [String: Any]
+      let text = args?["text"] as? String ?? ""
+      sharePlainText(text: text, result: result)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func beginCall(_ result: @escaping FlutterResult) -> Bool {
+    if pendingResult != nil {
+      result(
+        FlutterError(
+          code: "FILES_BUSY",
+          message: "正在處理另一項檔案或聯絡人操作，請稍候。",
+          details: nil
+        )
+      )
+      return false
+    }
+    pendingResult = result
+    return true
+  }
+
+  private func topViewController() -> UIViewController? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let keyWindow = scenes.flatMap { $0.windows }.first { $0.isKeyWindow }
+    var top = keyWindow?.rootViewController
+    while let presented = top?.presentedViewController {
+      top = presented
+    }
+    return top
+  }
+
+  private func startContactPickFlow() {
+    guard let presenter = topViewController() else {
+      finishError(code: "CONTACT_UNAVAILABLE", message: "無法開啟聯絡人選擇器。")
+      return
+    }
+    let picker = CNContactPickerViewController()
+    picker.delegate = self
+    presenter.present(picker, animated: true)
+  }
+
+  func contactPickerDidCancel(_ picker: CNContactPickerViewController) {
+    finishSuccess(nil)
+  }
+
+  func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact) {
+    let formatted = CNContactFormatter.string(from: contact, style: .fullName)?
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    if let name = formatted, !name.isEmpty {
+      finishSuccess(name)
+      return
+    }
+    let fallback = [contact.givenName, contact.familyName]
+      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+      .filter { !$0.isEmpty }
+      .joined(separator: " ")
+    let finalName = fallback.isEmpty ? contact.organizationName.trimmingCharacters(in: .whitespacesAndNewlines) : fallback
+    finishSuccess(finalName.isEmpty ? nil : finalName)
+  }
+
+  private func shareTempFile(filename: String, content: String, result: @escaping FlutterResult) {
+    guard let presenter = topViewController() else {
+      result(FlutterError(code: "SAVE_FAILED", message: "無法顯示匯出畫面。", details: nil))
+      return
+    }
+    let tempUrl = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+    do {
+      try content.data(using: .utf8)?.write(to: tempUrl, options: .atomic)
+    } catch {
+      result(FlutterError(code: "SAVE_FAILED", message: error.localizedDescription, details: nil))
+      return
+    }
+    let vc = UIActivityViewController(activityItems: [tempUrl], applicationActivities: nil)
+    vc.completionWithItemsHandler = { _, completed, _, _ in
+      try? FileManager.default.removeItem(at: tempUrl)
+      result(completed)
+    }
+    if let pop = vc.popoverPresentationController {
+      pop.sourceView = presenter.view
+      pop.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 0, height: 0)
+      pop.permittedArrowDirections = []
+    }
+    presenter.present(vc, animated: true)
+  }
+
+  private func startOpenDocumentFlow() {
+    guard let presenter = topViewController() else {
+      finishError(code: "OPEN_FAILED", message: "無法開啟檔案選擇器。")
+      return
+    }
+    let picker = UIDocumentPickerViewController(
+      forOpeningContentTypes: [UTType.json, UTType.plainText, UTType.commaSeparatedText]
+    )
+    picker.delegate = self
+    picker.allowsMultipleSelection = false
+    presenter.present(picker, animated: true)
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    finishSuccess(nil)
+  }
+
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    guard let url = urls.first else {
+      finishSuccess(nil)
+      return
+    }
+    let accessed = url.startAccessingSecurityScopedResource()
+    defer {
+      if accessed {
+        url.stopAccessingSecurityScopedResource()
+      }
+    }
+    do {
+      let content = try String(contentsOf: url, encoding: .utf8)
+      finishSuccess(content)
+    } catch {
+      finishError(code: "OPEN_FAILED", message: error.localizedDescription)
+    }
+  }
+
+  private func sharePlainText(text: String, result: @escaping FlutterResult) {
+    guard let presenter = topViewController() else {
+      result(FlutterError(code: "SHARE_FAILED", message: "無法開啟系統分享。", details: nil))
+      return
+    }
+    let vc = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+    if let pop = vc.popoverPresentationController {
+      pop.sourceView = presenter.view
+      pop.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 0, height: 0)
+      pop.permittedArrowDirections = []
+    }
+    presenter.present(vc, animated: true)
+    result(nil)
+  }
+
+  private func finishSuccess(_ payload: Any?) {
+    let result = pendingResult
+    pendingResult = nil
+    result?(payload)
+  }
+
+  private func finishError(code: String, message: String) {
+    let result = pendingResult
+    pendingResult = nil
+    result?(FlutterError(code: code, message: message, details: nil))
   }
 }

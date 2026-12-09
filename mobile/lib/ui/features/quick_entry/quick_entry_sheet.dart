@@ -555,6 +555,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         DropdownButtonFormField<int>(
           key: ValueKey(effectiveAccountId),
           initialValue: effectiveAccountId,
+          isExpanded: true,
           decoration: InputDecoration(
             labelText: _txType == TransactionType.transfer ? '轉出帳戶' : '帳戶',
           ),
@@ -562,7 +563,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             for (final acc in accounts)
               DropdownMenuItem(
                 value: acc.id,
-                child: Text('${acc.name} (${acc.currency})'),
+                child: Text(
+                  '${acc.name} (${acc.currency})',
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                ),
               ),
           ],
           onChanged: (val) {
@@ -582,12 +587,17 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           DropdownButtonFormField<int>(
             key: ValueKey(effectiveToAccountId),
             initialValue: effectiveToAccountId,
+            isExpanded: true,
             decoration: const InputDecoration(labelText: '轉入帳戶'),
             items: [
               for (final acc in accounts.where((a) => a.id != effectiveAccountId))
                 DropdownMenuItem(
                   value: acc.id,
-                  child: Text('${acc.name} (${acc.currency})'),
+                  child: Text(
+                    '${acc.name} (${acc.currency})',
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
                 ),
             ],
             onChanged: (val) => setState(() => _toAccountId = val),

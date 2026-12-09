@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+import tempfile
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -518,6 +519,501 @@ def build_receipts_vectors() -> dict[str, object]:
     }
 
 
+def build_splitting_vectors() -> dict[str, object]:
+    """Generate golden test vectors for ADR-0002 splitting and rounding rules."""
+    _ensure_src_on_path()
+    from pocketledger.db.models import RoundingMode, SplitMode
+    from pocketledger.domain.errors import ValidationError
+    from pocketledger.domain.splitting import SplitInput, calculate_expense_splits
+
+    scenarios: list[dict[str, object]] = [
+        {
+            "name": "equal_integer_payer_absorbs",
+            "total": "100.00",
+            "payer_id": 1,
+            "split_mode": "equal",
+            "rounding_mode": "integer",
+            "participants": [{"id": 1}, {"id": 2}, {"id": 3}],
+        },
+        {
+            "name": "equal_integer_large_payer_fallback_remainder",
+            "total": "10.05",
+            "payer_id": 1,
+            "split_mode": "equal",
+            "rounding_mode": "integer",
+            "participants": [{"id": 1}, {"id": 2}, {"id": 3}, {"id": 4}],
+        },
+        {
+            "name": "equal_integer_payer_not_in_participants",
+            "total": "100.50",
+            "payer_id": 99,
+            "split_mode": "equal",
+            "rounding_mode": "integer",
+            "participants": [{"id": 1}, {"id": 2}, {"id": 3}],
+        },
+        {
+            "name": "shares_integer",
+            "total": "240.00",
+            "payer_id": 3,
+            "split_mode": "shares",
+            "rounding_mode": "integer",
+            "participants": [
+                {"id": 1, "shares": "1"},
+                {"id": 2, "shares": "1"},
+                {"id": 3, "shares": "2"},
+            ],
+        },
+        {
+            "name": "equal_exact_cent",
+            "total": "100.00",
+            "payer_id": 2,
+            "split_mode": "equal",
+            "rounding_mode": "exact_cent",
+            "participants": [{"id": 1}, {"id": 2}, {"id": 3}],
+        },
+        {
+            "name": "exact_mode",
+            "total": "150.25",
+            "payer_id": 1,
+            "split_mode": "exact",
+            "rounding_mode": "integer",
+            "participants": [
+                {"id": 1, "exact": "50.25"},
+                {"id": 2, "exact": "100.00"},
+            ],
+        },
+    ]
+
+    valid_cases: list[dict[str, object]] = []
+    for sc in scenarios:
+        participants = [
+            SplitInput(
+                member_id=int(p["id"]),
+                exact_amount=Decimal(str(p["exact"])) if "exact" in p else None,
+                shares=Decimal(str(p["shares"])) if "shares" in p else None,
+            )
+            for p in sc["participants"]  # type: ignore[attr-defined]
+        ]
+        res = calculate_expense_splits(
+            total_amount=Decimal(str(sc["total"])),
+            payer_member_id=int(sc["payer_id"]),  # type: ignore[arg-type]
+            split_mode=SplitMode(str(sc["split_mode"])),
+            rounding_mode=RoundingMode(str(sc["rounding_mode"])),
+            participants=participants,
+        )
+        valid_cases.append(
+            {
+                **sc,
+                "expected": {str(k): str(v) for k, v in res.items()},
+            }
+        )
+
+    invalid_scenarios: list[dict[str, object]] = [
+        {
+            "name": "zero_total",
+            "total": "0.00",
+            "payer_id": 1,
+            "split_mode": "equal",
+            "rounding_mode": "integer",
+            "participants": [{"id": 1}],
+        },
+        {
+            "name": "exact_mismatch",
+            "total": "100.00",
+            "payer_id": 1,
+            "split_mode": "exact",
+            "rounding_mode": "integer",
+            "participants": [{"id": 1, "exact": "40.00"}, {"id": 2, "exact": "50.00"}],
+        },
+        {
+            "name": "duplicate_member",
+            "total": "100.00",
+            "payer_id": 1,
+            "split_mode": "equal",
+            "rounding_mode": "integer",
+            "participants": [{"id": 1}, {"id": 1}],
+        },
+    ]
+    invalid_cases: list[dict[str, object]] = []
+    for sc in invalid_scenarios:
+        participants = [
+            SplitInput(
+                member_id=int(p["id"]),
+                exact_amount=Decimal(str(p["exact"])) if "exact" in p else None,
+                shares=Decimal(str(p["shares"])) if "shares" in p else None,
+            )
+            for p in sc["participants"]  # type: ignore[attr-defined]
+        ]
+        try:
+            calculate_expense_splits(
+                total_amount=Decimal(str(sc["total"])),
+                payer_member_id=int(sc["payer_id"]),  # type: ignore[arg-type]
+                split_mode=SplitMode(str(sc["split_mode"])),
+                rounding_mode=RoundingMode(str(sc["rounding_mode"])),
+                participants=participants,
+            )
+        except ValidationError as exc:
+            invalid_cases.append({**sc, "error": str(exc)})
+        else:
+            msg = f"Expected ValidationError for {sc['name']}"
+            raise AssertionError(msg)
+
+    return {"schema_version": 1, "valid_cases": valid_cases, "invalid_cases": invalid_cases}
+
+
+def build_settlements_vectors() -> dict[str, object]:
+    """Generate golden test vectors for net balances and minimal transfer plans."""
+    _ensure_src_on_path()
+    from pocketledger.domain.settlements import (
+        calculate_net_balances,
+        compute_settlement_plan,
+        format_settlement_summary,
+    )
+
+    members = [(1, "我", True), (2, "阿明", False), (3, "嘉欣", False), (4, "小傑", False)]
+    expenses = [
+        (
+            1,
+            Decimal("900.00"),
+            [(1, Decimal("300.00")), (2, Decimal("300.00")), (3, Decimal("300.00"))],
+        ),
+        (
+            2,
+            Decimal("180.00"),
+            [(1, Decimal("60.00")), (2, Decimal("60.00")), (3, Decimal("60.00"))],
+        ),
+        (
+            3,
+            Decimal("240.00"),
+            [(1, Decimal("60.00")), (2, Decimal("60.00")), (3, Decimal("120.00"))],
+        ),
+        (1, Decimal("200.00"), [(2, Decimal("100.00")), (4, Decimal("100.00"))]),
+    ]
+    settlements = [(2, 1, Decimal("150.00"))]
+
+    balances = calculate_net_balances(members=members, expenses=expenses, settlements=settlements)
+    plan = compute_settlement_plan(balances)
+    summary = format_settlement_summary(
+        group_name="西貢週末聚餐",
+        currency="HKD",
+        total_spent=Decimal("1520.00"),
+        plan=plan,
+    )
+    settled_summary = format_settlement_summary(
+        group_name="已結清測試",
+        currency="HKD",
+        total_spent=Decimal("100.00"),
+        plan=[],
+    )
+
+    return {
+        "schema_version": 1,
+        "members": [{"id": m[0], "name": m[1], "is_self": m[2]} for m in members],
+        "expenses": [
+            {
+                "payer_id": p,
+                "total": str(t),
+                "splits": [{"member_id": mid, "share": str(sh)} for mid, sh in sp],
+            }
+            for p, t, sp in expenses
+        ],
+        "settlements": [{"from_id": f, "to_id": t, "amount": str(a)} for f, t, a in settlements],
+        "expected_balances": [
+            {
+                "member_id": b.member_id,
+                "member_name": b.member_name,
+                "is_self": b.is_self,
+                "net_balance": str(b.net_balance),
+            }
+            for b in balances
+        ],
+        "expected_plan": [
+            {
+                "from_member_id": tr.from_member_id,
+                "from_member_name": tr.from_member_name,
+                "to_member_id": tr.to_member_id,
+                "to_member_name": tr.to_member_name,
+                "amount": str(tr.amount),
+            }
+            for tr in plan
+        ],
+        "expected_summary": summary,
+        "expected_settled_summary": settled_summary,
+    }
+
+
+def build_budget_vectors() -> dict[str, object]:
+    """Generate golden test vectors for Monthly Budget computation."""
+    _ensure_src_on_path()
+    from pocketledger.domain.budget import compute_budget_summary
+
+    pairs = [
+        ("ok_zero", "8000.00", "0.00"),
+        ("ok_below_threshold", "8000.00", "6395.99"),
+        ("warning_exact_80", "8000.00", "6400.00"),
+        ("warning_at_100", "8000.00", "8000.00"),
+        ("exceeded_over_100", "8000.00", "9250.50"),
+    ]
+    cases = []
+    for name, b, s in pairs:
+        res = compute_budget_summary(Decimal(b), Decimal(s))
+        cases.append(
+            {
+                "name": name,
+                "budget": b,
+                "spent": s,
+                "expected": {
+                    "budget_amount": str(res.budget_amount),
+                    "spent_amount": str(res.spent_amount),
+                    "remaining_amount": str(res.remaining_amount),
+                    "usage_percentage": str(res.usage_percentage),
+                    "bar_width_percentage": str(res.bar_width_percentage),
+                    "status": res.status.value,
+                },
+            }
+        )
+    return {"schema_version": 1, "cases": cases}
+
+
+def build_recurring_vectors() -> dict[str, object]:
+    """Generate golden test vectors for Recurring schedule dates and labels."""
+    _ensure_src_on_path()
+    from datetime import date
+
+    from pocketledger.db.models import RecurringFrequency
+    from pocketledger.domain.errors import ValidationError
+    from pocketledger.domain.recurring import (
+        compute_monthly_day,
+        compute_nth_weekday_in_month,
+        first_occurrence_on_or_after,
+        format_schedule_label,
+        next_occurrence_after,
+    )
+
+    monthly_day_cases = [
+        {"year": y, "month": m, "day": d, "expected": compute_monthly_day(y, m, d).isoformat()}
+        for y, m, d in [(2026, 2, 31), (2024, 2, 31), (2026, 12, 15)]
+    ]
+
+    nth_weekday_cases = [
+        {
+            "year": y,
+            "month": m,
+            "weekday": wd,
+            "nth": nth,
+            "expected": compute_nth_weekday_in_month(y, m, wd, nth).isoformat(),
+        }
+        for y, m, wd, nth in [
+            (2026, 12, 0, 1),  # 1st Monday of Dec 2026
+            (2026, 12, 4, -1),  # Last Friday of Dec 2026
+            (2026, 2, 6, 4),  # 4th Sunday of Feb 2026
+        ]
+    ]
+
+    schedule_cases_raw = [
+        ("monthly_day", "2026-01-31", 31, None, None),
+        ("monthly_day", "2026-02-15", 10, None, None),
+        ("monthly_nth_weekday", "2026-12-08", None, 0, 1),
+        ("monthly_nth_weekday", "2026-12-01", None, 4, -1),
+        ("weekly", "2026-12-08", None, 4, None),
+    ]
+    schedule_cases = []
+    for freq_str, start_iso, dom, wd, nth in schedule_cases_raw:
+        freq = RecurringFrequency(freq_str)
+        start = date.fromisoformat(start_iso)
+        first_dt = first_occurrence_on_or_after(
+            freq, start, day_of_month=dom, weekday=wd, nth_weekday=nth
+        )
+        next_dt = next_occurrence_after(
+            freq, first_dt, day_of_month=dom, weekday=wd, nth_weekday=nth
+        )
+        label = format_schedule_label(freq, day_of_month=dom, weekday=wd, nth_weekday=nth)
+        schedule_cases.append(
+            {
+                "frequency": freq_str,
+                "start_on": start_iso,
+                "day_of_month": dom,
+                "weekday": wd,
+                "nth_weekday": nth,
+                "expected_first": first_dt.isoformat(),
+                "expected_next": next_dt.isoformat(),
+                "expected_label": label,
+            }
+        )
+
+    invalid_dom_raises = False
+    try:
+        first_occurrence_on_or_after(
+            RecurringFrequency.MONTHLY_DAY, date(2026, 1, 1), day_of_month=32
+        )
+    except ValidationError:
+        invalid_dom_raises = True
+
+    return {
+        "schema_version": 1,
+        "monthly_day_cases": monthly_day_cases,
+        "nth_weekday_cases": nth_weekday_cases,
+        "schedule_cases": schedule_cases,
+        "invalid_dom_raises": invalid_dom_raises,
+    }
+
+
+def build_analytics_vectors() -> dict[str, object]:
+    """Generate golden test vectors for Net Worth trends, monthly bars, annual summary & CSV."""
+    _ensure_src_on_path()
+    from datetime import date
+
+    from pocketledger.domain.analytics import (
+        CurrencyHolding,
+        build_annual_summary,
+        build_monthly_comparison,
+        build_net_worth_trend,
+        recent_month_keys,
+        render_annual_summary_csv,
+    )
+
+    today = date(2026, 12, 8)
+    keys6 = [f"{y:04d}-{m:02d}" for y, m in recent_month_keys(6, today=today)]
+    keys12 = [f"{y:04d}-{m:02d}" for y, m in recent_month_keys(12, today=today)]
+
+    holdings = [
+        CurrencyHolding(
+            currency="HKD",
+            native_balance=Decimal("30000.00"),
+            base_balance=Decimal("30000.00"),
+            assets_base=Decimal("30400.00"),
+            liabilities_base=Decimal("400.00"),
+            account_count=2,
+        ),
+        CurrencyHolding(
+            currency="USD",
+            native_balance=Decimal("1000.00"),
+            base_balance=Decimal("7780.00"),
+            assets_base=Decimal("7780.00"),
+            liabilities_base=Decimal("0.00"),
+            account_count=1,
+        ),
+    ]
+    raw_nw = [
+        ("2026-07", Decimal("25000.00"), Decimal("1000.00")),
+        ("2026-08", Decimal("27500.00"), Decimal("800.00")),
+        ("2026-09", Decimal("27000.00"), Decimal("1200.00")),
+        ("2026-10", Decimal("31000.00"), Decimal("500.00")),
+        ("2026-11", Decimal("34000.00"), Decimal("400.00")),
+        ("2026-12", Decimal("38180.00"), Decimal("400.00")),
+    ]
+    trend = build_net_worth_trend("HKD", 6, raw_nw, holdings)
+    flat_trend = build_net_worth_trend(
+        "HKD", 6, [("2026-12", Decimal("1000.00"), Decimal("0.00"))], []
+    )
+
+    raw_comp = [
+        ("2026-07", Decimal("26500.00"), Decimal("8200.00")),
+        ("2026-08", Decimal("26500.00"), Decimal("0.00")),
+        ("2026-09", Decimal("0.00"), Decimal("7500.00")),
+        ("2026-10", Decimal("26500.00"), Decimal("6100.00")),
+        ("2026-11", Decimal("28000.00"), Decimal("5900.00")),
+        ("2026-12", Decimal("26500.00"), Decimal("100.00")),
+    ]
+    comp = build_monthly_comparison("HKD", 6, raw_comp)
+
+    annual_monthly = [
+        (f"2026-{m:02d}", Decimal("20000.00"), Decimal("5000.00")) for m in range(1, 13)
+    ]
+    annual_cats = [(1, "餐飲", Decimal("36000.00")), (2, "交通", Decimal("24000.00"))]
+    annual = build_annual_summary(2026, "HKD", annual_monthly, annual_cats)
+    csv_out = render_annual_summary_csv(annual)
+
+    return {
+        "schema_version": 1,
+        "keys6": keys6,
+        "keys12": keys12,
+        "raw_nw": [[m, str(a), str(liab)] for m, a, liab in raw_nw],
+        "expected_trend": {
+            "current_net_worth": str(trend.current_net_worth),
+            "change_amount": str(trend.change_amount),
+            "change_percentage": str(trend.change_percentage),
+            "min_value": str(trend.min_value),
+            "max_value": str(trend.max_value),
+            "polyline_points": trend.polyline_points,
+            "area_points": trend.area_points,
+            "points": [
+                {
+                    "month": p.month,
+                    "label": p.label,
+                    "net_worth": str(p.net_worth),
+                    "svg_x": str(p.svg_x),
+                    "svg_y": str(p.svg_y),
+                }
+                for p in trend.points
+            ],
+        },
+        "expected_single_flat_trend": {
+            "svg_x": str(flat_trend.points[0].svg_x),
+            "svg_y": str(flat_trend.points[0].svg_y),
+            "change_percentage": str(flat_trend.change_percentage)
+            if flat_trend.change_percentage is not None
+            else None,
+        },
+        "raw_comp": [[m, str(i), str(e)] for m, i, e in raw_comp],
+        "expected_comp": {
+            "total_income": str(comp.total_income),
+            "total_expenses": str(comp.total_expenses),
+            "net_cash_flow": str(comp.net_cash_flow),
+            "average_monthly_expense": str(comp.average_monthly_expense),
+            "max_monthly_amount": str(comp.max_monthly_amount),
+            "points": [
+                {
+                    "month": p.month,
+                    "income_bar_height": str(p.income_bar_height),
+                    "expense_bar_height": str(p.expense_bar_height),
+                }
+                for p in comp.points
+            ],
+        },
+        "annual_input": {
+            "year": 2026,
+            "monthly": [[m, str(i), str(e)] for m, i, e in annual_monthly],
+            "cats": [[cid, cname, str(amt)] for cid, cname, amt in annual_cats],
+        },
+        "expected_annual": {
+            "total_income": str(annual.total_income),
+            "total_expenses": str(annual.total_expenses),
+            "net_savings": str(annual.net_savings),
+            "savings_rate": str(annual.savings_rate),
+            "csv": csv_out,
+        },
+    }
+
+
+def build_backup_v1_demo_vector() -> dict[str, object]:
+    """Generate a real Python v1 JSON backup from HK demo data for cross-language parity."""
+    _ensure_src_on_path()
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from pocketledger.db.migrations import run_migrations
+    from pocketledger.services.backup import export_backup_payload
+    from pocketledger.services.demo import reset_and_load_demo_data
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        db_url = f"sqlite:///{(Path(tmp_dir) / 'demo_vector.db').as_posix()}"
+        run_migrations(db_url)
+        engine = create_engine(db_url)
+        try:
+            with Session(engine) as session:
+                reset_and_load_demo_data(
+                    session,
+                    currency="HKD",
+                    reference_date=date(2026, 12, 8),
+                )
+                payload = export_backup_payload(session, currency="HKD")
+                payload["exported_at"] = "2026-12-08T00:00:00+00:00"
+                return payload
+        finally:
+            engine.dispose()
+
+
 def main() -> None:
     """Write all golden test vector JSON files."""
     VECTORS_DIR.mkdir(parents=True, exist_ok=True)
@@ -529,6 +1025,12 @@ def main() -> None:
         "fx.json": build_fx_vectors(),
         "ocr_grouping.json": build_ocr_grouping_vectors(),
         "receipts.json": build_receipts_vectors(),
+        "splitting.json": build_splitting_vectors(),
+        "settlements.json": build_settlements_vectors(),
+        "budget.json": build_budget_vectors(),
+        "recurring.json": build_recurring_vectors(),
+        "analytics.json": build_analytics_vectors(),
+        "backup_v1_demo.json": build_backup_v1_demo_vector(),
     }
     for filename, data in outputs.items():
         target = VECTORS_DIR / filename

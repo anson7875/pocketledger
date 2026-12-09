@@ -1,9 +1,11 @@
 import 'package:decimal/decimal.dart';
 
+import '../domain/budget.dart';
 import '../domain/enums.dart';
 import '../domain/money.dart';
 import '../domain/overview.dart';
 import 'accounts_service.dart';
+import 'budget_service.dart';
 import 'transactions_service.dart';
 
 class MonthlyOverviewView {
@@ -18,6 +20,7 @@ class MonthlyOverviewView {
     required this.netCashFlow,
     required this.categoryBreakdown,
     required this.recentTransactions,
+    this.budgetSummary,
   });
 
   final String month;
@@ -30,13 +33,19 @@ class MonthlyOverviewView {
   final Decimal netCashFlow;
   final List<CategoryBreakdownItem> categoryBreakdown;
   final List<TransactionView> recentTransactions;
+  final MonthlyBudgetSummary? budgetSummary;
 }
 
 class OverviewService {
-  OverviewService(this._accountsService, this._transactionsService);
+  OverviewService(
+    this._accountsService,
+    this._transactionsService, [
+    this._budgetService,
+  ]);
 
   final AccountsService _accountsService;
   final TransactionsService _transactionsService;
+  final BudgetService? _budgetService;
 
   Future<MonthlyOverviewView> getMonthlyOverview({
     String? month,
@@ -92,6 +101,11 @@ class OverviewService {
     final netCashFlow = quantizeMoney(totalIncome - totalExpenses);
     final breakdown = computeCategoryBreakdown(expenseRows, totalExpenses);
 
+    final configuredBudget = await _budgetService?.getMonthlyBudget();
+    final budgetSummary = configuredBudget != null
+        ? computeBudgetSummary(configuredBudget, totalExpenses)
+        : null;
+
     return MonthlyOverviewView(
       month: monthKey,
       prevMonth: shiftMonth(year, monthNum, -1),
@@ -103,6 +117,7 @@ class OverviewService {
       netCashFlow: netCashFlow,
       categoryBreakdown: breakdown,
       recentTransactions: monthTxs.take(recentLimit).toList(),
+      budgetSummary: budgetSummary,
     );
   }
 }

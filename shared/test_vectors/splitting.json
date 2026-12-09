@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "valid_cases": [
+    {
+      "name": "equal_integer_payer_absorbs",
+      "total": "100.00",
+      "payer_id": 1,
+      "split_mode": "equal",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        }
+      ],
+      "expected": {
+        "1": "32.00",
+        "2": "34.00",
+        "3": "34.00"
+      }
+    },
+    {
+      "name": "equal_integer_large_payer_fallback_remainder",
+      "total": "10.05",
+      "payer_id": 1,
+      "split_mode": "equal",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        },
+        {
+          "id": 4
+        }
+      ],
+      "expected": {
+        "1": "1.05",
+        "2": "3.00",
+        "3": "3.00",
+        "4": "3.00"
+      }
+    },
+    {
+      "name": "equal_integer_payer_not_in_participants",
+      "total": "100.50",
+      "payer_id": 99,
+      "split_mode": "equal",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        }
+      ],
+      "expected": {
+        "1": "34.50",
+        "2": "33.00",
+        "3": "33.00"
+      }
+    },
+    {
+      "name": "shares_integer",
+      "total": "240.00",
+      "payer_id": 3,
+      "split_mode": "shares",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1,
+          "shares": "1"
+        },
+        {
+          "id": 2,
+          "shares": "1"
+        },
+        {
+          "id": 3,
+          "shares": "2"
+        }
+      ],
+      "expected": {
+        "1": "60.00",
+        "2": "60.00",
+        "3": "120.00"
+      }
+    },
+    {
+      "name": "equal_exact_cent",
+      "total": "100.00",
+      "payer_id": 2,
+      "split_mode": "equal",
+      "rounding_mode": "exact_cent",
+      "participants": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        }
+      ],
+      "expected": {
+        "1": "33.33",
+        "2": "33.34",
+        "3": "33.33"
+      }
+    },
+    {
+      "name": "exact_mode",
+      "total": "150.25",
+      "payer_id": 1,
+      "split_mode": "exact",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1,
+          "exact": "50.25"
+        },
+        {
+          "id": 2,
+          "exact": "100.00"
+        }
+      ],
+      "expected": {
+        "1": "50.25",
+        "2": "100.00"
+      }
+    }
+  ],
+  "invalid_cases": [
+    {
+      "name": "zero_total",
+      "total": "0.00",
+      "payer_id": 1,
+      "split_mode": "equal",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1
+        }
+      ],
+      "error": "分帳總金額必須大於 0。"
+    },
+    {
+      "name": "exact_mismatch",
+      "total": "100.00",
+      "payer_id": 1,
+      "split_mode": "exact",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1,
+          "exact": "40.00"
+        },
+        {
+          "id": 2,
+          "exact": "50.00"
+        }
+      ],
+      "error": "指定金額加總必須等於分帳總金額。"
+    },
+    {
+      "name": "duplicate_member",
+      "total": "100.00",
+      "payer_id": 1,
+      "split_mode": "equal",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1
+        },
+        {
+          "id": 1
+        }
+      ],
+      "error": "分帳成員不可重複。"
+    }
+  ]
+}
