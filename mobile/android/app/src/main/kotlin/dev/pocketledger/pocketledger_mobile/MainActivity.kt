@@ -22,16 +22,21 @@ class MainActivity : FlutterActivity() {
         private const val REQ_CONTACT_PICK = 4201
         private const val REQ_CREATE_DOCUMENT = 4202
         private const val REQ_OPEN_DOCUMENT = 4203
+        private const val REQ_QR_CAMERA_PERMISSION = 4204
+        private const val REQ_QR_SCAN = 4205
     }
 
     private var pendingOcrResult: MethodChannel.Result? = null
     private var pendingFilesResult: MethodChannel.Result? = null
     private var pendingSaveContent: String? = null
+    private var filesChannel: MethodChannel? = null
+    private var initialDeepLink: String? = null
     private val ioExecutor = Executors.newSingleThreadExecutor()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        extractDeepLink(intent)?.let { initialDeepLink = it }
 
         MethodChannel(messenger, OCR_CHANNEL_NAME).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -51,7 +56,9 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        MethodChannel(messenger, FILES_CHANNEL_NAME).setMethodCallHandler { call, result ->
+        val channel = MethodChannel(messenger, FILES_CHANNEL_NAME)
+        filesChannel = channel
+        channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "pickContactName" -> {
                     if (!beginPendingFilesCall(result)) {
@@ -89,8 +96,37 @@ class MainActivity : FlutterActivity() {
                     startActivity(Intent.createChooser(sendIntent, subject ?: "分享內容"))
                     result.success(null)
                 }
+                "scanQrCode" -> {
+                    if (!beginPendingFilesCall(result)) {
+                        return@setMethodCallHandler
+                    }
+                    startQrScanFlow()
+                }
+                "getInitialDeepLink" -> {
+                    val link = initialDeepLink
+                    initialDeepLink = null
+                    result.success(link)
+                }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractDeepLink(intent)?.let { deepLink ->
+            initialDeepLink = deepLink
+            filesChannel?.invokeMethod("onDeepLink", deepLink)
+        }
+    }
+
+    private fun extractDeepLink(targetIntent: Intent?): String? {
+        val uri = targetIntent?.data ?: return null
+        return if (uri.scheme.equals("pocketledger", ignoreCase = true)) {
+            uri.toString()
+        } else {
+            null
         }
     }
 
@@ -199,6 +235,33 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun startQrScanFlow() {
+        val hasCamera = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+        if (!hasCamera) {
+            finishFilesError("CAMERA_UNAVAILABLE", "目前裝置未偵測到相機，請改用貼上分享連結。")
+            return
+        }
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.CAMERA,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            launchQrScanActivity()
+        } else {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.CAMERA),
+                REQ_QR_CAMERA_PERMISSION,
+            )
+        }
+    }
+
+    private fun launchQrScanActivity() {
+        val intent = Intent(this, QrScanActivity::class.java)
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, REQ_QR_SCAN)
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -211,6 +274,16 @@ class MainActivity : FlutterActivity() {
                 launchCameraActivity()
             } else {
                 finishOcrError("PERMISSION_DENIED", "尚未取得相機權限。")
+            }
+            return
+        }
+        if (requestCode == REQ_QR_CAMERA_PERMISSION) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                launchQrScanActivity()
+            } else {
+                finishFilesError("PERMISSION_DENIED", "尚未取得相機權限。")
             }
             return
         }
@@ -369,6 +442,16 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 }
+                return
+            }
+
+            REQ_QR_SCAN -> {
+                if (resultCode != Activity.RESULT_OK || data == null) {
+                    finishFilesSuccess(null)
+                    return
+                }
+                val text = data.getStringExtra(QrScanActivity.EXTRA_QR_TEXT)?.trim()
+                finishFilesSuccess(if (text.isNullOrEmpty()) null else text)
                 return
             }
         }

@@ -6,6 +6,7 @@ import '../domain/enums.dart';
 import '../domain/errors.dart';
 import '../domain/fx.dart';
 import '../domain/money.dart';
+import '../domain/shared_group.dart';
 import '../domain/splitting.dart';
 import 'fx_service.dart';
 
@@ -47,6 +48,7 @@ class GroupExpenseView {
   const GroupExpenseView({
     required this.id,
     required this.groupId,
+    required this.syncUuid,
     required this.payerMemberId,
     required this.payerName,
     required this.description,
@@ -65,6 +67,7 @@ class GroupExpenseView {
 
   final int id;
   final int groupId;
+  final String syncUuid;
   final int payerMemberId;
   final String payerName;
   final String description;
@@ -430,6 +433,7 @@ class GroupsService {
               splitMode: splitMode.value,
               roundingMode: drift.Value(roundingMode.value),
               occurredOn: txDate,
+              syncUuid: drift.Value(generateUuidV4()),
             ),
           );
 
@@ -683,6 +687,7 @@ class GroupsService {
           return GroupExpenseView(
             id: exp.id,
             groupId: exp.groupId,
+            syncUuid: exp.syncUuid,
             payerMemberId: exp.payerMemberId,
             payerName: payer?.name ?? '',
             description: exp.description,

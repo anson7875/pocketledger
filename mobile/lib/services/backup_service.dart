@@ -9,6 +9,7 @@ import '../domain/enums.dart';
 import '../domain/errors.dart';
 import '../domain/fx.dart';
 import '../domain/money.dart';
+import '../domain/shared_group.dart';
 import 'budget_service.dart';
 import 'settings_service.dart';
 
@@ -354,6 +355,8 @@ class BackupService {
 
     await _db.transaction(() async {
       await _db.delete(_db.transactions).go();
+      await _db.delete(_db.subscribedSharedGroups).go();
+      await _db.delete(_db.groupShareLinks).go();
       await _db.delete(_db.recurringRules).go();
       await _db.delete(_db.merchantCategoryRules).go();
       await _db.delete(_db.exchangeRates).go();
@@ -420,6 +423,7 @@ class BackupService {
                 splitMode: splitMode.value,
                 roundingMode: drift.Value(roundingMode.value),
                 occurredOn: occurredOn,
+                syncUuid: drift.Value(generateUuidV4()),
               ),
             );
         expMap[oldId] = inserted.id;

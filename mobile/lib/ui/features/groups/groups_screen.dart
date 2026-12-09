@@ -6,8 +6,11 @@ import '../../../domain/fx.dart';
 import '../../../domain/money.dart';
 import '../../../providers/app_providers.dart';
 import '../../../services/groups_service.dart';
+import '../../../services/share_sync_service.dart';
+import '../../theme/bento_theme.dart';
 import '../../widgets/bento_shared.dart';
 import 'group_detail_screen.dart';
+import 'subscribed_group_detail_screen.dart';
 
 class GroupsScreen extends ConsumerWidget {
   const GroupsScreen({super.key});
@@ -15,6 +18,9 @@ class GroupsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final groupsAsync = ref.watch(groupsProvider);
+    final shareLinksMap =
+        ref.watch(allGroupShareLinksProvider).valueOrNull ?? const {};
+    final subsAsync = ref.watch(subscribedGroupsProvider);
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -26,10 +32,17 @@ class GroupsScreen extends ConsumerWidget {
         },
         child: groupsAsync.when(
           data: (groups) {
+            final subs = subsAsync.valueOrNull ?? const [];
             return ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
               children: [
+                OutlinedButton.icon(
+                  onPressed: () => showSubscribeShareDialog(context, ref),
+                  icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                  label: const Text('訂閱朋友的唯讀連結／掃描 QR 碼'),
+                ),
+                const SizedBox(height: 12),
                 if (groups.isEmpty)
                   Card(
                     child: Padding(
@@ -46,7 +59,7 @@ class GroupsScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '建立旅遊、聚餐或合租群組，支援均分／指定金額／份數分攤與最少轉帳結算，也可直接從手機聯絡人挑選朋友姓名。',
+                            '建立旅遊、聚餐或合租群組，支援均分／指定金額／份數分攤與最少轉帳結算，也可開啟端對端加密唯讀連結給朋友隨時查看。',
                             style: TextStyle(
                               fontSize: 13,
                               color: colorScheme.onSurfaceVariant,
@@ -64,13 +77,53 @@ class GroupsScreen extends ConsumerWidget {
                     ),
                   )
                 else ...[
+                  if (subs.isNotEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        '我建立的分帳群組',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
                   for (final group in groups) ...[
                     _GroupSummaryCard(
                       group: group,
+                      shareLink: shareLinksMap[group.id],
                       onTap: () async {
                         await Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => GroupDetailScreen(groupId: group.id),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                ],
+                if (subs.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      '已訂閱的唯讀群組',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  for (final sub in subs) ...[
+                    _SubscribedGroupSummaryCard(
+                      summary: sub,
+                      onTap: () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => SubscribedGroupDetailScreen(
+                              subscriptionId: sub.id,
+                            ),
                           ),
                         );
                       },
@@ -110,14 +163,17 @@ class _GroupSummaryCard extends StatelessWidget {
   const _GroupSummaryCard({
     required this.group,
     required this.onTap,
+    this.shareLink,
   });
 
   final SplitGroupSummary group;
+  final GroupShareLinkView? shareLink;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
     return Card(
       child: InkWell(
         onTap: onTap,
@@ -141,6 +197,32 @@ class _GroupSummaryCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
+                  if (shareLink != null) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (shareLink!.pendingSync
+                                ? const Color(0xFFD97706)
+                                : BentoColors.incomeColor(brightness))
+                            .withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        shareLink!.pendingSync ? '待同步' : '已加密分享',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: shareLink!.pendingSync
+                              ? const Color(0xFFD97706)
+                              : BentoColors.incomeColor(brightness),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 9,
@@ -192,6 +274,220 @@ class _GroupSummaryCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _SubscribedGroupSummaryCard extends StatelessWidget {
+  const _SubscribedGroupSummaryCard({
+    required this.summary,
+    required this.onTap,
+  });
+
+  final SubscribedSharedGroupSummary summary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
+    return Card(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      summary.groupName,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: BentoColors.transferColor(brightness)
+                          .withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '唯讀訂閱',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: BentoColors.transferColor(brightness),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      summary.claimedMemberName.isNotEmpty
+                          ? '認領為「${summary.claimedMemberName}」 · ${summary.expenseCount} 筆消費'
+                          : '${summary.memberCount} 位成員 · ${summary.expenseCount} 筆消費',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(
+                      formatMoney(
+                        summary.totalSpent,
+                        currency: summary.currency,
+                      ),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Prompt user to subscribe to an E2EE read-only group link via paste or QR code scan.
+Future<void> showSubscribeShareDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  String? initialUrl,
+}) async {
+  await showDialog<void>(
+    context: context,
+    builder: (_) => _SubscribeShareDialog(initialUrl: initialUrl),
+  );
+}
+
+class _SubscribeShareDialog extends ConsumerStatefulWidget {
+  const _SubscribeShareDialog({this.initialUrl});
+
+  final String? initialUrl;
+
+  @override
+  ConsumerState<_SubscribeShareDialog> createState() =>
+      _SubscribeShareDialogState();
+}
+
+class _SubscribeShareDialogState extends ConsumerState<_SubscribeShareDialog> {
+  late final TextEditingController _urlController =
+      TextEditingController(text: widget.initialUrl ?? '');
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _scanQr() async {
+    try {
+      final raw = await ref.read(localPlatformActionsProvider).scanQrCode();
+      if (raw != null && mounted) {
+        setState(() => _urlController.text = raw);
+      }
+    } on DomainError catch (exc) {
+      if (mounted) {
+        showAppSnackBar(context, exc.message, isError: true);
+      }
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    try {
+      final detail = await ref
+          .read(shareSyncServiceProvider)
+          .subscribeToShareUrl(_urlController.text);
+      bumpLedgerRevision(ref);
+      if (mounted) {
+        Navigator.of(context).pop();
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => SubscribedGroupDetailScreen(
+              subscriptionId: detail.summary.id,
+            ),
+          ),
+        );
+      }
+    } on DomainError catch (exc) {
+      if (mounted) {
+        showAppSnackBar(context, exc.message, isError: true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _submitting = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('訂閱唯讀分帳群組'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            '貼上群主分享的 /s/...#k=... 網址，或直接掃描 QR Code 加入唯讀群組（不會上傳任何你的個人資料）。',
+            style: TextStyle(fontSize: 12),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _urlController,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: '分享連結',
+              hintText: 'https://.../s/xxxx#k=...',
+            ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _submitting ? null : _scanQr,
+            icon: const Icon(Icons.qr_code_scanner_rounded, size: 16),
+            label: const Text('掃描 QR 碼'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: _submitting ? null : _submit,
+          child: Text(_submitting ? '解密加入中...' : '加入訂閱'),
+        ),
+      ],
     );
   }
 }

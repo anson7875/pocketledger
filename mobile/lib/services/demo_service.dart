@@ -75,6 +75,8 @@ class DemoService {
   Future<void> _clearAllLedgerData() async {
     await _db.transaction(() async {
       await _db.delete(_db.transactions).go();
+      await _db.delete(_db.subscribedSharedGroups).go();
+      await _db.delete(_db.groupShareLinks).go();
       await _db.delete(_db.recurringRules).go();
       await _db.delete(_db.merchantCategoryRules).go();
       await _db.delete(_db.exchangeRates).go();

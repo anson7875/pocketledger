@@ -310,6 +310,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 14),
+          const _ShareServerSettingsCard(),
+          const SizedBox(height: 14),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -776,5 +778,114 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         showAppSnackBar(this.context, exc.message, isError: true);
       }
     }
+  }
+}
+
+class _ShareServerSettingsCard extends ConsumerWidget {
+  const _ShareServerSettingsCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final serverUrlAsync = ref.watch(shareServerBaseUrlProvider);
+    final serverUrl = serverUrlAsync.valueOrNull ?? '';
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              '唯讀分享伺服器（Cloudflare Worker）',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '僅存放端對端加密密文與雜湊權杖；預設連線至 https://pocketledger-share.anson7875.workers.dev，也可隨時切換為其他 Cloudflare Worker 或本機測試網址。',
+              style: TextStyle(
+                fontSize: 12,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SelectableText(
+              serverUrl.isEmpty ? '載入中...' : serverUrl,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: () async {
+                    final res = await showTextPromptDialog(
+                      context,
+                      title: '設定唯讀分享伺服器網址',
+                      initialValue: serverUrl,
+                      labelText: '伺服器網址',
+                      hintText: 'https://pocketledger-share.<帳號>.workers.dev',
+                    );
+                    if (res == null) return;
+                    try {
+                      await ref
+                          .read(shareSyncServiceProvider)
+                          .setShareServerBaseUrl(res.text);
+                      bumpLedgerRevision(ref);
+                      if (context.mounted) {
+                        showAppSnackBar(context, '已更新分享伺服器網址');
+                      }
+                    } on DomainError catch (exc) {
+                      if (context.mounted) {
+                        showAppSnackBar(context, exc.message, isError: true);
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const Text('變更網址'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    try {
+                      final ok = await ref
+                          .read(shareSyncServiceProvider)
+                          .testServerHealth();
+                      if (context.mounted) {
+                        showAppSnackBar(
+                          context,
+                          ok
+                              ? '分享伺服器連線正常！'
+                              : '伺服器回應異常，請檢查分享伺服器網址或網路連線。',
+                          isError: !ok,
+                        );
+                      }
+                    } on DomainError catch (exc) {
+                      if (context.mounted) {
+                        showAppSnackBar(context, exc.message, isError: true);
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons.wifi_tethering_rounded, size: 16),
+                  label: const Text('測試連線'),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    await ref
+                        .read(shareSyncServiceProvider)
+                        .resetShareServerBaseUrl();
+                    bumpLedgerRevision(ref);
+                    if (context.mounted) {
+                      showAppSnackBar(context, '已重設為預設雲端分享伺服器');
+                    }
+                  },
+                  child: const Text('重設預設'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

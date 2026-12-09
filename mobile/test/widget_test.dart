@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:decimal/decimal.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,11 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pocketledger_mobile/data/db/database.dart';
 import 'package:pocketledger_mobile/data/fx_api/fx_fetchers.dart';
+import 'package:pocketledger_mobile/data/share_api/share_api_client.dart';
+import 'package:pocketledger_mobile/domain/errors.dart';
 import 'package:pocketledger_mobile/domain/ocr_grouping.dart';
 import 'package:pocketledger_mobile/main.dart';
 import 'package:pocketledger_mobile/platform/local_platform_actions.dart';
 import 'package:pocketledger_mobile/platform/ocr/offline_ocr_channel.dart';
 import 'package:pocketledger_mobile/providers/app_providers.dart';
+import 'package:pocketledger_mobile/ui/widgets/qr_code_view.dart';
 
 class _FakeLocalPlatformActions implements LocalPlatformActions {
   String? contactToPick = '小明';
@@ -18,6 +23,10 @@ class _FakeLocalPlatformActions implements LocalPlatformActions {
   String? textToPick;
   String? lastSharedText;
   String? lastSharedSubject;
+  String? qrToReturn;
+  String? initialDeepLink;
+  final StreamController<String> deepLinkController =
+      StreamController<String>.broadcast();
 
   @override
   Future<String?> pickContactName() async => contactToPick;
@@ -43,6 +52,111 @@ class _FakeLocalPlatformActions implements LocalPlatformActions {
   Future<void> shareText({required String text, String? subject}) async {
     lastSharedText = text;
     lastSharedSubject = subject;
+  }
+
+  @override
+  Future<String?> scanQrCode() async => qrToReturn;
+
+  @override
+  Future<String?> getInitialDeepLink() async {
+    final link = initialDeepLink;
+    initialDeepLink = null;
+    return link;
+  }
+
+  @override
+  Stream<String> get deepLinkStream => deepLinkController.stream;
+}
+
+class _WidgetFakeShareApiClient implements ShareApiClient {
+  final Map<String, ({String editToken, String ciphertext, String iv, int version})>
+      _store = {};
+  int _seq = 0;
+
+  @override
+  Future<bool> checkHealth(String serverBaseUrl) async => true;
+
+  @override
+  Future<RemoteShareCreated> createShare({
+    required String serverBaseUrl,
+    required String ciphertext,
+    required String iv,
+    int? expiresInDays,
+  }) async {
+    _seq += 1;
+    final id = 'widgetshare_$_seq';
+    final tok = 'tok_$_seq';
+    _store[id] = (
+      editToken: tok,
+      ciphertext: ciphertext,
+      iv: iv,
+      version: 1,
+    );
+    final now = DateTime.now().toUtc();
+    return RemoteShareCreated(
+      shareId: id,
+      editToken: tok,
+      version: 1,
+      updatedAt: now,
+      expiresAt:
+          expiresInDays != null ? now.add(Duration(days: expiresInDays)) : null,
+    );
+  }
+
+  @override
+  Future<RemoteShareFetched> getShare({
+    required String serverBaseUrl,
+    required String shareId,
+  }) async {
+    final rec = _store[shareId];
+    if (rec == null) {
+      throw const NotFoundError('找不到分享。');
+    }
+    return RemoteShareFetched(
+      shareId: shareId,
+      ciphertext: rec.ciphertext,
+      iv: rec.iv,
+      version: rec.version,
+      updatedAt: DateTime.now().toUtc(),
+      expiresAt: null,
+    );
+  }
+
+  @override
+  Future<RemoteShareUpdated> updateShare({
+    required String serverBaseUrl,
+    required String shareId,
+    required String editToken,
+    required String ciphertext,
+    required String iv,
+    int? expiresInDays,
+    bool updateExpiry = false,
+  }) async {
+    final rec = _store[shareId];
+    if (rec == null) throw const NotFoundError('找不到分享。');
+    if (rec.editToken != editToken) throw const ConflictError('無權修改。');
+    final nextVer = rec.version + 1;
+    _store[shareId] = (
+      editToken: rec.editToken,
+      ciphertext: ciphertext,
+      iv: iv,
+      version: nextVer,
+    );
+    return RemoteShareUpdated(
+      shareId: shareId,
+      version: nextVer,
+      updatedAt: DateTime.now().toUtc(),
+      expiresAt: null,
+    );
+  }
+
+  @override
+  Future<void> deleteShare({
+    required String serverBaseUrl,
+    required String shareId,
+    required String editToken,
+  }) async {
+    _store.remove(shareId);
   }
 }
 
@@ -389,9 +503,15 @@ void main() {
     await tester.tap(find.byTooltip('設定'));
     await tester.pumpAndSettle();
 
+    final settingsScrollable = find
+        .byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        )
+        .last;
     await tester.scrollUntilVisible(
       find.text('載入香港示範資料'),
       250,
+      scrollable: settingsScrollable,
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('載入香港示範資料'));
@@ -399,7 +519,11 @@ void main() {
     await tester.tap(find.text('確認載入'));
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(find.text('匯出備份檔'), -200);
+    await tester.scrollUntilVisible(
+      find.text('匯出備份檔'),
+      -200,
+      scrollable: settingsScrollable,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('匯出備份檔'));
     await tester.pumpAndSettle();
@@ -408,7 +532,11 @@ void main() {
     expect(fakePlatform.lastSavedContent, contains('"schema_version": 1'));
 
     fakePlatform.textToPick = fakePlatform.lastSavedContent;
-    await tester.scrollUntilVisible(find.text('從檔案還原'), 200);
+    await tester.scrollUntilVisible(
+      find.text('從檔案還原'),
+      200,
+      scrollable: settingsScrollable,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('從檔案還原'));
     await tester.pumpAndSettle();
@@ -523,5 +651,116 @@ void main() {
 
     expect(find.text('第幾個'), findsOneWidget);
     expect(find.text('星期幾'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Narrow 360px M5 E2EE share link creation, QR code, and friend read-only subscription + personal sync',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final db = AppDatabase(NativeDatabase.memory());
+    final fakePlatform = _FakeLocalPlatformActions();
+    final fakeShareApi = _WidgetFakeShareApiClient();
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        fxFetcherProvider.overrideWithValue(_TestFxFetcher()),
+        offlineOcrScannerProvider.overrideWithValue(_FakeOfflineOcrScanner()),
+        localPlatformActionsProvider.overrideWithValue(fakePlatform),
+        shareApiClientProvider.overrideWithValue(fakeShareApi),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await bootstrapPocketLedger(container);
+    await container.read(demoServiceProvider).resetAndLoadDemoData(
+          currency: 'HKD',
+          referenceDate: DateTime(2026, 12, 8),
+        );
+    container.read(ledgerRevisionProvider.notifier).state++;
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const PocketLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Host enables E2EE share link on demo group 西貢週末聚餐
+    await tester.tap(find.text('分帳'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('西貢週末聚餐'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('分享唯讀連結'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, '你的對外顯示名稱'),
+      'Anson',
+    );
+    await tester.scrollUntilVisible(
+      find.text('建立唯讀加密分享連結'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('建立唯讀加密分享連結'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(QrCodeView), findsOneWidget);
+    expect(find.text('已與雲端加密連結同步'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('傳給朋友'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('傳給朋友'));
+    await tester.pumpAndSettle();
+    expect(fakePlatform.lastSharedText, contains('/s/'));
+    expect(fakePlatform.lastSharedText, contains('#k='));
+
+    final urlMatch =
+        RegExp(r'https?://[^\s]+#k=[A-Za-z0-9_-]+').firstMatch(
+      fakePlatform.lastSharedText!,
+    )!;
+    fakePlatform.qrToReturn = urlMatch.group(0);
+
+    // Dismiss share modal & return to Groups tab
+    Navigator.of(tester.element(find.text('端對端加密・唯讀分享連結'))).pop();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('已加密分享'), findsOneWidget);
+
+    // 2. Friend subscribes via QR scan button & claims '阿明' + auto-syncs personal share
+    await tester.tap(find.text('訂閱朋友的唯讀連結／掃描 QR 碼'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('掃描 QR 碼'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('加入訂閱'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('唯讀加密同步 · 群主維護'), findsOneWidget);
+    await tester.tap(
+      find.widgetWithText(DropdownButtonFormField<int?>, '我是這個群組裡的誰？'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('阿明').last);
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(find.text('自動同步我的份額到個人帳本'), 200);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('自動同步我的份額到個人帳本'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('扣款帳戶'), findsOneWidget);
+    expect(find.text('支出分類'), findsOneWidget);
   });
 }

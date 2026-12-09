@@ -1,0 +1,9 @@
+name = "pocketledger-share"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pocketledger-shares"
+database_id = "16e4958d-699d-43fe-85b8-632bbdde68dd"
+migrations_dir = "migrations"

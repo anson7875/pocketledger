@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +13,7 @@ import '../features/settings/settings_screen.dart';
 import '../features/transactions/transactions_screen.dart';
 import '../theme/bento_theme.dart';
 
-class AppShell extends ConsumerWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
 
   static const List<String> _tabTitles = [
@@ -22,7 +24,39 @@ class AppShell extends ConsumerWidget {
   ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  StreamSubscription<String>? _deepLinkSub;
+
+  @override
+  void initState() {
+    super.initState();
+    final actions = ref.read(localPlatformActionsProvider);
+    _deepLinkSub = actions.deepLinkStream.listen(_handleIncomingDeepLink);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final initial = await actions.getInitialDeepLink();
+      if (initial != null && mounted) {
+        _handleIncomingDeepLink(initial);
+      }
+    });
+  }
+
+  void _handleIncomingDeepLink(String rawLink) {
+    if (!mounted) return;
+    ref.read(activeTabProvider.notifier).state = 2;
+    showSubscribeShareDialog(context, ref, initialUrl: rawLink);
+  }
+
+  @override
+  void dispose() {
+    _deepLinkSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final activeTab = ref.watch(activeTabProvider);
     final currency = ref.watch(defaultCurrencyProvider);
     final brightness = Theme.of(context).brightness;
@@ -52,7 +86,7 @@ class AppShell extends ConsumerWidget {
             ),
             const SizedBox(width: 10),
             Text(
-              _tabTitles[activeTab],
+              AppShell._tabTitles[activeTab],
               style: const TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,

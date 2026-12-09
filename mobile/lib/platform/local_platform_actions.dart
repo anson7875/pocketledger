@@ -1,9 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 import '../domain/errors.dart';
 
 /// Zero-permission OS-scoped actions for contact display-name picking, local file
-/// import/export, and plain-text sharing.
+/// import/export, plain-text sharing, offline QR scanning, and deep links.
 abstract interface class LocalPlatformActions {
   /// Open OS Contact Picker and return only the chosen contact's display name,
   /// or `null` if cancelled. Never stores phone numbers or email addresses.
@@ -25,13 +27,36 @@ abstract interface class LocalPlatformActions {
 
   /// Open OS share sheet with plain [text].
   Future<void> shareText({required String text, String? subject});
+
+  /// Scan a QR code in-memory via the native camera and return its payload text,
+  /// or `null` if cancelled.
+  Future<String?> scanQrCode();
+
+  /// Return the initial `pocketledger://share?url=...` link if the app was cold-started by one.
+  Future<String?> getInitialDeepLink();
+
+  /// Stream of incoming `pocketledger://share?url=...` deep links while the app is running.
+  Stream<String> get deepLinkStream;
 }
 
 class MethodChannelLocalPlatformActions implements LocalPlatformActions {
-  const MethodChannelLocalPlatformActions();
+  MethodChannelLocalPlatformActions() {
+    _channel.setMethodCallHandler(_handleIncomingCall);
+  }
 
   static const MethodChannel _channel =
       MethodChannel('pocketledger/local_files');
+  static final StreamController<String> _deepLinkController =
+      StreamController<String>.broadcast();
+
+  Future<void> _handleIncomingCall(MethodCall call) async {
+    if (call.method == 'onDeepLink') {
+      final raw = call.arguments?.toString().trim();
+      if (raw != null && raw.isNotEmpty) {
+        _deepLinkController.add(raw);
+      }
+    }
+  }
 
   @override
   Future<String?> pickContactName() async {
@@ -94,4 +119,31 @@ class MethodChannelLocalPlatformActions implements LocalPlatformActions {
       throw const ValidationError('目前平台不支援系統分享，請改用複製文字。');
     }
   }
+
+  @override
+  Future<String?> scanQrCode() async {
+    try {
+      final raw = await _channel.invokeMethod<String>('scanQrCode');
+      final trimmed = raw?.trim();
+      return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+    } on PlatformException catch (exc) {
+      throw ValidationError(exc.message ?? '開啟相機掃描 QR Code 失敗，請改用貼上連結。');
+    } on MissingPluginException {
+      throw const ValidationError('目前平台不支援 QR Code 掃描，請直接貼上分享連結。');
+    }
+  }
+
+  @override
+  Future<String?> getInitialDeepLink() async {
+    try {
+      final raw = await _channel.invokeMethod<String>('getInitialDeepLink');
+      final trimmed = raw?.trim();
+      return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Stream<String> get deepLinkStream => _deepLinkController.stream;
 }

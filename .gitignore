@@ -59,3 +59,4 @@ mobile/ios/Runner/GeneratedPluginRegistrant.*
 *.apk
 *.aab
 *.ipa
+.wrangler/

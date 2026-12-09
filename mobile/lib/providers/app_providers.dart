@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
 import '../data/fx_api/fx_fetchers.dart';
+import '../data/share_api/share_api_client.dart';
 import '../domain/analytics.dart';
 import '../domain/enums.dart';
 import '../domain/overview.dart';
@@ -24,6 +25,7 @@ import '../services/receipts_service.dart';
 import '../services/recurring_service.dart';
 import '../services/settings_service.dart';
 import '../services/settlements_service.dart';
+import '../services/share_sync_service.dart';
 import '../services/transactions_service.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -145,7 +147,21 @@ final offlineOcrScannerProvider = Provider<OfflineOcrScanner>((ref) {
 });
 
 final localPlatformActionsProvider = Provider<LocalPlatformActions>((ref) {
-  return const MethodChannelLocalPlatformActions();
+  return MethodChannelLocalPlatformActions();
+});
+
+final shareApiClientProvider = Provider<ShareApiClient>((ref) {
+  return const HttpShareApiClient();
+});
+
+final shareSyncServiceProvider = Provider<ShareSyncService>((ref) {
+  return ShareSyncService(
+    ref.watch(databaseProvider),
+    ref.watch(shareApiClientProvider),
+    ref.watch(groupsServiceProvider),
+    ref.watch(settlementsServiceProvider),
+    ref.watch(fxServiceProvider),
+  );
 });
 
 /// Incremented whenever local SQLite data changes to refresh reactive providers.
@@ -285,6 +301,46 @@ final groupsProvider = FutureProvider<List<SplitGroupSummary>>((ref) async {
   return ref.watch(groupsServiceProvider).listGroups();
 });
 
+final allGroupShareLinksProvider =
+    FutureProvider<Map<int, GroupShareLinkView>>((ref) async {
+  ref.watch(ledgerRevisionProvider);
+  return ref.watch(shareSyncServiceProvider).listAllGroupShareLinks();
+});
+
+final groupShareLinkProvider =
+    FutureProvider.family<GroupShareLinkView?, int>((ref, groupId) async {
+  ref.watch(ledgerRevisionProvider);
+  return ref.watch(shareSyncServiceProvider).getGroupShareLink(groupId);
+});
+
+final subscribedGroupsProvider =
+    FutureProvider<List<SubscribedSharedGroupSummary>>((ref) async {
+  ref.watch(ledgerRevisionProvider);
+  return ref.watch(shareSyncServiceProvider).listSubscriptions();
+});
+
+final subscribedGroupDetailProvider =
+    FutureProvider.family<SubscribedSharedGroupDetail, int>((ref, id) async {
+  ref.watch(ledgerRevisionProvider);
+  return ref.watch(shareSyncServiceProvider).getSubscription(id);
+});
+
+final shareServerBaseUrlProvider = FutureProvider<String>((ref) async {
+  ref.watch(ledgerRevisionProvider);
+  return ref.watch(shareSyncServiceProvider).getShareServerBaseUrl();
+});
+
+/// Bump revision and asynchronously sync host cloud share if enabled on [groupId].
+Future<void> notifyGroupMutated(WidgetRef ref, int groupId) async {
+  bumpLedgerRevision(ref);
+  try {
+    await ref.read(shareSyncServiceProvider).markGroupSharePendingAndSync(groupId);
+    bumpLedgerRevision(ref);
+  } on Object {
+    // Keep offline pending state without interrupting local edits.
+  }
+}
+
 final groupDetailProvider =
     FutureProvider.family<SplitGroupDetail, int>((ref, groupId) async {
   ref.watch(ledgerRevisionProvider);
@@ -342,13 +398,22 @@ Future<FxAutoRefreshResult> triggerFxRefresh(
       .read(recurringServiceProvider)
       .processDueRecurringRules(baseCurrency: baseCurrency);
 
+  var cloudChanged = 0;
+  try {
+    final shareSync = ref.read(shareSyncServiceProvider);
+    cloudChanged += await shareSync.syncAllPendingHostShares();
+    cloudChanged += await shareSync.refreshAllSubscriptions();
+  } on Object {
+    // Offline or unreachable share server should not block pull-to-refresh.
+  }
+
   final result = await fxService.autoRefreshExchangeRatesIfStale(
     baseCurrency: baseCurrency,
     fetcher: fetcher,
     force: force,
   );
   ref.read(fxLastStatusProvider.notifier).state = result;
-  if (result.changed || recurringCreated > 0) {
+  if (result.changed || recurringCreated > 0 || cloudChanged > 0) {
     bumpLedgerRevision(ref);
   }
   return result;
@@ -373,4 +438,10 @@ Future<void> bootstrapPocketLedger(ProviderContainer container) async {
   await fxService.seedDefaultExchangeRates(baseCurrency: currency);
   await accounts.seedStarterAccountIfEmpty(defaultCurrency: currency);
   await recurring.processDueRecurringRules(baseCurrency: currency);
+
+  try {
+    await container.read(shareSyncServiceProvider).syncAllPendingHostShares();
+  } on Object {
+    // Keep offline pending state on startup.
+  }
 }

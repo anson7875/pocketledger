@@ -99,6 +99,8 @@ class GroupExpenses extends Table {
   TextColumn get roundingMode =>
       text().withLength(min: 1, max: 20).withDefault(const Constant('integer'))();
   TextColumn get occurredOn => text().map(const IsoDateTextConverter())();
+  TextColumn get syncUuid =>
+      text().withLength(max: 64).withDefault(const Constant(''))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 }
@@ -223,6 +225,8 @@ class Transactions extends Table {
       .references(RecurringRules, #id, onDelete: KeyAction.setNull)();
   TextColumn get receiptFingerprint =>
       text().withLength(max: 64).nullable()();
+  TextColumn get sourceSharedExpenseKey =>
+      text().withLength(max: 128).nullable().unique()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 
@@ -242,4 +246,64 @@ class AppSettings extends Table {
 
   @override
   Set<Column> get primaryKey => {key};
+}
+
+class GroupShareLinks extends Table {
+  @override
+  String get tableName => 'group_share_links';
+
+  IntColumn get groupId =>
+      integer().references(SplitGroups, #id, onDelete: KeyAction.cascade)();
+  TextColumn get serverBaseUrl => text().withLength(min: 1, max: 255)();
+  TextColumn get shareId => text().withLength(min: 8, max: 64).unique()();
+  TextColumn get editToken => text().withLength(min: 1, max: 255)();
+  TextColumn get encryptionKey => text().withLength(min: 1, max: 128)();
+  TextColumn get hostDisplayName =>
+      text().withLength(max: 60).withDefault(const Constant(''))();
+  DateTimeColumn get expiresAt => dateTime().nullable()();
+  DateTimeColumn get lastSyncedAt => dateTime().nullable()();
+  BoolColumn get pendingSync => boolean().withDefault(const Constant(false))();
+  TextColumn get lastError =>
+      text().withLength(max: 255).withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {groupId};
+}
+
+class SubscribedSharedGroups extends Table {
+  @override
+  String get tableName => 'subscribed_shared_groups';
+
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get serverBaseUrl => text().withLength(min: 1, max: 255)();
+  TextColumn get shareId => text().withLength(min: 8, max: 64)();
+  TextColumn get encryptionKey => text().withLength(min: 1, max: 128)();
+  TextColumn get shareUrl => text().withLength(min: 1, max: 512)();
+  TextColumn get groupName => text().withLength(min: 1, max: 120)();
+  TextColumn get currency =>
+      text().withLength(min: 3, max: 3).withDefault(const Constant('HKD'))();
+  IntColumn get claimedMemberId => integer().nullable()();
+  TextColumn get claimedMemberName =>
+      text().withLength(max: 60).withDefault(const Constant(''))();
+  BoolColumn get autoSyncPersonalShare =>
+      boolean().withDefault(const Constant(false))();
+  IntColumn get personalAccountId => integer()
+      .nullable()
+      .references(Accounts, #id, onDelete: KeyAction.setNull)();
+  IntColumn get personalCategoryId => integer()
+      .nullable()
+      .references(Categories, #id, onDelete: KeyAction.setNull)();
+  TextColumn get snapshotJson => text().withDefault(const Constant(''))();
+  IntColumn get remoteVersion => integer().withDefault(const Constant(0))();
+  DateTimeColumn get remoteUpdatedAt => dateTime().nullable()();
+  DateTimeColumn get lastFetchedAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {serverBaseUrl, shareId},
+      ];
 }

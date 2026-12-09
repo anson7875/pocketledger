@@ -30,6 +30,17 @@
 	<string>PocketLedger 僅於手機記憶體中離線辨識收據文字，絕不上傳雲端或儲存照片。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>PocketLedger 僅於手機記憶體中離線辨識您選取的收據圖片，絕不上傳雲端或複製原圖。</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>dev.pocketledger.share</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>pocketledger</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

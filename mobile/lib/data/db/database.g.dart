@@ -2382,6 +2382,19 @@ class $GroupExpensesTable extends GroupExpenses
         type: DriftSqlType.string,
         requiredDuringInsert: true,
       ).withConverter<DateTime>($GroupExpensesTable.$converteroccurredOn);
+  static const VerificationMeta _syncUuidMeta = const VerificationMeta(
+    'syncUuid',
+  );
+  @override
+  late final GeneratedColumn<String> syncUuid = GeneratedColumn<String>(
+    'sync_uuid',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(maxTextLength: 64),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -2417,6 +2430,7 @@ class $GroupExpensesTable extends GroupExpenses
     splitMode,
     roundingMode,
     occurredOn,
+    syncUuid,
     createdAt,
     updatedAt,
   ];
@@ -2488,6 +2502,12 @@ class $GroupExpensesTable extends GroupExpenses
         ),
       );
     }
+    if (data.containsKey('sync_uuid')) {
+      context.handle(
+        _syncUuidMeta,
+        syncUuid.isAcceptableOrUnknown(data['sync_uuid']!, _syncUuidMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -2549,6 +2569,10 @@ class $GroupExpensesTable extends GroupExpenses
           data['${effectivePrefix}occurred_on'],
         )!,
       ),
+      syncUuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_uuid'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -2581,6 +2605,7 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
   final String splitMode;
   final String roundingMode;
   final DateTime occurredOn;
+  final String syncUuid;
   final DateTime createdAt;
   final DateTime updatedAt;
   const GroupExpense({
@@ -2593,6 +2618,7 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
     required this.splitMode,
     required this.roundingMode,
     required this.occurredOn,
+    required this.syncUuid,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -2616,6 +2642,7 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
         $GroupExpensesTable.$converteroccurredOn.toSql(occurredOn),
       );
     }
+    map['sync_uuid'] = Variable<String>(syncUuid);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -2632,6 +2659,7 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
       splitMode: Value(splitMode),
       roundingMode: Value(roundingMode),
       occurredOn: Value(occurredOn),
+      syncUuid: Value(syncUuid),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -2652,6 +2680,7 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
       splitMode: serializer.fromJson<String>(json['splitMode']),
       roundingMode: serializer.fromJson<String>(json['roundingMode']),
       occurredOn: serializer.fromJson<DateTime>(json['occurredOn']),
+      syncUuid: serializer.fromJson<String>(json['syncUuid']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -2669,6 +2698,7 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
       'splitMode': serializer.toJson<String>(splitMode),
       'roundingMode': serializer.toJson<String>(roundingMode),
       'occurredOn': serializer.toJson<DateTime>(occurredOn),
+      'syncUuid': serializer.toJson<String>(syncUuid),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -2684,6 +2714,7 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
     String? splitMode,
     String? roundingMode,
     DateTime? occurredOn,
+    String? syncUuid,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => GroupExpense(
@@ -2696,6 +2727,7 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
     splitMode: splitMode ?? this.splitMode,
     roundingMode: roundingMode ?? this.roundingMode,
     occurredOn: occurredOn ?? this.occurredOn,
+    syncUuid: syncUuid ?? this.syncUuid,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -2720,6 +2752,7 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
       occurredOn: data.occurredOn.present
           ? data.occurredOn.value
           : this.occurredOn,
+      syncUuid: data.syncUuid.present ? data.syncUuid.value : this.syncUuid,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -2737,6 +2770,7 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
           ..write('splitMode: $splitMode, ')
           ..write('roundingMode: $roundingMode, ')
           ..write('occurredOn: $occurredOn, ')
+          ..write('syncUuid: $syncUuid, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -2754,6 +2788,7 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
     splitMode,
     roundingMode,
     occurredOn,
+    syncUuid,
     createdAt,
     updatedAt,
   );
@@ -2770,6 +2805,7 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
           other.splitMode == this.splitMode &&
           other.roundingMode == this.roundingMode &&
           other.occurredOn == this.occurredOn &&
+          other.syncUuid == this.syncUuid &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -2784,6 +2820,7 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
   final Value<String> splitMode;
   final Value<String> roundingMode;
   final Value<DateTime> occurredOn;
+  final Value<String> syncUuid;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   const GroupExpensesCompanion({
@@ -2796,6 +2833,7 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
     this.splitMode = const Value.absent(),
     this.roundingMode = const Value.absent(),
     this.occurredOn = const Value.absent(),
+    this.syncUuid = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -2809,6 +2847,7 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
     required String splitMode,
     this.roundingMode = const Value.absent(),
     required DateTime occurredOn,
+    this.syncUuid = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   }) : groupId = Value(groupId),
@@ -2827,6 +2866,7 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
     Expression<String>? splitMode,
     Expression<String>? roundingMode,
     Expression<String>? occurredOn,
+    Expression<String>? syncUuid,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
   }) {
@@ -2840,6 +2880,7 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
       if (splitMode != null) 'split_mode': splitMode,
       if (roundingMode != null) 'rounding_mode': roundingMode,
       if (occurredOn != null) 'occurred_on': occurredOn,
+      if (syncUuid != null) 'sync_uuid': syncUuid,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -2855,6 +2896,7 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
     Value<String>? splitMode,
     Value<String>? roundingMode,
     Value<DateTime>? occurredOn,
+    Value<String>? syncUuid,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
   }) {
@@ -2868,6 +2910,7 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
       splitMode: splitMode ?? this.splitMode,
       roundingMode: roundingMode ?? this.roundingMode,
       occurredOn: occurredOn ?? this.occurredOn,
+      syncUuid: syncUuid ?? this.syncUuid,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -2907,6 +2950,9 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
         $GroupExpensesTable.$converteroccurredOn.toSql(occurredOn.value),
       );
     }
+    if (syncUuid.present) {
+      map['sync_uuid'] = Variable<String>(syncUuid.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -2928,6 +2974,7 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
           ..write('splitMode: $splitMode, ')
           ..write('roundingMode: $roundingMode, ')
           ..write('occurredOn: $occurredOn, ')
+          ..write('syncUuid: $syncUuid, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -5504,6 +5551,19 @@ class $TransactionsTable extends Transactions
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _sourceSharedExpenseKeyMeta =
+      const VerificationMeta('sourceSharedExpenseKey');
+  @override
+  late final GeneratedColumn<String> sourceSharedExpenseKey =
+      GeneratedColumn<String>(
+        'source_shared_expense_key',
+        aliasedName,
+        true,
+        additionalChecks: GeneratedColumn.checkTextLength(maxTextLength: 128),
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+      );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -5545,6 +5605,7 @@ class $TransactionsTable extends Transactions
     sourceGroupExpenseId,
     recurringRuleId,
     receiptFingerprint,
+    sourceSharedExpenseKey,
     createdAt,
     updatedAt,
   ];
@@ -5633,6 +5694,15 @@ class $TransactionsTable extends Transactions
         receiptFingerprint.isAcceptableOrUnknown(
           data['receipt_fingerprint']!,
           _receiptFingerprintMeta,
+        ),
+      );
+    }
+    if (data.containsKey('source_shared_expense_key')) {
+      context.handle(
+        _sourceSharedExpenseKeyMeta,
+        sourceSharedExpenseKey.isAcceptableOrUnknown(
+          data['source_shared_expense_key']!,
+          _sourceSharedExpenseKeyMeta,
         ),
       );
     }
@@ -5731,6 +5801,10 @@ class $TransactionsTable extends Transactions
         DriftSqlType.string,
         data['${effectivePrefix}receipt_fingerprint'],
       ),
+      sourceSharedExpenseKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_shared_expense_key'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -5779,6 +5853,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   final int? sourceGroupExpenseId;
   final int? recurringRuleId;
   final String? receiptFingerprint;
+  final String? sourceSharedExpenseKey;
   final DateTime createdAt;
   final DateTime updatedAt;
   const Transaction({
@@ -5797,6 +5872,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     this.sourceGroupExpenseId,
     this.recurringRuleId,
     this.receiptFingerprint,
+    this.sourceSharedExpenseKey,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -5848,6 +5924,11 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     if (!nullToAbsent || receiptFingerprint != null) {
       map['receipt_fingerprint'] = Variable<String>(receiptFingerprint);
     }
+    if (!nullToAbsent || sourceSharedExpenseKey != null) {
+      map['source_shared_expense_key'] = Variable<String>(
+        sourceSharedExpenseKey,
+      );
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -5884,6 +5965,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       receiptFingerprint: receiptFingerprint == null && nullToAbsent
           ? const Value.absent()
           : Value(receiptFingerprint),
+      sourceSharedExpenseKey: sourceSharedExpenseKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceSharedExpenseKey),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -5914,6 +5998,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       receiptFingerprint: serializer.fromJson<String?>(
         json['receiptFingerprint'],
       ),
+      sourceSharedExpenseKey: serializer.fromJson<String?>(
+        json['sourceSharedExpenseKey'],
+      ),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -5937,6 +6024,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       'sourceGroupExpenseId': serializer.toJson<int?>(sourceGroupExpenseId),
       'recurringRuleId': serializer.toJson<int?>(recurringRuleId),
       'receiptFingerprint': serializer.toJson<String?>(receiptFingerprint),
+      'sourceSharedExpenseKey': serializer.toJson<String?>(
+        sourceSharedExpenseKey,
+      ),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -5958,6 +6048,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     Value<int?> sourceGroupExpenseId = const Value.absent(),
     Value<int?> recurringRuleId = const Value.absent(),
     Value<String?> receiptFingerprint = const Value.absent(),
+    Value<String?> sourceSharedExpenseKey = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => Transaction(
@@ -5982,6 +6073,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     receiptFingerprint: receiptFingerprint.present
         ? receiptFingerprint.value
         : this.receiptFingerprint,
+    sourceSharedExpenseKey: sourceSharedExpenseKey.present
+        ? sourceSharedExpenseKey.value
+        : this.sourceSharedExpenseKey,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -6018,6 +6112,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       receiptFingerprint: data.receiptFingerprint.present
           ? data.receiptFingerprint.value
           : this.receiptFingerprint,
+      sourceSharedExpenseKey: data.sourceSharedExpenseKey.present
+          ? data.sourceSharedExpenseKey.value
+          : this.sourceSharedExpenseKey,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -6041,6 +6138,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           ..write('sourceGroupExpenseId: $sourceGroupExpenseId, ')
           ..write('recurringRuleId: $recurringRuleId, ')
           ..write('receiptFingerprint: $receiptFingerprint, ')
+          ..write('sourceSharedExpenseKey: $sourceSharedExpenseKey, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -6064,6 +6162,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     sourceGroupExpenseId,
     recurringRuleId,
     receiptFingerprint,
+    sourceSharedExpenseKey,
     createdAt,
     updatedAt,
   );
@@ -6086,6 +6185,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           other.sourceGroupExpenseId == this.sourceGroupExpenseId &&
           other.recurringRuleId == this.recurringRuleId &&
           other.receiptFingerprint == this.receiptFingerprint &&
+          other.sourceSharedExpenseKey == this.sourceSharedExpenseKey &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -6106,6 +6206,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
   final Value<int?> sourceGroupExpenseId;
   final Value<int?> recurringRuleId;
   final Value<String?> receiptFingerprint;
+  final Value<String?> sourceSharedExpenseKey;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   const TransactionsCompanion({
@@ -6124,6 +6225,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.sourceGroupExpenseId = const Value.absent(),
     this.recurringRuleId = const Value.absent(),
     this.receiptFingerprint = const Value.absent(),
+    this.sourceSharedExpenseKey = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -6143,6 +6245,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.sourceGroupExpenseId = const Value.absent(),
     this.recurringRuleId = const Value.absent(),
     this.receiptFingerprint = const Value.absent(),
+    this.sourceSharedExpenseKey = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   }) : transactionType = Value(transactionType),
@@ -6165,6 +6268,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     Expression<int>? sourceGroupExpenseId,
     Expression<int>? recurringRuleId,
     Expression<String>? receiptFingerprint,
+    Expression<String>? sourceSharedExpenseKey,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
   }) {
@@ -6185,6 +6289,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
         'source_group_expense_id': sourceGroupExpenseId,
       if (recurringRuleId != null) 'recurring_rule_id': recurringRuleId,
       if (receiptFingerprint != null) 'receipt_fingerprint': receiptFingerprint,
+      if (sourceSharedExpenseKey != null)
+        'source_shared_expense_key': sourceSharedExpenseKey,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -6206,6 +6312,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     Value<int?>? sourceGroupExpenseId,
     Value<int?>? recurringRuleId,
     Value<String?>? receiptFingerprint,
+    Value<String?>? sourceSharedExpenseKey,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
   }) {
@@ -6225,6 +6332,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       sourceGroupExpenseId: sourceGroupExpenseId ?? this.sourceGroupExpenseId,
       recurringRuleId: recurringRuleId ?? this.recurringRuleId,
       receiptFingerprint: receiptFingerprint ?? this.receiptFingerprint,
+      sourceSharedExpenseKey:
+          sourceSharedExpenseKey ?? this.sourceSharedExpenseKey,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -6290,6 +6399,11 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     if (receiptFingerprint.present) {
       map['receipt_fingerprint'] = Variable<String>(receiptFingerprint.value);
     }
+    if (sourceSharedExpenseKey.present) {
+      map['source_shared_expense_key'] = Variable<String>(
+        sourceSharedExpenseKey.value,
+      );
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -6317,6 +6431,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
           ..write('sourceGroupExpenseId: $sourceGroupExpenseId, ')
           ..write('recurringRuleId: $recurringRuleId, ')
           ..write('receiptFingerprint: $receiptFingerprint, ')
+          ..write('sourceSharedExpenseKey: $sourceSharedExpenseKey, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -6589,6 +6704,1832 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   }
 }
 
+class $GroupShareLinksTable extends GroupShareLinks
+    with TableInfo<$GroupShareLinksTable, GroupShareLink> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GroupShareLinksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _groupIdMeta = const VerificationMeta(
+    'groupId',
+  );
+  @override
+  late final GeneratedColumn<int> groupId = GeneratedColumn<int>(
+    'group_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES split_groups (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _serverBaseUrlMeta = const VerificationMeta(
+    'serverBaseUrl',
+  );
+  @override
+  late final GeneratedColumn<String> serverBaseUrl = GeneratedColumn<String>(
+    'server_base_url',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 255,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _shareIdMeta = const VerificationMeta(
+    'shareId',
+  );
+  @override
+  late final GeneratedColumn<String> shareId = GeneratedColumn<String>(
+    'share_id',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 8,
+      maxTextLength: 64,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _editTokenMeta = const VerificationMeta(
+    'editToken',
+  );
+  @override
+  late final GeneratedColumn<String> editToken = GeneratedColumn<String>(
+    'edit_token',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 255,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _encryptionKeyMeta = const VerificationMeta(
+    'encryptionKey',
+  );
+  @override
+  late final GeneratedColumn<String> encryptionKey = GeneratedColumn<String>(
+    'encryption_key',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 128,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _hostDisplayNameMeta = const VerificationMeta(
+    'hostDisplayName',
+  );
+  @override
+  late final GeneratedColumn<String> hostDisplayName = GeneratedColumn<String>(
+    'host_display_name',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(maxTextLength: 60),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _expiresAtMeta = const VerificationMeta(
+    'expiresAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> expiresAt = GeneratedColumn<DateTime>(
+    'expires_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastSyncedAtMeta = const VerificationMeta(
+    'lastSyncedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastSyncedAt = GeneratedColumn<DateTime>(
+    'last_synced_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pendingSyncMeta = const VerificationMeta(
+    'pendingSync',
+  );
+  @override
+  late final GeneratedColumn<bool> pendingSync = GeneratedColumn<bool>(
+    'pending_sync',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("pending_sync" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _lastErrorMeta = const VerificationMeta(
+    'lastError',
+  );
+  @override
+  late final GeneratedColumn<String> lastError = GeneratedColumn<String>(
+    'last_error',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(maxTextLength: 255),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    groupId,
+    serverBaseUrl,
+    shareId,
+    editToken,
+    encryptionKey,
+    hostDisplayName,
+    expiresAt,
+    lastSyncedAt,
+    pendingSync,
+    lastError,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'group_share_links';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GroupShareLink> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('group_id')) {
+      context.handle(
+        _groupIdMeta,
+        groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
+      );
+    }
+    if (data.containsKey('server_base_url')) {
+      context.handle(
+        _serverBaseUrlMeta,
+        serverBaseUrl.isAcceptableOrUnknown(
+          data['server_base_url']!,
+          _serverBaseUrlMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_serverBaseUrlMeta);
+    }
+    if (data.containsKey('share_id')) {
+      context.handle(
+        _shareIdMeta,
+        shareId.isAcceptableOrUnknown(data['share_id']!, _shareIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_shareIdMeta);
+    }
+    if (data.containsKey('edit_token')) {
+      context.handle(
+        _editTokenMeta,
+        editToken.isAcceptableOrUnknown(data['edit_token']!, _editTokenMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_editTokenMeta);
+    }
+    if (data.containsKey('encryption_key')) {
+      context.handle(
+        _encryptionKeyMeta,
+        encryptionKey.isAcceptableOrUnknown(
+          data['encryption_key']!,
+          _encryptionKeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_encryptionKeyMeta);
+    }
+    if (data.containsKey('host_display_name')) {
+      context.handle(
+        _hostDisplayNameMeta,
+        hostDisplayName.isAcceptableOrUnknown(
+          data['host_display_name']!,
+          _hostDisplayNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('expires_at')) {
+      context.handle(
+        _expiresAtMeta,
+        expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta),
+      );
+    }
+    if (data.containsKey('last_synced_at')) {
+      context.handle(
+        _lastSyncedAtMeta,
+        lastSyncedAt.isAcceptableOrUnknown(
+          data['last_synced_at']!,
+          _lastSyncedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('pending_sync')) {
+      context.handle(
+        _pendingSyncMeta,
+        pendingSync.isAcceptableOrUnknown(
+          data['pending_sync']!,
+          _pendingSyncMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_error')) {
+      context.handle(
+        _lastErrorMeta,
+        lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {groupId};
+  @override
+  GroupShareLink map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GroupShareLink(
+      groupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}group_id'],
+      )!,
+      serverBaseUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}server_base_url'],
+      )!,
+      shareId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}share_id'],
+      )!,
+      editToken: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}edit_token'],
+      )!,
+      encryptionKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}encryption_key'],
+      )!,
+      hostDisplayName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}host_display_name'],
+      )!,
+      expiresAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}expires_at'],
+      ),
+      lastSyncedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_synced_at'],
+      ),
+      pendingSync: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}pending_sync'],
+      )!,
+      lastError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_error'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $GroupShareLinksTable createAlias(String alias) {
+    return $GroupShareLinksTable(attachedDatabase, alias);
+  }
+}
+
+class GroupShareLink extends DataClass implements Insertable<GroupShareLink> {
+  final int groupId;
+  final String serverBaseUrl;
+  final String shareId;
+  final String editToken;
+  final String encryptionKey;
+  final String hostDisplayName;
+  final DateTime? expiresAt;
+  final DateTime? lastSyncedAt;
+  final bool pendingSync;
+  final String lastError;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const GroupShareLink({
+    required this.groupId,
+    required this.serverBaseUrl,
+    required this.shareId,
+    required this.editToken,
+    required this.encryptionKey,
+    required this.hostDisplayName,
+    this.expiresAt,
+    this.lastSyncedAt,
+    required this.pendingSync,
+    required this.lastError,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['group_id'] = Variable<int>(groupId);
+    map['server_base_url'] = Variable<String>(serverBaseUrl);
+    map['share_id'] = Variable<String>(shareId);
+    map['edit_token'] = Variable<String>(editToken);
+    map['encryption_key'] = Variable<String>(encryptionKey);
+    map['host_display_name'] = Variable<String>(hostDisplayName);
+    if (!nullToAbsent || expiresAt != null) {
+      map['expires_at'] = Variable<DateTime>(expiresAt);
+    }
+    if (!nullToAbsent || lastSyncedAt != null) {
+      map['last_synced_at'] = Variable<DateTime>(lastSyncedAt);
+    }
+    map['pending_sync'] = Variable<bool>(pendingSync);
+    map['last_error'] = Variable<String>(lastError);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  GroupShareLinksCompanion toCompanion(bool nullToAbsent) {
+    return GroupShareLinksCompanion(
+      groupId: Value(groupId),
+      serverBaseUrl: Value(serverBaseUrl),
+      shareId: Value(shareId),
+      editToken: Value(editToken),
+      encryptionKey: Value(encryptionKey),
+      hostDisplayName: Value(hostDisplayName),
+      expiresAt: expiresAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(expiresAt),
+      lastSyncedAt: lastSyncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSyncedAt),
+      pendingSync: Value(pendingSync),
+      lastError: Value(lastError),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory GroupShareLink.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GroupShareLink(
+      groupId: serializer.fromJson<int>(json['groupId']),
+      serverBaseUrl: serializer.fromJson<String>(json['serverBaseUrl']),
+      shareId: serializer.fromJson<String>(json['shareId']),
+      editToken: serializer.fromJson<String>(json['editToken']),
+      encryptionKey: serializer.fromJson<String>(json['encryptionKey']),
+      hostDisplayName: serializer.fromJson<String>(json['hostDisplayName']),
+      expiresAt: serializer.fromJson<DateTime?>(json['expiresAt']),
+      lastSyncedAt: serializer.fromJson<DateTime?>(json['lastSyncedAt']),
+      pendingSync: serializer.fromJson<bool>(json['pendingSync']),
+      lastError: serializer.fromJson<String>(json['lastError']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'groupId': serializer.toJson<int>(groupId),
+      'serverBaseUrl': serializer.toJson<String>(serverBaseUrl),
+      'shareId': serializer.toJson<String>(shareId),
+      'editToken': serializer.toJson<String>(editToken),
+      'encryptionKey': serializer.toJson<String>(encryptionKey),
+      'hostDisplayName': serializer.toJson<String>(hostDisplayName),
+      'expiresAt': serializer.toJson<DateTime?>(expiresAt),
+      'lastSyncedAt': serializer.toJson<DateTime?>(lastSyncedAt),
+      'pendingSync': serializer.toJson<bool>(pendingSync),
+      'lastError': serializer.toJson<String>(lastError),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  GroupShareLink copyWith({
+    int? groupId,
+    String? serverBaseUrl,
+    String? shareId,
+    String? editToken,
+    String? encryptionKey,
+    String? hostDisplayName,
+    Value<DateTime?> expiresAt = const Value.absent(),
+    Value<DateTime?> lastSyncedAt = const Value.absent(),
+    bool? pendingSync,
+    String? lastError,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => GroupShareLink(
+    groupId: groupId ?? this.groupId,
+    serverBaseUrl: serverBaseUrl ?? this.serverBaseUrl,
+    shareId: shareId ?? this.shareId,
+    editToken: editToken ?? this.editToken,
+    encryptionKey: encryptionKey ?? this.encryptionKey,
+    hostDisplayName: hostDisplayName ?? this.hostDisplayName,
+    expiresAt: expiresAt.present ? expiresAt.value : this.expiresAt,
+    lastSyncedAt: lastSyncedAt.present ? lastSyncedAt.value : this.lastSyncedAt,
+    pendingSync: pendingSync ?? this.pendingSync,
+    lastError: lastError ?? this.lastError,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  GroupShareLink copyWithCompanion(GroupShareLinksCompanion data) {
+    return GroupShareLink(
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      serverBaseUrl: data.serverBaseUrl.present
+          ? data.serverBaseUrl.value
+          : this.serverBaseUrl,
+      shareId: data.shareId.present ? data.shareId.value : this.shareId,
+      editToken: data.editToken.present ? data.editToken.value : this.editToken,
+      encryptionKey: data.encryptionKey.present
+          ? data.encryptionKey.value
+          : this.encryptionKey,
+      hostDisplayName: data.hostDisplayName.present
+          ? data.hostDisplayName.value
+          : this.hostDisplayName,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+      lastSyncedAt: data.lastSyncedAt.present
+          ? data.lastSyncedAt.value
+          : this.lastSyncedAt,
+      pendingSync: data.pendingSync.present
+          ? data.pendingSync.value
+          : this.pendingSync,
+      lastError: data.lastError.present ? data.lastError.value : this.lastError,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GroupShareLink(')
+          ..write('groupId: $groupId, ')
+          ..write('serverBaseUrl: $serverBaseUrl, ')
+          ..write('shareId: $shareId, ')
+          ..write('editToken: $editToken, ')
+          ..write('encryptionKey: $encryptionKey, ')
+          ..write('hostDisplayName: $hostDisplayName, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('lastSyncedAt: $lastSyncedAt, ')
+          ..write('pendingSync: $pendingSync, ')
+          ..write('lastError: $lastError, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    groupId,
+    serverBaseUrl,
+    shareId,
+    editToken,
+    encryptionKey,
+    hostDisplayName,
+    expiresAt,
+    lastSyncedAt,
+    pendingSync,
+    lastError,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GroupShareLink &&
+          other.groupId == this.groupId &&
+          other.serverBaseUrl == this.serverBaseUrl &&
+          other.shareId == this.shareId &&
+          other.editToken == this.editToken &&
+          other.encryptionKey == this.encryptionKey &&
+          other.hostDisplayName == this.hostDisplayName &&
+          other.expiresAt == this.expiresAt &&
+          other.lastSyncedAt == this.lastSyncedAt &&
+          other.pendingSync == this.pendingSync &&
+          other.lastError == this.lastError &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class GroupShareLinksCompanion extends UpdateCompanion<GroupShareLink> {
+  final Value<int> groupId;
+  final Value<String> serverBaseUrl;
+  final Value<String> shareId;
+  final Value<String> editToken;
+  final Value<String> encryptionKey;
+  final Value<String> hostDisplayName;
+  final Value<DateTime?> expiresAt;
+  final Value<DateTime?> lastSyncedAt;
+  final Value<bool> pendingSync;
+  final Value<String> lastError;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  const GroupShareLinksCompanion({
+    this.groupId = const Value.absent(),
+    this.serverBaseUrl = const Value.absent(),
+    this.shareId = const Value.absent(),
+    this.editToken = const Value.absent(),
+    this.encryptionKey = const Value.absent(),
+    this.hostDisplayName = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.lastSyncedAt = const Value.absent(),
+    this.pendingSync = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  });
+  GroupShareLinksCompanion.insert({
+    this.groupId = const Value.absent(),
+    required String serverBaseUrl,
+    required String shareId,
+    required String editToken,
+    required String encryptionKey,
+    this.hostDisplayName = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.lastSyncedAt = const Value.absent(),
+    this.pendingSync = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  }) : serverBaseUrl = Value(serverBaseUrl),
+       shareId = Value(shareId),
+       editToken = Value(editToken),
+       encryptionKey = Value(encryptionKey);
+  static Insertable<GroupShareLink> custom({
+    Expression<int>? groupId,
+    Expression<String>? serverBaseUrl,
+    Expression<String>? shareId,
+    Expression<String>? editToken,
+    Expression<String>? encryptionKey,
+    Expression<String>? hostDisplayName,
+    Expression<DateTime>? expiresAt,
+    Expression<DateTime>? lastSyncedAt,
+    Expression<bool>? pendingSync,
+    Expression<String>? lastError,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+  }) {
+    return RawValuesInsertable({
+      if (groupId != null) 'group_id': groupId,
+      if (serverBaseUrl != null) 'server_base_url': serverBaseUrl,
+      if (shareId != null) 'share_id': shareId,
+      if (editToken != null) 'edit_token': editToken,
+      if (encryptionKey != null) 'encryption_key': encryptionKey,
+      if (hostDisplayName != null) 'host_display_name': hostDisplayName,
+      if (expiresAt != null) 'expires_at': expiresAt,
+      if (lastSyncedAt != null) 'last_synced_at': lastSyncedAt,
+      if (pendingSync != null) 'pending_sync': pendingSync,
+      if (lastError != null) 'last_error': lastError,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+    });
+  }
+
+  GroupShareLinksCompanion copyWith({
+    Value<int>? groupId,
+    Value<String>? serverBaseUrl,
+    Value<String>? shareId,
+    Value<String>? editToken,
+    Value<String>? encryptionKey,
+    Value<String>? hostDisplayName,
+    Value<DateTime?>? expiresAt,
+    Value<DateTime?>? lastSyncedAt,
+    Value<bool>? pendingSync,
+    Value<String>? lastError,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+  }) {
+    return GroupShareLinksCompanion(
+      groupId: groupId ?? this.groupId,
+      serverBaseUrl: serverBaseUrl ?? this.serverBaseUrl,
+      shareId: shareId ?? this.shareId,
+      editToken: editToken ?? this.editToken,
+      encryptionKey: encryptionKey ?? this.encryptionKey,
+      hostDisplayName: hostDisplayName ?? this.hostDisplayName,
+      expiresAt: expiresAt ?? this.expiresAt,
+      lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      pendingSync: pendingSync ?? this.pendingSync,
+      lastError: lastError ?? this.lastError,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (groupId.present) {
+      map['group_id'] = Variable<int>(groupId.value);
+    }
+    if (serverBaseUrl.present) {
+      map['server_base_url'] = Variable<String>(serverBaseUrl.value);
+    }
+    if (shareId.present) {
+      map['share_id'] = Variable<String>(shareId.value);
+    }
+    if (editToken.present) {
+      map['edit_token'] = Variable<String>(editToken.value);
+    }
+    if (encryptionKey.present) {
+      map['encryption_key'] = Variable<String>(encryptionKey.value);
+    }
+    if (hostDisplayName.present) {
+      map['host_display_name'] = Variable<String>(hostDisplayName.value);
+    }
+    if (expiresAt.present) {
+      map['expires_at'] = Variable<DateTime>(expiresAt.value);
+    }
+    if (lastSyncedAt.present) {
+      map['last_synced_at'] = Variable<DateTime>(lastSyncedAt.value);
+    }
+    if (pendingSync.present) {
+      map['pending_sync'] = Variable<bool>(pendingSync.value);
+    }
+    if (lastError.present) {
+      map['last_error'] = Variable<String>(lastError.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GroupShareLinksCompanion(')
+          ..write('groupId: $groupId, ')
+          ..write('serverBaseUrl: $serverBaseUrl, ')
+          ..write('shareId: $shareId, ')
+          ..write('editToken: $editToken, ')
+          ..write('encryptionKey: $encryptionKey, ')
+          ..write('hostDisplayName: $hostDisplayName, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('lastSyncedAt: $lastSyncedAt, ')
+          ..write('pendingSync: $pendingSync, ')
+          ..write('lastError: $lastError, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SubscribedSharedGroupsTable extends SubscribedSharedGroups
+    with TableInfo<$SubscribedSharedGroupsTable, SubscribedSharedGroup> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SubscribedSharedGroupsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _serverBaseUrlMeta = const VerificationMeta(
+    'serverBaseUrl',
+  );
+  @override
+  late final GeneratedColumn<String> serverBaseUrl = GeneratedColumn<String>(
+    'server_base_url',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 255,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _shareIdMeta = const VerificationMeta(
+    'shareId',
+  );
+  @override
+  late final GeneratedColumn<String> shareId = GeneratedColumn<String>(
+    'share_id',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 8,
+      maxTextLength: 64,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _encryptionKeyMeta = const VerificationMeta(
+    'encryptionKey',
+  );
+  @override
+  late final GeneratedColumn<String> encryptionKey = GeneratedColumn<String>(
+    'encryption_key',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 128,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _shareUrlMeta = const VerificationMeta(
+    'shareUrl',
+  );
+  @override
+  late final GeneratedColumn<String> shareUrl = GeneratedColumn<String>(
+    'share_url',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 512,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _groupNameMeta = const VerificationMeta(
+    'groupName',
+  );
+  @override
+  late final GeneratedColumn<String> groupName = GeneratedColumn<String>(
+    'group_name',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 120,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 3,
+      maxTextLength: 3,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('HKD'),
+  );
+  static const VerificationMeta _claimedMemberIdMeta = const VerificationMeta(
+    'claimedMemberId',
+  );
+  @override
+  late final GeneratedColumn<int> claimedMemberId = GeneratedColumn<int>(
+    'claimed_member_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _claimedMemberNameMeta = const VerificationMeta(
+    'claimedMemberName',
+  );
+  @override
+  late final GeneratedColumn<String> claimedMemberName =
+      GeneratedColumn<String>(
+        'claimed_member_name',
+        aliasedName,
+        false,
+        additionalChecks: GeneratedColumn.checkTextLength(maxTextLength: 60),
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(''),
+      );
+  static const VerificationMeta _autoSyncPersonalShareMeta =
+      const VerificationMeta('autoSyncPersonalShare');
+  @override
+  late final GeneratedColumn<bool> autoSyncPersonalShare =
+      GeneratedColumn<bool>(
+        'auto_sync_personal_share',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("auto_sync_personal_share" IN (0, 1))',
+        ),
+        defaultValue: const Constant(false),
+      );
+  static const VerificationMeta _personalAccountIdMeta = const VerificationMeta(
+    'personalAccountId',
+  );
+  @override
+  late final GeneratedColumn<int> personalAccountId = GeneratedColumn<int>(
+    'personal_account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES accounts (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _personalCategoryIdMeta =
+      const VerificationMeta('personalCategoryId');
+  @override
+  late final GeneratedColumn<int> personalCategoryId = GeneratedColumn<int>(
+    'personal_category_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES categories (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _snapshotJsonMeta = const VerificationMeta(
+    'snapshotJson',
+  );
+  @override
+  late final GeneratedColumn<String> snapshotJson = GeneratedColumn<String>(
+    'snapshot_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _remoteVersionMeta = const VerificationMeta(
+    'remoteVersion',
+  );
+  @override
+  late final GeneratedColumn<int> remoteVersion = GeneratedColumn<int>(
+    'remote_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _remoteUpdatedAtMeta = const VerificationMeta(
+    'remoteUpdatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> remoteUpdatedAt =
+      GeneratedColumn<DateTime>(
+        'remote_updated_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _lastFetchedAtMeta = const VerificationMeta(
+    'lastFetchedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastFetchedAt =
+      GeneratedColumn<DateTime>(
+        'last_fetched_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    serverBaseUrl,
+    shareId,
+    encryptionKey,
+    shareUrl,
+    groupName,
+    currency,
+    claimedMemberId,
+    claimedMemberName,
+    autoSyncPersonalShare,
+    personalAccountId,
+    personalCategoryId,
+    snapshotJson,
+    remoteVersion,
+    remoteUpdatedAt,
+    lastFetchedAt,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'subscribed_shared_groups';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SubscribedSharedGroup> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('server_base_url')) {
+      context.handle(
+        _serverBaseUrlMeta,
+        serverBaseUrl.isAcceptableOrUnknown(
+          data['server_base_url']!,
+          _serverBaseUrlMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_serverBaseUrlMeta);
+    }
+    if (data.containsKey('share_id')) {
+      context.handle(
+        _shareIdMeta,
+        shareId.isAcceptableOrUnknown(data['share_id']!, _shareIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_shareIdMeta);
+    }
+    if (data.containsKey('encryption_key')) {
+      context.handle(
+        _encryptionKeyMeta,
+        encryptionKey.isAcceptableOrUnknown(
+          data['encryption_key']!,
+          _encryptionKeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_encryptionKeyMeta);
+    }
+    if (data.containsKey('share_url')) {
+      context.handle(
+        _shareUrlMeta,
+        shareUrl.isAcceptableOrUnknown(data['share_url']!, _shareUrlMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_shareUrlMeta);
+    }
+    if (data.containsKey('group_name')) {
+      context.handle(
+        _groupNameMeta,
+        groupName.isAcceptableOrUnknown(data['group_name']!, _groupNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_groupNameMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    }
+    if (data.containsKey('claimed_member_id')) {
+      context.handle(
+        _claimedMemberIdMeta,
+        claimedMemberId.isAcceptableOrUnknown(
+          data['claimed_member_id']!,
+          _claimedMemberIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('claimed_member_name')) {
+      context.handle(
+        _claimedMemberNameMeta,
+        claimedMemberName.isAcceptableOrUnknown(
+          data['claimed_member_name']!,
+          _claimedMemberNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('auto_sync_personal_share')) {
+      context.handle(
+        _autoSyncPersonalShareMeta,
+        autoSyncPersonalShare.isAcceptableOrUnknown(
+          data['auto_sync_personal_share']!,
+          _autoSyncPersonalShareMeta,
+        ),
+      );
+    }
+    if (data.containsKey('personal_account_id')) {
+      context.handle(
+        _personalAccountIdMeta,
+        personalAccountId.isAcceptableOrUnknown(
+          data['personal_account_id']!,
+          _personalAccountIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('personal_category_id')) {
+      context.handle(
+        _personalCategoryIdMeta,
+        personalCategoryId.isAcceptableOrUnknown(
+          data['personal_category_id']!,
+          _personalCategoryIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('snapshot_json')) {
+      context.handle(
+        _snapshotJsonMeta,
+        snapshotJson.isAcceptableOrUnknown(
+          data['snapshot_json']!,
+          _snapshotJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('remote_version')) {
+      context.handle(
+        _remoteVersionMeta,
+        remoteVersion.isAcceptableOrUnknown(
+          data['remote_version']!,
+          _remoteVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('remote_updated_at')) {
+      context.handle(
+        _remoteUpdatedAtMeta,
+        remoteUpdatedAt.isAcceptableOrUnknown(
+          data['remote_updated_at']!,
+          _remoteUpdatedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_fetched_at')) {
+      context.handle(
+        _lastFetchedAtMeta,
+        lastFetchedAt.isAcceptableOrUnknown(
+          data['last_fetched_at']!,
+          _lastFetchedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {serverBaseUrl, shareId},
+  ];
+  @override
+  SubscribedSharedGroup map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SubscribedSharedGroup(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      serverBaseUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}server_base_url'],
+      )!,
+      shareId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}share_id'],
+      )!,
+      encryptionKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}encryption_key'],
+      )!,
+      shareUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}share_url'],
+      )!,
+      groupName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group_name'],
+      )!,
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      claimedMemberId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}claimed_member_id'],
+      ),
+      claimedMemberName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}claimed_member_name'],
+      )!,
+      autoSyncPersonalShare: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}auto_sync_personal_share'],
+      )!,
+      personalAccountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}personal_account_id'],
+      ),
+      personalCategoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}personal_category_id'],
+      ),
+      snapshotJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}snapshot_json'],
+      )!,
+      remoteVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}remote_version'],
+      )!,
+      remoteUpdatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}remote_updated_at'],
+      ),
+      lastFetchedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_fetched_at'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SubscribedSharedGroupsTable createAlias(String alias) {
+    return $SubscribedSharedGroupsTable(attachedDatabase, alias);
+  }
+}
+
+class SubscribedSharedGroup extends DataClass
+    implements Insertable<SubscribedSharedGroup> {
+  final int id;
+  final String serverBaseUrl;
+  final String shareId;
+  final String encryptionKey;
+  final String shareUrl;
+  final String groupName;
+  final String currency;
+  final int? claimedMemberId;
+  final String claimedMemberName;
+  final bool autoSyncPersonalShare;
+  final int? personalAccountId;
+  final int? personalCategoryId;
+  final String snapshotJson;
+  final int remoteVersion;
+  final DateTime? remoteUpdatedAt;
+  final DateTime? lastFetchedAt;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const SubscribedSharedGroup({
+    required this.id,
+    required this.serverBaseUrl,
+    required this.shareId,
+    required this.encryptionKey,
+    required this.shareUrl,
+    required this.groupName,
+    required this.currency,
+    this.claimedMemberId,
+    required this.claimedMemberName,
+    required this.autoSyncPersonalShare,
+    this.personalAccountId,
+    this.personalCategoryId,
+    required this.snapshotJson,
+    required this.remoteVersion,
+    this.remoteUpdatedAt,
+    this.lastFetchedAt,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['server_base_url'] = Variable<String>(serverBaseUrl);
+    map['share_id'] = Variable<String>(shareId);
+    map['encryption_key'] = Variable<String>(encryptionKey);
+    map['share_url'] = Variable<String>(shareUrl);
+    map['group_name'] = Variable<String>(groupName);
+    map['currency'] = Variable<String>(currency);
+    if (!nullToAbsent || claimedMemberId != null) {
+      map['claimed_member_id'] = Variable<int>(claimedMemberId);
+    }
+    map['claimed_member_name'] = Variable<String>(claimedMemberName);
+    map['auto_sync_personal_share'] = Variable<bool>(autoSyncPersonalShare);
+    if (!nullToAbsent || personalAccountId != null) {
+      map['personal_account_id'] = Variable<int>(personalAccountId);
+    }
+    if (!nullToAbsent || personalCategoryId != null) {
+      map['personal_category_id'] = Variable<int>(personalCategoryId);
+    }
+    map['snapshot_json'] = Variable<String>(snapshotJson);
+    map['remote_version'] = Variable<int>(remoteVersion);
+    if (!nullToAbsent || remoteUpdatedAt != null) {
+      map['remote_updated_at'] = Variable<DateTime>(remoteUpdatedAt);
+    }
+    if (!nullToAbsent || lastFetchedAt != null) {
+      map['last_fetched_at'] = Variable<DateTime>(lastFetchedAt);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  SubscribedSharedGroupsCompanion toCompanion(bool nullToAbsent) {
+    return SubscribedSharedGroupsCompanion(
+      id: Value(id),
+      serverBaseUrl: Value(serverBaseUrl),
+      shareId: Value(shareId),
+      encryptionKey: Value(encryptionKey),
+      shareUrl: Value(shareUrl),
+      groupName: Value(groupName),
+      currency: Value(currency),
+      claimedMemberId: claimedMemberId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(claimedMemberId),
+      claimedMemberName: Value(claimedMemberName),
+      autoSyncPersonalShare: Value(autoSyncPersonalShare),
+      personalAccountId: personalAccountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(personalAccountId),
+      personalCategoryId: personalCategoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(personalCategoryId),
+      snapshotJson: Value(snapshotJson),
+      remoteVersion: Value(remoteVersion),
+      remoteUpdatedAt: remoteUpdatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteUpdatedAt),
+      lastFetchedAt: lastFetchedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastFetchedAt),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory SubscribedSharedGroup.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SubscribedSharedGroup(
+      id: serializer.fromJson<int>(json['id']),
+      serverBaseUrl: serializer.fromJson<String>(json['serverBaseUrl']),
+      shareId: serializer.fromJson<String>(json['shareId']),
+      encryptionKey: serializer.fromJson<String>(json['encryptionKey']),
+      shareUrl: serializer.fromJson<String>(json['shareUrl']),
+      groupName: serializer.fromJson<String>(json['groupName']),
+      currency: serializer.fromJson<String>(json['currency']),
+      claimedMemberId: serializer.fromJson<int?>(json['claimedMemberId']),
+      claimedMemberName: serializer.fromJson<String>(json['claimedMemberName']),
+      autoSyncPersonalShare: serializer.fromJson<bool>(
+        json['autoSyncPersonalShare'],
+      ),
+      personalAccountId: serializer.fromJson<int?>(json['personalAccountId']),
+      personalCategoryId: serializer.fromJson<int?>(json['personalCategoryId']),
+      snapshotJson: serializer.fromJson<String>(json['snapshotJson']),
+      remoteVersion: serializer.fromJson<int>(json['remoteVersion']),
+      remoteUpdatedAt: serializer.fromJson<DateTime?>(json['remoteUpdatedAt']),
+      lastFetchedAt: serializer.fromJson<DateTime?>(json['lastFetchedAt']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'serverBaseUrl': serializer.toJson<String>(serverBaseUrl),
+      'shareId': serializer.toJson<String>(shareId),
+      'encryptionKey': serializer.toJson<String>(encryptionKey),
+      'shareUrl': serializer.toJson<String>(shareUrl),
+      'groupName': serializer.toJson<String>(groupName),
+      'currency': serializer.toJson<String>(currency),
+      'claimedMemberId': serializer.toJson<int?>(claimedMemberId),
+      'claimedMemberName': serializer.toJson<String>(claimedMemberName),
+      'autoSyncPersonalShare': serializer.toJson<bool>(autoSyncPersonalShare),
+      'personalAccountId': serializer.toJson<int?>(personalAccountId),
+      'personalCategoryId': serializer.toJson<int?>(personalCategoryId),
+      'snapshotJson': serializer.toJson<String>(snapshotJson),
+      'remoteVersion': serializer.toJson<int>(remoteVersion),
+      'remoteUpdatedAt': serializer.toJson<DateTime?>(remoteUpdatedAt),
+      'lastFetchedAt': serializer.toJson<DateTime?>(lastFetchedAt),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  SubscribedSharedGroup copyWith({
+    int? id,
+    String? serverBaseUrl,
+    String? shareId,
+    String? encryptionKey,
+    String? shareUrl,
+    String? groupName,
+    String? currency,
+    Value<int?> claimedMemberId = const Value.absent(),
+    String? claimedMemberName,
+    bool? autoSyncPersonalShare,
+    Value<int?> personalAccountId = const Value.absent(),
+    Value<int?> personalCategoryId = const Value.absent(),
+    String? snapshotJson,
+    int? remoteVersion,
+    Value<DateTime?> remoteUpdatedAt = const Value.absent(),
+    Value<DateTime?> lastFetchedAt = const Value.absent(),
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => SubscribedSharedGroup(
+    id: id ?? this.id,
+    serverBaseUrl: serverBaseUrl ?? this.serverBaseUrl,
+    shareId: shareId ?? this.shareId,
+    encryptionKey: encryptionKey ?? this.encryptionKey,
+    shareUrl: shareUrl ?? this.shareUrl,
+    groupName: groupName ?? this.groupName,
+    currency: currency ?? this.currency,
+    claimedMemberId: claimedMemberId.present
+        ? claimedMemberId.value
+        : this.claimedMemberId,
+    claimedMemberName: claimedMemberName ?? this.claimedMemberName,
+    autoSyncPersonalShare: autoSyncPersonalShare ?? this.autoSyncPersonalShare,
+    personalAccountId: personalAccountId.present
+        ? personalAccountId.value
+        : this.personalAccountId,
+    personalCategoryId: personalCategoryId.present
+        ? personalCategoryId.value
+        : this.personalCategoryId,
+    snapshotJson: snapshotJson ?? this.snapshotJson,
+    remoteVersion: remoteVersion ?? this.remoteVersion,
+    remoteUpdatedAt: remoteUpdatedAt.present
+        ? remoteUpdatedAt.value
+        : this.remoteUpdatedAt,
+    lastFetchedAt: lastFetchedAt.present
+        ? lastFetchedAt.value
+        : this.lastFetchedAt,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  SubscribedSharedGroup copyWithCompanion(
+    SubscribedSharedGroupsCompanion data,
+  ) {
+    return SubscribedSharedGroup(
+      id: data.id.present ? data.id.value : this.id,
+      serverBaseUrl: data.serverBaseUrl.present
+          ? data.serverBaseUrl.value
+          : this.serverBaseUrl,
+      shareId: data.shareId.present ? data.shareId.value : this.shareId,
+      encryptionKey: data.encryptionKey.present
+          ? data.encryptionKey.value
+          : this.encryptionKey,
+      shareUrl: data.shareUrl.present ? data.shareUrl.value : this.shareUrl,
+      groupName: data.groupName.present ? data.groupName.value : this.groupName,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      claimedMemberId: data.claimedMemberId.present
+          ? data.claimedMemberId.value
+          : this.claimedMemberId,
+      claimedMemberName: data.claimedMemberName.present
+          ? data.claimedMemberName.value
+          : this.claimedMemberName,
+      autoSyncPersonalShare: data.autoSyncPersonalShare.present
+          ? data.autoSyncPersonalShare.value
+          : this.autoSyncPersonalShare,
+      personalAccountId: data.personalAccountId.present
+          ? data.personalAccountId.value
+          : this.personalAccountId,
+      personalCategoryId: data.personalCategoryId.present
+          ? data.personalCategoryId.value
+          : this.personalCategoryId,
+      snapshotJson: data.snapshotJson.present
+          ? data.snapshotJson.value
+          : this.snapshotJson,
+      remoteVersion: data.remoteVersion.present
+          ? data.remoteVersion.value
+          : this.remoteVersion,
+      remoteUpdatedAt: data.remoteUpdatedAt.present
+          ? data.remoteUpdatedAt.value
+          : this.remoteUpdatedAt,
+      lastFetchedAt: data.lastFetchedAt.present
+          ? data.lastFetchedAt.value
+          : this.lastFetchedAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SubscribedSharedGroup(')
+          ..write('id: $id, ')
+          ..write('serverBaseUrl: $serverBaseUrl, ')
+          ..write('shareId: $shareId, ')
+          ..write('encryptionKey: $encryptionKey, ')
+          ..write('shareUrl: $shareUrl, ')
+          ..write('groupName: $groupName, ')
+          ..write('currency: $currency, ')
+          ..write('claimedMemberId: $claimedMemberId, ')
+          ..write('claimedMemberName: $claimedMemberName, ')
+          ..write('autoSyncPersonalShare: $autoSyncPersonalShare, ')
+          ..write('personalAccountId: $personalAccountId, ')
+          ..write('personalCategoryId: $personalCategoryId, ')
+          ..write('snapshotJson: $snapshotJson, ')
+          ..write('remoteVersion: $remoteVersion, ')
+          ..write('remoteUpdatedAt: $remoteUpdatedAt, ')
+          ..write('lastFetchedAt: $lastFetchedAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    serverBaseUrl,
+    shareId,
+    encryptionKey,
+    shareUrl,
+    groupName,
+    currency,
+    claimedMemberId,
+    claimedMemberName,
+    autoSyncPersonalShare,
+    personalAccountId,
+    personalCategoryId,
+    snapshotJson,
+    remoteVersion,
+    remoteUpdatedAt,
+    lastFetchedAt,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SubscribedSharedGroup &&
+          other.id == this.id &&
+          other.serverBaseUrl == this.serverBaseUrl &&
+          other.shareId == this.shareId &&
+          other.encryptionKey == this.encryptionKey &&
+          other.shareUrl == this.shareUrl &&
+          other.groupName == this.groupName &&
+          other.currency == this.currency &&
+          other.claimedMemberId == this.claimedMemberId &&
+          other.claimedMemberName == this.claimedMemberName &&
+          other.autoSyncPersonalShare == this.autoSyncPersonalShare &&
+          other.personalAccountId == this.personalAccountId &&
+          other.personalCategoryId == this.personalCategoryId &&
+          other.snapshotJson == this.snapshotJson &&
+          other.remoteVersion == this.remoteVersion &&
+          other.remoteUpdatedAt == this.remoteUpdatedAt &&
+          other.lastFetchedAt == this.lastFetchedAt &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class SubscribedSharedGroupsCompanion
+    extends UpdateCompanion<SubscribedSharedGroup> {
+  final Value<int> id;
+  final Value<String> serverBaseUrl;
+  final Value<String> shareId;
+  final Value<String> encryptionKey;
+  final Value<String> shareUrl;
+  final Value<String> groupName;
+  final Value<String> currency;
+  final Value<int?> claimedMemberId;
+  final Value<String> claimedMemberName;
+  final Value<bool> autoSyncPersonalShare;
+  final Value<int?> personalAccountId;
+  final Value<int?> personalCategoryId;
+  final Value<String> snapshotJson;
+  final Value<int> remoteVersion;
+  final Value<DateTime?> remoteUpdatedAt;
+  final Value<DateTime?> lastFetchedAt;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  const SubscribedSharedGroupsCompanion({
+    this.id = const Value.absent(),
+    this.serverBaseUrl = const Value.absent(),
+    this.shareId = const Value.absent(),
+    this.encryptionKey = const Value.absent(),
+    this.shareUrl = const Value.absent(),
+    this.groupName = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.claimedMemberId = const Value.absent(),
+    this.claimedMemberName = const Value.absent(),
+    this.autoSyncPersonalShare = const Value.absent(),
+    this.personalAccountId = const Value.absent(),
+    this.personalCategoryId = const Value.absent(),
+    this.snapshotJson = const Value.absent(),
+    this.remoteVersion = const Value.absent(),
+    this.remoteUpdatedAt = const Value.absent(),
+    this.lastFetchedAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  });
+  SubscribedSharedGroupsCompanion.insert({
+    this.id = const Value.absent(),
+    required String serverBaseUrl,
+    required String shareId,
+    required String encryptionKey,
+    required String shareUrl,
+    required String groupName,
+    this.currency = const Value.absent(),
+    this.claimedMemberId = const Value.absent(),
+    this.claimedMemberName = const Value.absent(),
+    this.autoSyncPersonalShare = const Value.absent(),
+    this.personalAccountId = const Value.absent(),
+    this.personalCategoryId = const Value.absent(),
+    this.snapshotJson = const Value.absent(),
+    this.remoteVersion = const Value.absent(),
+    this.remoteUpdatedAt = const Value.absent(),
+    this.lastFetchedAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  }) : serverBaseUrl = Value(serverBaseUrl),
+       shareId = Value(shareId),
+       encryptionKey = Value(encryptionKey),
+       shareUrl = Value(shareUrl),
+       groupName = Value(groupName);
+  static Insertable<SubscribedSharedGroup> custom({
+    Expression<int>? id,
+    Expression<String>? serverBaseUrl,
+    Expression<String>? shareId,
+    Expression<String>? encryptionKey,
+    Expression<String>? shareUrl,
+    Expression<String>? groupName,
+    Expression<String>? currency,
+    Expression<int>? claimedMemberId,
+    Expression<String>? claimedMemberName,
+    Expression<bool>? autoSyncPersonalShare,
+    Expression<int>? personalAccountId,
+    Expression<int>? personalCategoryId,
+    Expression<String>? snapshotJson,
+    Expression<int>? remoteVersion,
+    Expression<DateTime>? remoteUpdatedAt,
+    Expression<DateTime>? lastFetchedAt,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (serverBaseUrl != null) 'server_base_url': serverBaseUrl,
+      if (shareId != null) 'share_id': shareId,
+      if (encryptionKey != null) 'encryption_key': encryptionKey,
+      if (shareUrl != null) 'share_url': shareUrl,
+      if (groupName != null) 'group_name': groupName,
+      if (currency != null) 'currency': currency,
+      if (claimedMemberId != null) 'claimed_member_id': claimedMemberId,
+      if (claimedMemberName != null) 'claimed_member_name': claimedMemberName,
+      if (autoSyncPersonalShare != null)
+        'auto_sync_personal_share': autoSyncPersonalShare,
+      if (personalAccountId != null) 'personal_account_id': personalAccountId,
+      if (personalCategoryId != null)
+        'personal_category_id': personalCategoryId,
+      if (snapshotJson != null) 'snapshot_json': snapshotJson,
+      if (remoteVersion != null) 'remote_version': remoteVersion,
+      if (remoteUpdatedAt != null) 'remote_updated_at': remoteUpdatedAt,
+      if (lastFetchedAt != null) 'last_fetched_at': lastFetchedAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+    });
+  }
+
+  SubscribedSharedGroupsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? serverBaseUrl,
+    Value<String>? shareId,
+    Value<String>? encryptionKey,
+    Value<String>? shareUrl,
+    Value<String>? groupName,
+    Value<String>? currency,
+    Value<int?>? claimedMemberId,
+    Value<String>? claimedMemberName,
+    Value<bool>? autoSyncPersonalShare,
+    Value<int?>? personalAccountId,
+    Value<int?>? personalCategoryId,
+    Value<String>? snapshotJson,
+    Value<int>? remoteVersion,
+    Value<DateTime?>? remoteUpdatedAt,
+    Value<DateTime?>? lastFetchedAt,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+  }) {
+    return SubscribedSharedGroupsCompanion(
+      id: id ?? this.id,
+      serverBaseUrl: serverBaseUrl ?? this.serverBaseUrl,
+      shareId: shareId ?? this.shareId,
+      encryptionKey: encryptionKey ?? this.encryptionKey,
+      shareUrl: shareUrl ?? this.shareUrl,
+      groupName: groupName ?? this.groupName,
+      currency: currency ?? this.currency,
+      claimedMemberId: claimedMemberId ?? this.claimedMemberId,
+      claimedMemberName: claimedMemberName ?? this.claimedMemberName,
+      autoSyncPersonalShare:
+          autoSyncPersonalShare ?? this.autoSyncPersonalShare,
+      personalAccountId: personalAccountId ?? this.personalAccountId,
+      personalCategoryId: personalCategoryId ?? this.personalCategoryId,
+      snapshotJson: snapshotJson ?? this.snapshotJson,
+      remoteVersion: remoteVersion ?? this.remoteVersion,
+      remoteUpdatedAt: remoteUpdatedAt ?? this.remoteUpdatedAt,
+      lastFetchedAt: lastFetchedAt ?? this.lastFetchedAt,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (serverBaseUrl.present) {
+      map['server_base_url'] = Variable<String>(serverBaseUrl.value);
+    }
+    if (shareId.present) {
+      map['share_id'] = Variable<String>(shareId.value);
+    }
+    if (encryptionKey.present) {
+      map['encryption_key'] = Variable<String>(encryptionKey.value);
+    }
+    if (shareUrl.present) {
+      map['share_url'] = Variable<String>(shareUrl.value);
+    }
+    if (groupName.present) {
+      map['group_name'] = Variable<String>(groupName.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (claimedMemberId.present) {
+      map['claimed_member_id'] = Variable<int>(claimedMemberId.value);
+    }
+    if (claimedMemberName.present) {
+      map['claimed_member_name'] = Variable<String>(claimedMemberName.value);
+    }
+    if (autoSyncPersonalShare.present) {
+      map['auto_sync_personal_share'] = Variable<bool>(
+        autoSyncPersonalShare.value,
+      );
+    }
+    if (personalAccountId.present) {
+      map['personal_account_id'] = Variable<int>(personalAccountId.value);
+    }
+    if (personalCategoryId.present) {
+      map['personal_category_id'] = Variable<int>(personalCategoryId.value);
+    }
+    if (snapshotJson.present) {
+      map['snapshot_json'] = Variable<String>(snapshotJson.value);
+    }
+    if (remoteVersion.present) {
+      map['remote_version'] = Variable<int>(remoteVersion.value);
+    }
+    if (remoteUpdatedAt.present) {
+      map['remote_updated_at'] = Variable<DateTime>(remoteUpdatedAt.value);
+    }
+    if (lastFetchedAt.present) {
+      map['last_fetched_at'] = Variable<DateTime>(lastFetchedAt.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SubscribedSharedGroupsCompanion(')
+          ..write('id: $id, ')
+          ..write('serverBaseUrl: $serverBaseUrl, ')
+          ..write('shareId: $shareId, ')
+          ..write('encryptionKey: $encryptionKey, ')
+          ..write('shareUrl: $shareUrl, ')
+          ..write('groupName: $groupName, ')
+          ..write('currency: $currency, ')
+          ..write('claimedMemberId: $claimedMemberId, ')
+          ..write('claimedMemberName: $claimedMemberName, ')
+          ..write('autoSyncPersonalShare: $autoSyncPersonalShare, ')
+          ..write('personalAccountId: $personalAccountId, ')
+          ..write('personalCategoryId: $personalCategoryId, ')
+          ..write('snapshotJson: $snapshotJson, ')
+          ..write('remoteVersion: $remoteVersion, ')
+          ..write('remoteUpdatedAt: $remoteUpdatedAt, ')
+          ..write('lastFetchedAt: $lastFetchedAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6606,6 +8547,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ExchangeRatesTable exchangeRates = $ExchangeRatesTable(this);
   late final $TransactionsTable transactions = $TransactionsTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
+  late final $GroupShareLinksTable groupShareLinks = $GroupShareLinksTable(
+    this,
+  );
+  late final $SubscribedSharedGroupsTable subscribedSharedGroups =
+      $SubscribedSharedGroupsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6623,6 +8569,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     exchangeRates,
     transactions,
     appSettings,
+    groupShareLinks,
+    subscribedSharedGroups,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -6682,6 +8630,31 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       ),
       result: [TableUpdate('transactions', kind: UpdateKind.update)],
     ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'split_groups',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('group_share_links', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'accounts',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('subscribed_shared_groups', kind: UpdateKind.update),
+      ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'categories',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('subscribed_shared_groups', kind: UpdateKind.update),
+      ],
+    ),
   ]);
 }
 
@@ -6725,6 +8698,32 @@ final class $$AccountsTableReferences
     ).filter((f) => f.accountId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_recurringRulesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $SubscribedSharedGroupsTable,
+    List<SubscribedSharedGroup>
+  >
+  _subscribedSharedGroupsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.subscribedSharedGroups,
+        aliasName:
+            'accounts__id__subscribed_shared_groups__personal_account_id',
+      );
+
+  $$SubscribedSharedGroupsTableProcessedTableManager
+  get subscribedSharedGroupsRefs {
+    final manager = $$SubscribedSharedGroupsTableTableManager(
+      $_db,
+      $_db.subscribedSharedGroups,
+    ).filter((f) => f.personalAccountId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _subscribedSharedGroupsRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -6808,6 +8807,32 @@ class $$AccountsTableFilterComposer
                 $removeJoinBuilderFromRootComposer,
           ),
     );
+    return f(composer);
+  }
+
+  Expression<bool> subscribedSharedGroupsRefs(
+    Expression<bool> Function($$SubscribedSharedGroupsTableFilterComposer f) f,
+  ) {
+    final $$SubscribedSharedGroupsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.subscribedSharedGroups,
+          getReferencedColumn: (t) => t.personalAccountId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SubscribedSharedGroupsTableFilterComposer(
+                $db: $db,
+                $table: $db.subscribedSharedGroups,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 }
@@ -6934,6 +8959,32 @@ class $$AccountsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> subscribedSharedGroupsRefs<T extends Object>(
+    Expression<T> Function($$SubscribedSharedGroupsTableAnnotationComposer a) f,
+  ) {
+    final $$SubscribedSharedGroupsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.subscribedSharedGroups,
+          getReferencedColumn: (t) => t.personalAccountId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SubscribedSharedGroupsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.subscribedSharedGroups,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$AccountsTableTableManager
@@ -6949,7 +9000,10 @@ class $$AccountsTableTableManager
           $$AccountsTableUpdateCompanionBuilder,
           (Account, $$AccountsTableReferences),
           Account,
-          PrefetchHooks Function({bool recurringRulesRefs})
+          PrefetchHooks Function({
+            bool recurringRulesRefs,
+            bool subscribedSharedGroupsRefs,
+          })
         > {
   $$AccountsTableTableManager(_$AppDatabase db, $AccountsTable table)
     : super(
@@ -7014,38 +9068,64 @@ class $$AccountsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({recurringRulesRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [
-                if (recurringRulesRefs) db.recurringRules,
-              ],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (recurringRulesRefs)
-                    await $_getPrefetchedDataByColumns<
-                      Account,
-                      $AccountsTable,
-                      RecurringRule,
-                      $RecurringRulesTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$AccountsTableReferences
-                          ._recurringRulesRefsTable(db),
-                      managerFromTypedResult: (p0) => $$AccountsTableReferences(
-                        db,
-                        table,
-                        p0,
-                      ).recurringRulesRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'account_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({
+                recurringRulesRefs = false,
+                subscribedSharedGroupsRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (recurringRulesRefs) db.recurringRules,
+                    if (subscribedSharedGroupsRefs) db.subscribedSharedGroups,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (recurringRulesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Account,
+                          $AccountsTable,
+                          RecurringRule,
+                          $RecurringRulesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountsTableReferences
+                              ._recurringRulesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).recurringRulesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'account_id',
+                          typedResults: items,
+                        ),
+                      if (subscribedSharedGroupsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Account,
+                          $AccountsTable,
+                          SubscribedSharedGroup,
+                          $SubscribedSharedGroupsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountsTableReferences
+                              ._subscribedSharedGroupsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).subscribedSharedGroupsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'personal_account_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -7062,7 +9142,10 @@ typedef $$AccountsTableProcessedTableManager =
       $$AccountsTableUpdateCompanionBuilder,
       (Account, $$AccountsTableReferences),
       Account,
-      PrefetchHooks Function({bool recurringRulesRefs})
+      PrefetchHooks Function({
+        bool recurringRulesRefs,
+        bool subscribedSharedGroupsRefs,
+      })
     >;
 typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
   Value<int> id,
@@ -7143,6 +9226,35 @@ final class $$CategoriesTableReferences
     ).filter((f) => f.categoryId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_transactionsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $SubscribedSharedGroupsTable,
+    List<SubscribedSharedGroup>
+  >
+  _subscribedSharedGroupsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.subscribedSharedGroups,
+        aliasName:
+            'categories__id__subscribed_shared_groups__personal_category_id',
+      );
+
+  $$SubscribedSharedGroupsTableProcessedTableManager
+  get subscribedSharedGroupsRefs {
+    final manager =
+        $$SubscribedSharedGroupsTableTableManager(
+          $_db,
+          $_db.subscribedSharedGroups,
+        ).filter(
+          (f) => f.personalCategoryId.id.sqlEquals($_itemColumn<int>('id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _subscribedSharedGroupsRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -7266,6 +9378,32 @@ class $$CategoriesTableFilterComposer
                 $removeJoinBuilderFromRootComposer,
           ),
     );
+    return f(composer);
+  }
+
+  Expression<bool> subscribedSharedGroupsRefs(
+    Expression<bool> Function($$SubscribedSharedGroupsTableFilterComposer f) f,
+  ) {
+    final $$SubscribedSharedGroupsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.subscribedSharedGroups,
+          getReferencedColumn: (t) => t.personalCategoryId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SubscribedSharedGroupsTableFilterComposer(
+                $db: $db,
+                $table: $db.subscribedSharedGroups,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 }
@@ -7424,6 +9562,32 @@ class $$CategoriesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> subscribedSharedGroupsRefs<T extends Object>(
+    Expression<T> Function($$SubscribedSharedGroupsTableAnnotationComposer a) f,
+  ) {
+    final $$SubscribedSharedGroupsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.subscribedSharedGroups,
+          getReferencedColumn: (t) => t.personalCategoryId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SubscribedSharedGroupsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.subscribedSharedGroups,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$CategoriesTableTableManager
@@ -7443,6 +9607,7 @@ class $$CategoriesTableTableManager
             bool merchantCategoryRulesRefs,
             bool recurringRulesRefs,
             bool transactionsRefs,
+            bool subscribedSharedGroupsRefs,
           })
         > {
   $$CategoriesTableTableManager(_$AppDatabase db, $CategoriesTable table)
@@ -7505,6 +9670,7 @@ class $$CategoriesTableTableManager
                 merchantCategoryRulesRefs = false,
                 recurringRulesRefs = false,
                 transactionsRefs = false,
+                subscribedSharedGroupsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -7512,6 +9678,7 @@ class $$CategoriesTableTableManager
                     if (merchantCategoryRulesRefs) db.merchantCategoryRules,
                     if (recurringRulesRefs) db.recurringRules,
                     if (transactionsRefs) db.transactions,
+                    if (subscribedSharedGroupsRefs) db.subscribedSharedGroups,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -7576,6 +9743,26 @@ class $$CategoriesTableTableManager
                           referencedColumn: 'category_id',
                           typedResults: items,
                         ),
+                      if (subscribedSharedGroupsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Category,
+                          $CategoriesTable,
+                          SubscribedSharedGroup,
+                          $SubscribedSharedGroupsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CategoriesTableReferences
+                              ._subscribedSharedGroupsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CategoriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).subscribedSharedGroupsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'personal_category_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -7600,6 +9787,7 @@ typedef $$CategoriesTableProcessedTableManager =
         bool merchantCategoryRulesRefs,
         bool recurringRulesRefs,
         bool transactionsRefs,
+        bool subscribedSharedGroupsRefs,
       })
     >;
 typedef $$MerchantCategoryRulesTableCreateCompanionBuilder =
@@ -8049,6 +10237,26 @@ final class $$SplitGroupsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$GroupShareLinksTable, List<GroupShareLink>>
+  _groupShareLinksRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.groupShareLinks,
+    aliasName: 'split_groups__id__group_share_links__group_id',
+  );
+
+  $$GroupShareLinksTableProcessedTableManager get groupShareLinksRefs {
+    final manager = $$GroupShareLinksTableTableManager(
+      $_db,
+      $_db.groupShareLinks,
+    ).filter((f) => f.groupId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _groupShareLinksRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SplitGroupsTableFilterComposer
@@ -8151,6 +10359,31 @@ class $$SplitGroupsTableFilterComposer
           }) => $$SettlementRecordsTableFilterComposer(
             $db: $db,
             $table: $db.settlementRecords,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> groupShareLinksRefs(
+    Expression<bool> Function($$GroupShareLinksTableFilterComposer f) f,
+  ) {
+    final $$GroupShareLinksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.groupShareLinks,
+      getReferencedColumn: (t) => t.groupId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GroupShareLinksTableFilterComposer(
+            $db: $db,
+            $table: $db.groupShareLinks,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -8295,6 +10528,31 @@ class $$SplitGroupsTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> groupShareLinksRefs<T extends Object>(
+    Expression<T> Function($$GroupShareLinksTableAnnotationComposer a) f,
+  ) {
+    final $$GroupShareLinksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.groupShareLinks,
+      getReferencedColumn: (t) => t.groupId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GroupShareLinksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.groupShareLinks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SplitGroupsTableTableManager
@@ -8314,6 +10572,7 @@ class $$SplitGroupsTableTableManager
             bool groupMembersRefs,
             bool groupExpensesRefs,
             bool settlementRecordsRefs,
+            bool groupShareLinksRefs,
           })
         > {
   $$SplitGroupsTableTableManager(_$AppDatabase db, $SplitGroupsTable table)
@@ -8368,6 +10627,7 @@ class $$SplitGroupsTableTableManager
                 groupMembersRefs = false,
                 groupExpensesRefs = false,
                 settlementRecordsRefs = false,
+                groupShareLinksRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -8375,6 +10635,7 @@ class $$SplitGroupsTableTableManager
                     if (groupMembersRefs) db.groupMembers,
                     if (groupExpensesRefs) db.groupExpenses,
                     if (settlementRecordsRefs) db.settlementRecords,
+                    if (groupShareLinksRefs) db.groupShareLinks,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -8439,6 +10700,26 @@ class $$SplitGroupsTableTableManager
                           referencedColumn: 'group_id',
                           typedResults: items,
                         ),
+                      if (groupShareLinksRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SplitGroup,
+                          $SplitGroupsTable,
+                          GroupShareLink,
+                          $GroupShareLinksTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SplitGroupsTableReferences
+                              ._groupShareLinksRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SplitGroupsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).groupShareLinksRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'group_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -8463,6 +10744,7 @@ typedef $$SplitGroupsTableProcessedTableManager =
         bool groupMembersRefs,
         bool groupExpensesRefs,
         bool settlementRecordsRefs,
+        bool groupShareLinksRefs,
       })
     >;
 typedef $$GroupMembersTableCreateCompanionBuilder =
@@ -8997,6 +11279,7 @@ typedef $$GroupExpensesTableCreateCompanionBuilder =
       required String splitMode,
       Value<String> roundingMode,
       required DateTime occurredOn,
+      Value<String> syncUuid,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
     });
@@ -9011,6 +11294,7 @@ typedef $$GroupExpensesTableUpdateCompanionBuilder =
       Value<String> splitMode,
       Value<String> roundingMode,
       Value<DateTime> occurredOn,
+      Value<String> syncUuid,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
     });
@@ -9140,6 +11424,11 @@ class $$GroupExpensesTableFilterComposer
         column: $table.occurredOn,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<String> get syncUuid => $composableBuilder(
+    column: $table.syncUuid,
+    builder: (column) => ColumnFilters(column),
+  );
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
@@ -9292,6 +11581,11 @@ class $$GroupExpensesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get syncUuid => $composableBuilder(
+    column: $table.syncUuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -9388,6 +11682,9 @@ class $$GroupExpensesTableAnnotationComposer
         column: $table.occurredOn,
         builder: (column) => column,
       );
+
+  GeneratedColumn<String> get syncUuid =>
+      $composableBuilder(column: $table.syncUuid, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -9534,6 +11831,7 @@ class $$GroupExpensesTableTableManager
                 Value<String> splitMode = const Value.absent(),
                 Value<String> roundingMode = const Value.absent(),
                 Value<DateTime> occurredOn = const Value.absent(),
+                Value<String> syncUuid = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => GroupExpensesCompanion(
@@ -9546,6 +11844,7 @@ class $$GroupExpensesTableTableManager
                 splitMode: splitMode,
                 roundingMode: roundingMode,
                 occurredOn: occurredOn,
+                syncUuid: syncUuid,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),
@@ -9560,6 +11859,7 @@ class $$GroupExpensesTableTableManager
                 required String splitMode,
                 Value<String> roundingMode = const Value.absent(),
                 required DateTime occurredOn,
+                Value<String> syncUuid = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => GroupExpensesCompanion.insert(
@@ -9572,6 +11872,7 @@ class $$GroupExpensesTableTableManager
                 splitMode: splitMode,
                 roundingMode: roundingMode,
                 occurredOn: occurredOn,
+                syncUuid: syncUuid,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),
@@ -11692,6 +13993,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       Value<int?> sourceGroupExpenseId,
       Value<int?> recurringRuleId,
       Value<String?> receiptFingerprint,
+      Value<String?> sourceSharedExpenseKey,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
     });
@@ -11712,6 +14014,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<int?> sourceGroupExpenseId,
       Value<int?> recurringRuleId,
       Value<String?> receiptFingerprint,
+      Value<String?> sourceSharedExpenseKey,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
     });
@@ -11871,6 +14174,11 @@ class $$TransactionsTableFilterComposer
 
   ColumnFilters<String> get receiptFingerprint => $composableBuilder(
     column: $table.receiptFingerprint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceSharedExpenseKey => $composableBuilder(
+    column: $table.sourceSharedExpenseKey,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -12059,6 +14367,11 @@ class $$TransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get sourceSharedExpenseKey => $composableBuilder(
+    column: $table.sourceSharedExpenseKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -12234,6 +14547,11 @@ class $$TransactionsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get sourceSharedExpenseKey => $composableBuilder(
+    column: $table.sourceSharedExpenseKey,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -12405,6 +14723,7 @@ class $$TransactionsTableTableManager
                 Value<int?> sourceGroupExpenseId = const Value.absent(),
                 Value<int?> recurringRuleId = const Value.absent(),
                 Value<String?> receiptFingerprint = const Value.absent(),
+                Value<String?> sourceSharedExpenseKey = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => TransactionsCompanion(
@@ -12423,6 +14742,7 @@ class $$TransactionsTableTableManager
                 sourceGroupExpenseId: sourceGroupExpenseId,
                 recurringRuleId: recurringRuleId,
                 receiptFingerprint: receiptFingerprint,
+                sourceSharedExpenseKey: sourceSharedExpenseKey,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),
@@ -12443,6 +14763,7 @@ class $$TransactionsTableTableManager
                 Value<int?> sourceGroupExpenseId = const Value.absent(),
                 Value<int?> recurringRuleId = const Value.absent(),
                 Value<String?> receiptFingerprint = const Value.absent(),
+                Value<String?> sourceSharedExpenseKey = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => TransactionsCompanion.insert(
@@ -12461,6 +14782,7 @@ class $$TransactionsTableTableManager
                 sourceGroupExpenseId: sourceGroupExpenseId,
                 recurringRuleId: recurringRuleId,
                 receiptFingerprint: receiptFingerprint,
+                sourceSharedExpenseKey: sourceSharedExpenseKey,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),
@@ -12757,6 +15079,1158 @@ typedef $$AppSettingsTableProcessedTableManager =
       AppSetting,
       PrefetchHooks Function()
     >;
+typedef $$GroupShareLinksTableCreateCompanionBuilder =
+    GroupShareLinksCompanion Function({
+      Value<int> groupId,
+      required String serverBaseUrl,
+      required String shareId,
+      required String editToken,
+      required String encryptionKey,
+      Value<String> hostDisplayName,
+      Value<DateTime?> expiresAt,
+      Value<DateTime?> lastSyncedAt,
+      Value<bool> pendingSync,
+      Value<String> lastError,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+    });
+typedef $$GroupShareLinksTableUpdateCompanionBuilder =
+    GroupShareLinksCompanion Function({
+      Value<int> groupId,
+      Value<String> serverBaseUrl,
+      Value<String> shareId,
+      Value<String> editToken,
+      Value<String> encryptionKey,
+      Value<String> hostDisplayName,
+      Value<DateTime?> expiresAt,
+      Value<DateTime?> lastSyncedAt,
+      Value<bool> pendingSync,
+      Value<String> lastError,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+    });
+
+final class $$GroupShareLinksTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $GroupShareLinksTable, GroupShareLink> {
+  $$GroupShareLinksTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SplitGroupsTable _groupIdTable(_$AppDatabase db) => db.splitGroups
+      .createAlias('group_share_links__group_id__split_groups__id');
+
+  $$SplitGroupsTableProcessedTableManager get groupId {
+    final $_column = $_itemColumn<int>('group_id')!;
+
+    final manager = $$SplitGroupsTableTableManager(
+      $_db,
+      $_db.splitGroups,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_groupIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$GroupShareLinksTableFilterComposer
+    extends Composer<_$AppDatabase, $GroupShareLinksTable> {
+  $$GroupShareLinksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get serverBaseUrl => $composableBuilder(
+    column: $table.serverBaseUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get shareId => $composableBuilder(
+    column: $table.shareId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get editToken => $composableBuilder(
+    column: $table.editToken,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get encryptionKey => $composableBuilder(
+    column: $table.encryptionKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get hostDisplayName => $composableBuilder(
+    column: $table.hostDisplayName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastSyncedAt => $composableBuilder(
+    column: $table.lastSyncedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get pendingSync => $composableBuilder(
+    column: $table.pendingSync,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SplitGroupsTableFilterComposer get groupId {
+    final $$SplitGroupsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.splitGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SplitGroupsTableFilterComposer(
+            $db: $db,
+            $table: $db.splitGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GroupShareLinksTableOrderingComposer
+    extends Composer<_$AppDatabase, $GroupShareLinksTable> {
+  $$GroupShareLinksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get serverBaseUrl => $composableBuilder(
+    column: $table.serverBaseUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get shareId => $composableBuilder(
+    column: $table.shareId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get editToken => $composableBuilder(
+    column: $table.editToken,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get encryptionKey => $composableBuilder(
+    column: $table.encryptionKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get hostDisplayName => $composableBuilder(
+    column: $table.hostDisplayName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastSyncedAt => $composableBuilder(
+    column: $table.lastSyncedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get pendingSync => $composableBuilder(
+    column: $table.pendingSync,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SplitGroupsTableOrderingComposer get groupId {
+    final $$SplitGroupsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.splitGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SplitGroupsTableOrderingComposer(
+            $db: $db,
+            $table: $db.splitGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GroupShareLinksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GroupShareLinksTable> {
+  $$GroupShareLinksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get serverBaseUrl => $composableBuilder(
+    column: $table.serverBaseUrl,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get shareId =>
+      $composableBuilder(column: $table.shareId, builder: (column) => column);
+
+  GeneratedColumn<String> get editToken =>
+      $composableBuilder(column: $table.editToken, builder: (column) => column);
+
+  GeneratedColumn<String> get encryptionKey => $composableBuilder(
+    column: $table.encryptionKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get hostDisplayName => $composableBuilder(
+    column: $table.hostDisplayName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get expiresAt =>
+      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastSyncedAt => $composableBuilder(
+    column: $table.lastSyncedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get pendingSync => $composableBuilder(
+    column: $table.pendingSync,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastError =>
+      $composableBuilder(column: $table.lastError, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$SplitGroupsTableAnnotationComposer get groupId {
+    final $$SplitGroupsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.splitGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SplitGroupsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.splitGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GroupShareLinksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $GroupShareLinksTable,
+          GroupShareLink,
+          $$GroupShareLinksTableFilterComposer,
+          $$GroupShareLinksTableOrderingComposer,
+          $$GroupShareLinksTableAnnotationComposer,
+          $$GroupShareLinksTableCreateCompanionBuilder,
+          $$GroupShareLinksTableUpdateCompanionBuilder,
+          (GroupShareLink, $$GroupShareLinksTableReferences),
+          GroupShareLink,
+          PrefetchHooks Function({bool groupId})
+        > {
+  $$GroupShareLinksTableTableManager(
+    _$AppDatabase db,
+    $GroupShareLinksTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GroupShareLinksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GroupShareLinksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GroupShareLinksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> groupId = const Value.absent(),
+                Value<String> serverBaseUrl = const Value.absent(),
+                Value<String> shareId = const Value.absent(),
+                Value<String> editToken = const Value.absent(),
+                Value<String> encryptionKey = const Value.absent(),
+                Value<String> hostDisplayName = const Value.absent(),
+                Value<DateTime?> expiresAt = const Value.absent(),
+                Value<DateTime?> lastSyncedAt = const Value.absent(),
+                Value<bool> pendingSync = const Value.absent(),
+                Value<String> lastError = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+              }) => GroupShareLinksCompanion(
+                groupId: groupId,
+                serverBaseUrl: serverBaseUrl,
+                shareId: shareId,
+                editToken: editToken,
+                encryptionKey: encryptionKey,
+                hostDisplayName: hostDisplayName,
+                expiresAt: expiresAt,
+                lastSyncedAt: lastSyncedAt,
+                pendingSync: pendingSync,
+                lastError: lastError,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> groupId = const Value.absent(),
+                required String serverBaseUrl,
+                required String shareId,
+                required String editToken,
+                required String encryptionKey,
+                Value<String> hostDisplayName = const Value.absent(),
+                Value<DateTime?> expiresAt = const Value.absent(),
+                Value<DateTime?> lastSyncedAt = const Value.absent(),
+                Value<bool> pendingSync = const Value.absent(),
+                Value<String> lastError = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+              }) => GroupShareLinksCompanion.insert(
+                groupId: groupId,
+                serverBaseUrl: serverBaseUrl,
+                shareId: shareId,
+                editToken: editToken,
+                encryptionKey: encryptionKey,
+                hostDisplayName: hostDisplayName,
+                expiresAt: expiresAt,
+                lastSyncedAt: lastSyncedAt,
+                pendingSync: pendingSync,
+                lastError: lastError,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$GroupShareLinksTable, GroupShareLink>(table),
+                  $$GroupShareLinksTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({groupId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (groupId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.groupId,
+                        referencedTable: $$GroupShareLinksTableReferences
+                            ._groupIdTable(db),
+                        referencedColumn: $$GroupShareLinksTableReferences
+                            ._groupIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$GroupShareLinksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $GroupShareLinksTable,
+      GroupShareLink,
+      $$GroupShareLinksTableFilterComposer,
+      $$GroupShareLinksTableOrderingComposer,
+      $$GroupShareLinksTableAnnotationComposer,
+      $$GroupShareLinksTableCreateCompanionBuilder,
+      $$GroupShareLinksTableUpdateCompanionBuilder,
+      (GroupShareLink, $$GroupShareLinksTableReferences),
+      GroupShareLink,
+      PrefetchHooks Function({bool groupId})
+    >;
+typedef $$SubscribedSharedGroupsTableCreateCompanionBuilder =
+    SubscribedSharedGroupsCompanion Function({
+      Value<int> id,
+      required String serverBaseUrl,
+      required String shareId,
+      required String encryptionKey,
+      required String shareUrl,
+      required String groupName,
+      Value<String> currency,
+      Value<int?> claimedMemberId,
+      Value<String> claimedMemberName,
+      Value<bool> autoSyncPersonalShare,
+      Value<int?> personalAccountId,
+      Value<int?> personalCategoryId,
+      Value<String> snapshotJson,
+      Value<int> remoteVersion,
+      Value<DateTime?> remoteUpdatedAt,
+      Value<DateTime?> lastFetchedAt,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+    });
+typedef $$SubscribedSharedGroupsTableUpdateCompanionBuilder =
+    SubscribedSharedGroupsCompanion Function({
+      Value<int> id,
+      Value<String> serverBaseUrl,
+      Value<String> shareId,
+      Value<String> encryptionKey,
+      Value<String> shareUrl,
+      Value<String> groupName,
+      Value<String> currency,
+      Value<int?> claimedMemberId,
+      Value<String> claimedMemberName,
+      Value<bool> autoSyncPersonalShare,
+      Value<int?> personalAccountId,
+      Value<int?> personalCategoryId,
+      Value<String> snapshotJson,
+      Value<int> remoteVersion,
+      Value<DateTime?> remoteUpdatedAt,
+      Value<DateTime?> lastFetchedAt,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+    });
+
+final class $$SubscribedSharedGroupsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SubscribedSharedGroupsTable,
+          SubscribedSharedGroup
+        > {
+  $$SubscribedSharedGroupsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AccountsTable _personalAccountIdTable(_$AppDatabase db) =>
+      db.accounts.createAlias(
+        'subscribed_shared_groups__personal_account_id__accounts__id',
+      );
+
+  $$AccountsTableProcessedTableManager? get personalAccountId {
+    final $_column = $_itemColumn<int>('personal_account_id');
+    if ($_column == null) return null;
+    final manager = $$AccountsTableTableManager(
+      $_db,
+      $_db.accounts,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_personalAccountIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $CategoriesTable _personalCategoryIdTable(_$AppDatabase db) =>
+      db.categories.createAlias(
+        'subscribed_shared_groups__personal_category_id__categories__id',
+      );
+
+  $$CategoriesTableProcessedTableManager? get personalCategoryId {
+    final $_column = $_itemColumn<int>('personal_category_id');
+    if ($_column == null) return null;
+    final manager = $$CategoriesTableTableManager(
+      $_db,
+      $_db.categories,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_personalCategoryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SubscribedSharedGroupsTableFilterComposer
+    extends Composer<_$AppDatabase, $SubscribedSharedGroupsTable> {
+  $$SubscribedSharedGroupsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get serverBaseUrl => $composableBuilder(
+    column: $table.serverBaseUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get shareId => $composableBuilder(
+    column: $table.shareId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get encryptionKey => $composableBuilder(
+    column: $table.encryptionKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get shareUrl => $composableBuilder(
+    column: $table.shareUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get groupName => $composableBuilder(
+    column: $table.groupName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get claimedMemberId => $composableBuilder(
+    column: $table.claimedMemberId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get claimedMemberName => $composableBuilder(
+    column: $table.claimedMemberName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get autoSyncPersonalShare => $composableBuilder(
+    column: $table.autoSyncPersonalShare,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get snapshotJson => $composableBuilder(
+    column: $table.snapshotJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get remoteVersion => $composableBuilder(
+    column: $table.remoteVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get remoteUpdatedAt => $composableBuilder(
+    column: $table.remoteUpdatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastFetchedAt => $composableBuilder(
+    column: $table.lastFetchedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AccountsTableFilterComposer get personalAccountId {
+    final $$AccountsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.personalAccountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableFilterComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CategoriesTableFilterComposer get personalCategoryId {
+    final $$CategoriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.personalCategoryId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableFilterComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SubscribedSharedGroupsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SubscribedSharedGroupsTable> {
+  $$SubscribedSharedGroupsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get serverBaseUrl => $composableBuilder(
+    column: $table.serverBaseUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get shareId => $composableBuilder(
+    column: $table.shareId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get encryptionKey => $composableBuilder(
+    column: $table.encryptionKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get shareUrl => $composableBuilder(
+    column: $table.shareUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get groupName => $composableBuilder(
+    column: $table.groupName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get claimedMemberId => $composableBuilder(
+    column: $table.claimedMemberId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get claimedMemberName => $composableBuilder(
+    column: $table.claimedMemberName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get autoSyncPersonalShare => $composableBuilder(
+    column: $table.autoSyncPersonalShare,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get snapshotJson => $composableBuilder(
+    column: $table.snapshotJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get remoteVersion => $composableBuilder(
+    column: $table.remoteVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get remoteUpdatedAt => $composableBuilder(
+    column: $table.remoteUpdatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastFetchedAt => $composableBuilder(
+    column: $table.lastFetchedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AccountsTableOrderingComposer get personalAccountId {
+    final $$AccountsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.personalAccountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableOrderingComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CategoriesTableOrderingComposer get personalCategoryId {
+    final $$CategoriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.personalCategoryId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SubscribedSharedGroupsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SubscribedSharedGroupsTable> {
+  $$SubscribedSharedGroupsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get serverBaseUrl => $composableBuilder(
+    column: $table.serverBaseUrl,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get shareId =>
+      $composableBuilder(column: $table.shareId, builder: (column) => column);
+
+  GeneratedColumn<String> get encryptionKey => $composableBuilder(
+    column: $table.encryptionKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get shareUrl =>
+      $composableBuilder(column: $table.shareUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get groupName =>
+      $composableBuilder(column: $table.groupName, builder: (column) => column);
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<int> get claimedMemberId => $composableBuilder(
+    column: $table.claimedMemberId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get claimedMemberName => $composableBuilder(
+    column: $table.claimedMemberName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get autoSyncPersonalShare => $composableBuilder(
+    column: $table.autoSyncPersonalShare,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get snapshotJson => $composableBuilder(
+    column: $table.snapshotJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get remoteVersion => $composableBuilder(
+    column: $table.remoteVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get remoteUpdatedAt => $composableBuilder(
+    column: $table.remoteUpdatedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get lastFetchedAt => $composableBuilder(
+    column: $table.lastFetchedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$AccountsTableAnnotationComposer get personalAccountId {
+    final $$AccountsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.personalAccountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CategoriesTableAnnotationComposer get personalCategoryId {
+    final $$CategoriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.personalCategoryId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SubscribedSharedGroupsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SubscribedSharedGroupsTable,
+          SubscribedSharedGroup,
+          $$SubscribedSharedGroupsTableFilterComposer,
+          $$SubscribedSharedGroupsTableOrderingComposer,
+          $$SubscribedSharedGroupsTableAnnotationComposer,
+          $$SubscribedSharedGroupsTableCreateCompanionBuilder,
+          $$SubscribedSharedGroupsTableUpdateCompanionBuilder,
+          (SubscribedSharedGroup, $$SubscribedSharedGroupsTableReferences),
+          SubscribedSharedGroup,
+          PrefetchHooks Function({
+            bool personalAccountId,
+            bool personalCategoryId,
+          })
+        > {
+  $$SubscribedSharedGroupsTableTableManager(
+    _$AppDatabase db,
+    $SubscribedSharedGroupsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SubscribedSharedGroupsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$SubscribedSharedGroupsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SubscribedSharedGroupsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> serverBaseUrl = const Value.absent(),
+                Value<String> shareId = const Value.absent(),
+                Value<String> encryptionKey = const Value.absent(),
+                Value<String> shareUrl = const Value.absent(),
+                Value<String> groupName = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<int?> claimedMemberId = const Value.absent(),
+                Value<String> claimedMemberName = const Value.absent(),
+                Value<bool> autoSyncPersonalShare = const Value.absent(),
+                Value<int?> personalAccountId = const Value.absent(),
+                Value<int?> personalCategoryId = const Value.absent(),
+                Value<String> snapshotJson = const Value.absent(),
+                Value<int> remoteVersion = const Value.absent(),
+                Value<DateTime?> remoteUpdatedAt = const Value.absent(),
+                Value<DateTime?> lastFetchedAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+              }) => SubscribedSharedGroupsCompanion(
+                id: id,
+                serverBaseUrl: serverBaseUrl,
+                shareId: shareId,
+                encryptionKey: encryptionKey,
+                shareUrl: shareUrl,
+                groupName: groupName,
+                currency: currency,
+                claimedMemberId: claimedMemberId,
+                claimedMemberName: claimedMemberName,
+                autoSyncPersonalShare: autoSyncPersonalShare,
+                personalAccountId: personalAccountId,
+                personalCategoryId: personalCategoryId,
+                snapshotJson: snapshotJson,
+                remoteVersion: remoteVersion,
+                remoteUpdatedAt: remoteUpdatedAt,
+                lastFetchedAt: lastFetchedAt,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String serverBaseUrl,
+                required String shareId,
+                required String encryptionKey,
+                required String shareUrl,
+                required String groupName,
+                Value<String> currency = const Value.absent(),
+                Value<int?> claimedMemberId = const Value.absent(),
+                Value<String> claimedMemberName = const Value.absent(),
+                Value<bool> autoSyncPersonalShare = const Value.absent(),
+                Value<int?> personalAccountId = const Value.absent(),
+                Value<int?> personalCategoryId = const Value.absent(),
+                Value<String> snapshotJson = const Value.absent(),
+                Value<int> remoteVersion = const Value.absent(),
+                Value<DateTime?> remoteUpdatedAt = const Value.absent(),
+                Value<DateTime?> lastFetchedAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+              }) => SubscribedSharedGroupsCompanion.insert(
+                id: id,
+                serverBaseUrl: serverBaseUrl,
+                shareId: shareId,
+                encryptionKey: encryptionKey,
+                shareUrl: shareUrl,
+                groupName: groupName,
+                currency: currency,
+                claimedMemberId: claimedMemberId,
+                claimedMemberName: claimedMemberName,
+                autoSyncPersonalShare: autoSyncPersonalShare,
+                personalAccountId: personalAccountId,
+                personalCategoryId: personalCategoryId,
+                snapshotJson: snapshotJson,
+                remoteVersion: remoteVersion,
+                remoteUpdatedAt: remoteUpdatedAt,
+                lastFetchedAt: lastFetchedAt,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $SubscribedSharedGroupsTable,
+                    SubscribedSharedGroup
+                  >(table),
+                  $$SubscribedSharedGroupsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({personalAccountId = false, personalCategoryId = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (personalAccountId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.personalAccountId,
+                            referencedTable:
+                                $$SubscribedSharedGroupsTableReferences
+                                    ._personalAccountIdTable(db),
+                            referencedColumn:
+                                $$SubscribedSharedGroupsTableReferences
+                                    ._personalAccountIdTable(db)
+                                    .id,
+                          ) as T;
+                        }
+                        if (personalCategoryId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.personalCategoryId,
+                            referencedTable:
+                                $$SubscribedSharedGroupsTableReferences
+                                    ._personalCategoryIdTable(db),
+                            referencedColumn:
+                                $$SubscribedSharedGroupsTableReferences
+                                    ._personalCategoryIdTable(db)
+                                    .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$SubscribedSharedGroupsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SubscribedSharedGroupsTable,
+      SubscribedSharedGroup,
+      $$SubscribedSharedGroupsTableFilterComposer,
+      $$SubscribedSharedGroupsTableOrderingComposer,
+      $$SubscribedSharedGroupsTableAnnotationComposer,
+      $$SubscribedSharedGroupsTableCreateCompanionBuilder,
+      $$SubscribedSharedGroupsTableUpdateCompanionBuilder,
+      (SubscribedSharedGroup, $$SubscribedSharedGroupsTableReferences),
+      SubscribedSharedGroup,
+      PrefetchHooks Function({bool personalAccountId, bool personalCategoryId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -12785,4 +16259,11 @@ class $AppDatabaseManager {
       $$TransactionsTableTableManager(_db, _db.transactions);
   $$AppSettingsTableTableManager get appSettings =>
       $$AppSettingsTableTableManager(_db, _db.appSettings);
+  $$GroupShareLinksTableTableManager get groupShareLinks =>
+      $$GroupShareLinksTableTableManager(_db, _db.groupShareLinks);
+  $$SubscribedSharedGroupsTableTableManager get subscribedSharedGroups =>
+      $$SubscribedSharedGroupsTableTableManager(
+        _db,
+        _db.subscribedSharedGroups,
+      );
 }

@@ -16,6 +16,7 @@ import '../../../services/groups_service.dart';
 import '../../../services/settlements_service.dart';
 import '../../theme/bento_theme.dart';
 import '../../widgets/bento_shared.dart';
+import 'share_group_sheet.dart';
 
 class GroupDetailScreen extends ConsumerWidget {
   const GroupDetailScreen({super.key, required this.groupId});
@@ -26,6 +27,7 @@ class GroupDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final detailAsync = ref.watch(groupDetailProvider(groupId));
     final settlementsAsync = ref.watch(groupSettlementsProvider(groupId));
+    final shareLink = ref.watch(groupShareLinkProvider(groupId)).valueOrNull;
 
     return detailAsync.when(
       data: (detail) {
@@ -36,6 +38,16 @@ class GroupDetailScreen extends ConsumerWidget {
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
             actions: [
+              IconButton(
+                tooltip: shareLink != null ? '管理唯讀分享連結' : '分享唯讀連結',
+                onPressed: () => showShareGroupSheet(context, detail),
+                icon: Icon(
+                  shareLink != null
+                      ? Icons.qr_code_2_rounded
+                      : Icons.share_outlined,
+                  size: 20,
+                ),
+              ),
               PopupMenuButton<String>(
                 onSelected: (action) async {
                   if (action == 'rename') {
@@ -151,7 +163,7 @@ class GroupDetailScreen extends ConsumerWidget {
         await ref
             .read(groupsServiceProvider)
             .renameGroup(detail.id, name: res.text);
-        bumpLedgerRevision(ref);
+        await notifyGroupMutated(ref, detail.id);
       } on DomainError catch (exc) {
         if (context.mounted) {
           showAppSnackBar(context, exc.message, isError: true);
@@ -186,6 +198,11 @@ class GroupDetailScreen extends ConsumerWidget {
     );
     if (ok == true) {
       try {
+        try {
+          await ref.read(shareSyncServiceProvider).revokeGroupShare(detail.id);
+        } on Object {
+          // Best-effort cleanup of cloud share when deleting group.
+        }
         await ref.read(groupsServiceProvider).deleteGroup(detail.id);
         bumpLedgerRevision(ref);
         if (context.mounted) {
@@ -279,7 +296,7 @@ class _MembersCard extends ConsumerWidget {
         return;
       }
       await ref.read(groupsServiceProvider).addMember(detail.id, name: name);
-      bumpLedgerRevision(ref);
+      await notifyGroupMutated(ref, detail.id);
       if (context.mounted) {
         showAppSnackBar(context, '已加入成員「$name」');
       }
@@ -305,7 +322,7 @@ class _MembersCard extends ConsumerWidget {
         await ref
             .read(groupsServiceProvider)
             .addMember(detail.id, name: res.text);
-        bumpLedgerRevision(ref);
+        await notifyGroupMutated(ref, detail.id);
       } on DomainError catch (exc) {
         if (context.mounted) {
           showAppSnackBar(context, exc.message, isError: true);
@@ -340,12 +357,12 @@ class _MembersCard extends ConsumerWidget {
               member.id,
               name: res.text,
             );
-        bumpLedgerRevision(ref);
+        await notifyGroupMutated(ref, detail.id);
       } else if (res.action == 'delete') {
         await ref
             .read(groupsServiceProvider)
             .deleteMember(detail.id, member.id);
-        bumpLedgerRevision(ref);
+        await notifyGroupMutated(ref, detail.id);
       }
     } on DomainError catch (exc) {
       if (context.mounted) {
@@ -534,7 +551,7 @@ class _SettlementPlanCard extends ConsumerWidget {
             amount: tr.amount,
             note: '依結算建議還款',
           );
-      bumpLedgerRevision(ref);
+      await notifyGroupMutated(ref, detail.id);
       if (context.mounted) {
         showAppSnackBar(
           context,
@@ -570,7 +587,7 @@ class _SettlementPlanCard extends ConsumerWidget {
             amount: parsedAmt,
             note: result.note,
           );
-      bumpLedgerRevision(ref);
+      await notifyGroupMutated(ref, detail.id);
     } on DomainError catch (exc) {
       if (context.mounted) {
         showAppSnackBar(context, exc.message, isError: true);
@@ -808,7 +825,7 @@ class _SettlementRecordsCard extends ConsumerWidget {
                       await ref
                           .read(settlementsServiceProvider)
                           .deleteSettlementRecord(groupId, rec.id);
-                      bumpLedgerRevision(ref);
+                      await notifyGroupMutated(ref, groupId);
                       if (context.mounted) {
                         showAppSnackBar(context, '已撤銷還款紀錄');
                       }
@@ -994,7 +1011,7 @@ class _GroupExpenseSheetState extends ConsumerState<_GroupExpenseSheet> {
           baseCurrency: baseCurrency,
         );
       }
-      bumpLedgerRevision(ref);
+      await notifyGroupMutated(ref, widget.detail.id);
       if (mounted) {
         Navigator.of(context).pop();
       }
@@ -1019,7 +1036,7 @@ class _GroupExpenseSheetState extends ConsumerState<_GroupExpenseSheet> {
       await ref
           .read(groupsServiceProvider)
           .deleteGroupExpense(widget.detail.id, existing.id);
-      bumpLedgerRevision(ref);
+      await notifyGroupMutated(ref, widget.detail.id);
       if (mounted) {
         Navigator.of(context).pop();
         showAppSnackBar(context, '已刪除群組消費「${existing.description}」');

@@ -11,12 +11,32 @@ import Vision
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var ocrHandler: OfflineOcrHandler?
   private var filesHandler: LocalPlatformFilesHandler?
+  private var filesChannel: FlutterMethodChannel?
+  private var initialDeepLink: String?
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    if let url = launchOptions?[.url] as? URL,
+       url.scheme?.lowercased() == "pocketledger" {
+      initialDeepLink = url.absoluteString
+    }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  override func application(
+    _ app: UIApplication,
+    open url: URL,
+    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
+  ) -> Bool {
+    if url.scheme?.lowercased() == "pocketledger" {
+      initialDeepLink = url.absoluteString
+      filesHandler?.initialDeepLink = url.absoluteString
+      filesChannel?.invokeMethod("onDeepLink", arguments: url.absoluteString)
+      return true
+    }
+    return super.application(app, open: url, options: options)
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
@@ -33,13 +53,15 @@ import Vision
       handler?.handle(call: call, result: result)
     }
 
-    let filesChannel = FlutterMethodChannel(
+    let fChannel = FlutterMethodChannel(
       name: "pocketledger/local_files",
       binaryMessenger: messenger
     )
+    self.filesChannel = fChannel
     let fHandler = LocalPlatformFilesHandler()
+    fHandler.initialDeepLink = initialDeepLink
     self.filesHandler = fHandler
-    filesChannel.setMethodCallHandler { [weak fHandler] call, result in
+    fChannel.setMethodCallHandler { [weak fHandler] call, result in
       fHandler?.handle(call: call, result: result)
     }
   }
@@ -264,6 +286,102 @@ private final class OfflineOcrHandler: NSObject, PHPickerViewControllerDelegate 
   }
 }
 
+private final class QrScannerViewController: UIViewController,
+  AVCaptureMetadataOutputObjectsDelegate
+{
+  private let onScan: (String?) -> Void
+  private let session = AVCaptureSession()
+  private var didComplete = false
+
+  init(onScan: @escaping (String?) -> Void) {
+    self.onScan = onScan
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    view.backgroundColor = .black
+
+    guard let device = AVCaptureDevice.default(for: .video),
+          let input = try? AVCaptureDeviceInput(device: device),
+          session.canAddInput(input)
+    else {
+      dismiss(animated: true) { [onScan] in onScan(nil) }
+      return
+    }
+    session.addInput(input)
+
+    let output = AVCaptureMetadataOutput()
+    if session.canAddOutput(output) {
+      session.addOutput(output)
+      output.setMetadataObjectsDelegate(self, queue: DispatchQueue.main)
+      if output.availableMetadataObjectTypes.contains(.qr) {
+        output.metadataObjectTypes = [.qr]
+      }
+    }
+
+    let previewLayer = AVCaptureVideoPreviewLayer(session: session)
+    previewLayer.videoGravity = .resizeAspectFill
+    previewLayer.frame = view.bounds
+    view.layer.addSublayer(previewLayer)
+
+    let cancelBtn = UIButton(type: .system)
+    cancelBtn.setTitle("取消", for: .normal)
+    cancelBtn.setTitleColor(.white, for: .normal)
+    cancelBtn.backgroundColor = UIColor.black.withAlphaComponent(0.6)
+    cancelBtn.layer.cornerRadius = 12
+    cancelBtn.translatesAutoresizingMaskIntoConstraints = false
+    cancelBtn.addTarget(self, action: #selector(handleCancel), for: .touchUpInside)
+    view.addSubview(cancelBtn)
+    NSLayoutConstraint.activate([
+      cancelBtn.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+      cancelBtn.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -24),
+      cancelBtn.widthAnchor.constraint(equalToConstant: 120),
+      cancelBtn.heightAnchor.constraint(equalToConstant: 44),
+    ])
+
+    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+      self?.session.startRunning()
+    }
+  }
+
+  override func viewWillDisappear(_ animated: Bool) {
+    super.viewWillDisappear(animated)
+    if session.isRunning {
+      session.stopRunning()
+    }
+  }
+
+  @objc private func handleCancel() {
+    guard !didComplete else { return }
+    didComplete = true
+    dismiss(animated: true) { [onScan] in
+      onScan(nil)
+    }
+  }
+
+  func metadataOutput(
+    _ output: AVCaptureMetadataOutput,
+    didOutput metadataObjects: [AVMetadataObject],
+    from connection: AVCaptureConnection
+  ) {
+    guard !didComplete,
+          let obj = metadataObjects.first as? AVMetadataMachineReadableCodeObject,
+          let value = obj.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !value.isEmpty
+    else { return }
+    didComplete = true
+    session.stopRunning()
+    dismiss(animated: true) { [onScan] in
+      onScan(value)
+    }
+  }
+}
+
 private final class ReceiptCameraViewController: UIViewController,
   AVCapturePhotoCaptureDelegate
 {
@@ -402,6 +520,7 @@ private final class LocalPlatformFilesHandler: NSObject,
   UIDocumentPickerDelegate
 {
   private var pendingResult: FlutterResult?
+  var initialDeepLink: String?
 
   func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
@@ -420,9 +539,53 @@ private final class LocalPlatformFilesHandler: NSObject,
       let args = call.arguments as? [String: Any]
       let text = args?["text"] as? String ?? ""
       sharePlainText(text: text, result: result)
+    case "scanQrCode":
+      guard beginCall(result) else { return }
+      startQrScanFlow()
+    case "getInitialDeepLink":
+      let link = initialDeepLink
+      initialDeepLink = nil
+      result(link)
     default:
       result(FlutterMethodNotImplemented)
     }
+  }
+
+  private func startQrScanFlow() {
+    guard UIImagePickerController.isSourceTypeAvailable(.camera),
+          AVCaptureDevice.default(for: .video) != nil
+    else {
+      finishError(code: "CAMERA_UNAVAILABLE", message: "目前裝置無法使用相機，請改用貼上分享連結。")
+      return
+    }
+    let status = AVCaptureDevice.authorizationStatus(for: .video)
+    if status == .authorized {
+      presentQrScanner()
+    } else if status == .notDetermined {
+      AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+        DispatchQueue.main.async {
+          if granted {
+            self?.presentQrScanner()
+          } else {
+            self?.finishError(code: "PERMISSION_DENIED", message: "尚未取得相機權限。")
+          }
+        }
+      }
+    } else {
+      finishError(code: "PERMISSION_DENIED", message: "請於系統設定允許 PocketLedger 使用相機。")
+    }
+  }
+
+  private func presentQrScanner() {
+    guard let presenter = topViewController() else {
+      finishError(code: "CAMERA_UNAVAILABLE", message: "無法開啟相機預覽視窗。")
+      return
+    }
+    let scanner = QrScannerViewController { [weak self] text in
+      self?.finishSuccess(text)
+    }
+    scanner.modalPresentationStyle = .fullScreen
+    presenter.present(scanner, animated: true)
   }
 
   private func beginCall(_ result: @escaping FlutterResult) -> Bool {
@@ -565,5 +728,101 @@ private final class LocalPlatformFilesHandler: NSObject,
     let result = pendingResult
     pendingResult = nil
     result?(FlutterError(code: code, message: message, details: nil))
+  }
+}
+
+private final class QrScannerViewController: UIViewController,
+  AVCaptureMetadataOutputObjectsDelegate
+{
+  private let onScan: (String?) -> Void
+  private let session = AVCaptureSession()
+  private var didComplete = false
+
+  init(onScan: @escaping (String?) -> Void) {
+    self.onScan = onScan
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    view.backgroundColor = .black
+
+    guard let device = AVCaptureDevice.default(for: .video),
+          let input = try? AVCaptureDeviceInput(device: device),
+          session.canAddInput(input)
+    else {
+      dismiss(animated: true) { [onScan] in onScan(nil) }
+      return
+    }
+    session.addInput(input)
+
+    let output = AVCaptureMetadataOutput()
+    if session.canAddOutput(output) {
+      session.addOutput(output)
+      output.setMetadataObjectsDelegate(self, queue: DispatchQueue.main)
+      if output.availableMetadataObjectTypes.contains(.qr) {
+        output.metadataObjectTypes = [.qr]
+      }
+    }
+
+    let previewLayer = AVCaptureVideoPreviewLayer(session: session)
+    previewLayer.videoGravity = .resizeAspectFill
+    previewLayer.frame = view.bounds
+    view.layer.addSublayer(previewLayer)
+
+    let cancelBtn = UIButton(type: .system)
+    cancelBtn.setTitle("取消", for: .normal)
+    cancelBtn.setTitleColor(.white, for: .normal)
+    cancelBtn.backgroundColor = UIColor.black.withAlphaComponent(0.6)
+    cancelBtn.layer.cornerRadius = 12
+    cancelBtn.translatesAutoresizingMaskIntoConstraints = false
+    cancelBtn.addTarget(self, action: #selector(handleCancel), for: .touchUpInside)
+    view.addSubview(cancelBtn)
+    NSLayoutConstraint.activate([
+      cancelBtn.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+      cancelBtn.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -24),
+      cancelBtn.widthAnchor.constraint(equalToConstant: 120),
+      cancelBtn.heightAnchor.constraint(equalToConstant: 44),
+    ])
+
+    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+      self?.session.startRunning()
+    }
+  }
+
+  override func viewWillDisappear(_ animated: Bool) {
+    super.viewWillDisappear(animated)
+    if session.isRunning {
+      session.stopRunning()
+    }
+  }
+
+  @objc private func handleCancel() {
+    guard !didComplete else { return }
+    didComplete = true
+    dismiss(animated: true) { [onScan] in
+      onScan(nil)
+    }
+  }
+
+  func metadataOutput(
+    _ output: AVCaptureMetadataOutput,
+    didOutput metadataObjects: [AVMetadataObject],
+    from connection: AVCaptureConnection
+  ) {
+    guard !didComplete,
+          let obj = metadataObjects.first as? AVMetadataMachineReadableCodeObject,
+          let value = obj.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !value.isEmpty
+    else { return }
+    didComplete = true
+    session.stopRunning()
+    dismiss(animated: true) { [onScan] in
+      onScan(value)
+    }
   }
 }
