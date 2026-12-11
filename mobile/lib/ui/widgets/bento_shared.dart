@@ -5,6 +5,7 @@ import '../../domain/enums.dart';
 import '../../domain/money.dart';
 import '../../services/transactions_service.dart';
 import '../theme/bento_theme.dart';
+import '../theme/category_visuals.dart';
 
 Color parseHexColor(String hex) {
   final cleaned = hex.replaceFirst('#', '').trim();
@@ -120,41 +121,32 @@ class TransactionRowTile extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     final Color accent;
-    final Color badgeBg;
-    final IconData icon;
     final String primaryTitle;
     final String amountPrefix;
 
     switch (tx.transactionType) {
       case TransactionType.income:
         accent = BentoColors.incomeColor(brightness);
-        badgeBg = brightness == Brightness.dark
-            ? const Color(0xFF064E3B)
-            : BentoColors.lightEmeraldSoft;
-        icon = Icons.south_west_rounded;
         primaryTitle =
             tx.note.isNotEmpty ? tx.note : (tx.categoryName ?? '收入');
         amountPrefix = '+';
       case TransactionType.expense:
         accent = BentoColors.expenseColor(brightness);
-        badgeBg = brightness == Brightness.dark
-            ? BentoColors.darkExpenseSoft
-            : BentoColors.lightExpenseSoft;
-        icon = Icons.north_east_rounded;
         primaryTitle =
             tx.note.isNotEmpty ? tx.note : (tx.categoryName ?? '支出');
         amountPrefix = '-';
       case TransactionType.transfer:
         accent = BentoColors.transferColor(brightness);
-        badgeBg = brightness == Brightness.dark
-            ? BentoColors.darkTransferSoft
-            : BentoColors.lightTransferSoft;
-        icon = Icons.swap_horiz_rounded;
         primaryTitle = tx.note.isNotEmpty
             ? tx.note
             : '${tx.accountName} → ${tx.toAccountName ?? ''}';
         amountPrefix = '';
     }
+
+    final visual = categoryVisualForTransaction(
+      tx.transactionType,
+      tx.categoryName,
+    );
 
     final subtitleParts = <String>[
       IsoDateTextConverter.formatIsoDate(tx.occurredOn),
@@ -174,14 +166,11 @@ class TransactionRowTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
         child: Row(
           children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: badgeBg,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, size: 18, color: accent),
+            CategoryIconBadge(
+              visual: visual,
+              size: 38,
+              iconSize: 20,
+              borderRadius: 12,
             ),
             const SizedBox(width: 12),
             Expanded(

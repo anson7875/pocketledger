@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -126,6 +127,8 @@ final analyticsServiceProvider = Provider<AnalyticsService>((ref) {
 final backupServiceProvider = Provider<BackupService>((ref) {
   return BackupService(ref.watch(databaseProvider));
 });
+
+final enableDemoDataProvider = Provider<bool>((ref) => !kReleaseMode);
 
 final demoServiceProvider = Provider<DemoService>((ref) {
   return DemoService(

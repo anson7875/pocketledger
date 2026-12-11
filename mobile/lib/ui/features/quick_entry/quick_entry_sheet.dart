@@ -1,9 +1,11 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../../data/db/converters.dart';
 import '../../../data/db/database.dart';
+import '../../../domain/amount_calculator.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/errors.dart';
 import '../../../domain/money.dart';
@@ -12,8 +14,10 @@ import '../../../services/accounts_service.dart';
 import '../../../services/quick_entry_service.dart';
 import '../../../services/transactions_service.dart';
 import '../../theme/bento_theme.dart';
+import '../../theme/category_visuals.dart';
 import '../../widgets/bento_shared.dart';
 import '../receipts/receipt_scan_screen.dart';
+import '../settings/settings_screen.dart';
 
 Future<void> showQuickEntrySheet(
   BuildContext context, {
@@ -23,7 +27,8 @@ Future<void> showQuickEntrySheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
+    showDragHandle: false,
+    backgroundColor: Colors.transparent,
     builder: (_) => QuickEntrySheet(initialTransaction: initialTransaction),
   );
 }
@@ -38,12 +43,13 @@ class QuickEntrySheet extends ConsumerStatefulWidget {
 }
 
 class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
-  late bool _isFullForm;
+  bool _isShorthandMode = false;
   final _shorthandController = TextEditingController();
-  final _amountController = TextEditingController();
   final _toAmountController = TextEditingController();
   final _noteController = TextEditingController();
+  final _noteFocusNode = FocusNode();
 
+  late AmountCalculatorState _calc;
   QuickEntryPreview? _preview;
   String? _previewError;
   bool _saving = false;
@@ -61,9 +67,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     super.initState();
     final initial = widget.initialTransaction;
     if (initial != null) {
-      _isFullForm = true;
       _txType = initial.transactionType;
-      _amountController.text = formatMoneyString(initial.amount);
+      _calc = AmountCalculatorState.fromDecimal(initial.amount);
       if (initial.toAmount != null) {
         _toAmountController.text = formatMoneyString(initial.toAmount!);
       }
@@ -73,8 +78,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _categoryId = initial.categoryId;
       _occurredOn = initial.occurredOn;
     } else {
-      _isFullForm = false;
       _txType = TransactionType.expense;
+      _calc = const AmountCalculatorState();
       final now = DateTime.now();
       _occurredOn = DateTime(now.year, now.month, now.day);
     }
@@ -83,9 +88,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   @override
   void dispose() {
     _shorthandController.dispose();
-    _amountController.dispose();
     _toAmountController.dispose();
     _noteController.dispose();
+    _noteFocusNode.dispose();
     super.dispose();
   }
 
@@ -150,7 +155,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     }
   }
 
-  Future<void> _saveFullForm(
+  Future<void> _saveIconForm(
     List<AccountSummary> accounts,
     List<Category> categories,
   ) async {
@@ -158,13 +163,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       return;
     }
 
-    final Decimal parsedAmount;
-    try {
-      parsedAmount = quantizeMoney(_amountController.text);
-    } catch (_) {
-      showAppSnackBar(context, '請輸入有效的正數金額。', isError: true);
+    final evalRes = _calc.evaluateToResult();
+    if (evalRes.error != null) {
+      showAppSnackBar(context, evalRes.error!, isError: true);
       return;
     }
+    final Decimal parsedAmount = evalRes.state.tryEvaluate()!;
 
     Decimal? parsedToAmount;
     if (_txType == TransactionType.transfer &&
@@ -184,13 +188,26 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       return;
     }
 
+    final effectiveToAccountId = _txType == TransactionType.transfer
+        ? (_toAccountId ??
+            accounts
+                .where((a) => a.id != effectiveAccountId)
+                .map((a) => a.id)
+                .firstOrNull)
+        : null;
+    if (_txType == TransactionType.transfer && effectiveToAccountId == null) {
+      showAppSnackBar(context, '轉帳需要至少兩個不同帳戶。', isError: true);
+      return;
+    }
+
     final matchingCategories = categories
         .where((c) => c.categoryType == _txType.value)
         .toList(growable: false);
     final effectiveCategoryId = _txType == TransactionType.transfer
         ? null
-        : (_categoryId ??
-            (matchingCategories.isNotEmpty
+        : (matchingCategories.any((c) => c.id == _categoryId)
+            ? _categoryId
+            : (matchingCategories.isNotEmpty
                 ? matchingCategories.first.id
                 : null));
 
@@ -204,8 +221,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           widget.initialTransaction!.id,
           transactionType: _txType,
           accountId: effectiveAccountId,
-          toAccountId:
-              _txType == TransactionType.transfer ? _toAccountId : null,
+          toAccountId: effectiveToAccountId,
           toAmount: parsedToAmount,
           categoryId: effectiveCategoryId,
           amount: parsedAmount,
@@ -217,8 +233,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         await txService.createTransaction(
           transactionType: _txType,
           accountId: effectiveAccountId,
-          toAccountId:
-              _txType == TransactionType.transfer ? _toAccountId : null,
+          toAccountId: effectiveToAccountId,
           toAmount: parsedToAmount,
           categoryId: effectiveCategoryId,
           amount: parsedAmount,
@@ -246,6 +261,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   }
 
   Future<void> _pickDate() async {
+    _noteFocusNode.unfocus();
     final picked = await showDatePicker(
       context: context,
       initialDate: _occurredOn,
@@ -257,87 +273,674 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     }
   }
 
+  Future<void> _pickAccountSheet(
+    List<AccountSummary> options, {
+    required int? currentId,
+    required bool isDestination,
+  }) async {
+    if (options.isEmpty) {
+      showAppSnackBar(context, '沒有可選的帳戶。', isError: true);
+      return;
+    }
+    _noteFocusNode.unfocus();
+    final selected = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  isDestination ? '選擇轉入帳戶' : '選擇帳戶',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final acc in options)
+                        ListTile(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          leading: const Icon(
+                            Icons.account_balance_wallet_outlined,
+                          ),
+                          title: Text(
+                            acc.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            '${acc.currency} · 餘額 ${formatMoney(acc.balance, currency: acc.currency)}',
+                            style: const TextStyle(
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                          trailing: acc.id == currentId
+                              ? Icon(
+                                  Icons.check_circle_rounded,
+                                  color: Theme.of(sheetContext)
+                                      .colorScheme
+                                      .primary,
+                                )
+                              : null,
+                          onTap: () => Navigator.of(sheetContext).pop(acc.id),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (selected == null || !mounted) {
+      return;
+    }
+    setState(() {
+      if (isDestination) {
+        _toAccountId = selected;
+      } else {
+        _accountId = selected;
+        if (_toAccountId == selected) {
+          _toAccountId = null;
+        }
+      }
+    });
+  }
+
+  String _formatDateLabel(DateTime date) {
+    final now = DateTime.now();
+    final isToday =
+        date.year == now.year && date.month == now.month && date.day == now.day;
+    final mm = date.month.toString().padLeft(2, '0');
+    final dd = date.day.toString().padLeft(2, '0');
+    return isToday ? '今天 $mm/$dd' : IsoDateTextConverter.formatIsoDate(date);
+  }
+
   @override
   Widget build(BuildContext context) {
     final accountsAsync = ref.watch(activeAccountsProvider);
     final categoriesAsync = ref.watch(activeCategoriesProvider);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final brightness = Theme.of(context).brightness;
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottomInset),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  _isEditing ? '編輯交易' : '新增記帳',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
+    return FractionallySizedBox(
+      heightFactor: 0.94,
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: Material(
+          color: scaffoldBg,
+          child: Column(
+            children: [
+              // Compact Drag Indicator
+              Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 2),
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .outline
+                        .withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(999),
                   ),
                 ),
-                if (!_isEditing)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: '掃描收據',
-                        onPressed: () async {
-                          final nav = Navigator.of(context);
-                          nav.pop();
-                          await nav.push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const ReceiptScanScreen(),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.document_scanner_outlined),
+              ),
+              // Top Navigation Bar
+              _buildTopBar(context, brightness),
+              // Body Content
+              if (_isShorthandMode && !_isEditing)
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(16, 8, 16, 16 + bottomInset),
+                    child: _buildShorthandView(context),
+                  ),
+                )
+              else
+                Expanded(
+                  child: accountsAsync.when(
+                    data: (accounts) => categoriesAsync.when(
+                      data: (categories) => _buildIconFirstBody(
+                        context,
+                        accounts,
+                        categories,
+                        bottomInset,
                       ),
-                      SegmentedButton<bool>(
-                        segments: const [
-                          ButtonSegment(value: false, label: Text('快捷')),
-                          ButtonSegment(value: true, label: Text('表單')),
+                      loading: () => const Center(
+                        child: CircularProgressIndicator(),
+                      ),
+                      error: (err, _) => Center(child: Text('載入分類失敗：$err')),
+                    ),
+                    loading: () => const Center(
+                      child: CircularProgressIndicator(),
+                    ),
+                    error: (err, _) => Center(child: Text('載入帳戶失敗：$err')),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTopBar(BuildContext context, Brightness brightness) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: '關閉',
+            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+            padding: EdgeInsets.zero,
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.close_rounded, size: 22),
+          ),
+          Expanded(
+            child: Center(
+              child: _isShorthandMode && !_isEditing
+                  ? const Text(
+                      '單行快捷記帳',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    )
+                  : _TypeSegmentedPill(
+                      selected: _txType,
+                      brightness: brightness,
+                      colorScheme: colorScheme,
+                      onChanged: (next) {
+                        setState(() {
+                          _txType = next;
+                          _categoryId = null;
+                        });
+                      },
+                    ),
+            ),
+          ),
+          if (!_isEditing) ...[
+            IconButton(
+              tooltip: _isShorthandMode ? '返回圖示記帳' : '文字快捷模式',
+              constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+              padding: EdgeInsets.zero,
+              onPressed: () {
+                FocusManager.instance.primaryFocus?.unfocus();
+                setState(() => _isShorthandMode = !_isShorthandMode);
+              },
+              icon: Icon(
+                _isShorthandMode
+                    ? Icons.grid_view_rounded
+                    : Icons.keyboard_alt_outlined,
+                size: 20,
+              ),
+            ),
+            IconButton(
+              tooltip: '掃描收據',
+              constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+              padding: EdgeInsets.zero,
+              onPressed: () async {
+                final nav = Navigator.of(context);
+                nav.pop();
+                await nav.push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ReceiptScanScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.document_scanner_outlined, size: 20),
+            ),
+          ] else
+            const SizedBox(width: 38),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildIconFirstBody(
+    BuildContext context,
+    List<AccountSummary> accounts,
+    List<Category> categories,
+    double bottomInset,
+  ) {
+    final brightness = Theme.of(context).brightness;
+    final colorScheme = Theme.of(context).colorScheme;
+    final baseCurrency = ref.watch(defaultCurrencyProvider);
+
+    final matchingCategories = categories
+        .where((c) => c.categoryType == _txType.value)
+        .toList(growable: false);
+
+    final effectiveAccountId =
+        _accountId ?? (accounts.isNotEmpty ? accounts.first.id : null);
+    final effectiveToAccountId = _toAccountId ??
+        accounts
+            .where((a) => a.id != effectiveAccountId)
+            .map((a) => a.id)
+            .firstOrNull;
+    final selectedCategory =
+        matchingCategories.where((c) => c.id == _categoryId).firstOrNull ??
+            matchingCategories.firstOrNull;
+
+    final srcAccount =
+        accounts.where((a) => a.id == effectiveAccountId).firstOrNull;
+    final dstAccount =
+        accounts.where((a) => a.id == effectiveToAccountId).firstOrNull;
+    final activeCurrency = srcAccount?.currency ?? baseCurrency;
+    final currencyPrefix =
+        activeCurrency.toUpperCase() == 'HKD' ? r'HK$' : activeCurrency;
+
+    final showCrossCurrencyToAmount = _txType == TransactionType.transfer &&
+        srcAccount != null &&
+        dstAccount != null &&
+        srcAccount.currency != dstAccount.currency;
+
+    final heroVisual = categoryVisualForTransaction(
+      _txType,
+      selectedCategory?.name,
+    );
+    final heroTitle = _txType == TransactionType.transfer
+        ? '帳戶轉帳'
+        : (selectedCategory?.name ?? _txType.labelZh);
+    final previewAmount = _calc.previewValue;
+
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Hero Amount & Optional Name Card
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: BentoColors.cardBorderColor(brightness),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _noteFocusNode.unfocus(),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+                              decoration: BoxDecoration(
+                                color: heroVisual
+                                    .bg(brightness)
+                                    .withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  CategoryIconBadge(
+                                    visual: heroVisual,
+                                    size: 32,
+                                    iconSize: 18,
+                                    borderRadius: 10,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 96,
+                                    ),
+                                    child: Text(
+                                      heroTitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                        color: heroVisual.fg(brightness),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: Text(
+                                      '$currencyPrefix ${_calc.formattedExpression}',
+                                      style: TextStyle(
+                                        fontSize: 28,
+                                        fontWeight: FontWeight.w800,
+                                        color: colorScheme.onSurface,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  if (_calc.hasOperator)
+                                    Text(
+                                      previewAmount != null
+                                          ? '= ${formatMoney(previewAmount, currency: activeCurrency)}'
+                                          : '算式未完成',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: colorScheme.primary,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Divider(
+                        height: 18,
+                        color: BentoColors.cardBorderColor(brightness),
+                      ),
+                      TextField(
+                        controller: _noteController,
+                        focusNode: _noteFocusNode,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _noteFocusNode.unfocus(),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          filled: true,
+                          fillColor: brightness == Brightness.dark
+                              ? BentoColors.darkChrome
+                              : BentoColors.lightScaffold,
+                          hintText: _txType == TransactionType.transfer
+                              ? '項目名稱／備註（選填）'
+                              : '項目名稱（選填），例：午餐、咖啡',
+                          prefixIcon: PhosphorIcon(
+                            PhosphorIconsDuotone.tag,
+                            size: 18,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          _MetadataPill(
+                            icon: Icons.account_balance_wallet_outlined,
+                            label: srcAccount != null
+                                ? '${srcAccount.name} · ${srcAccount.currency}'
+                                : '尚無帳戶',
+                            onTap: () => _pickAccountSheet(
+                              accounts,
+                              currentId: effectiveAccountId,
+                              isDestination: false,
+                            ),
+                          ),
+                          if (_txType == TransactionType.transfer) ...[
+                            Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 16,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                            _MetadataPill(
+                              icon: Icons.login_rounded,
+                              label: dstAccount != null
+                                  ? '${dstAccount.name} · ${dstAccount.currency}'
+                                  : '選擇轉入帳戶',
+                              onTap: () => _pickAccountSheet(
+                                accounts
+                                    .where((a) => a.id != effectiveAccountId)
+                                    .toList(growable: false),
+                                currentId: effectiveToAccountId,
+                                isDestination: true,
+                              ),
+                            ),
+                          ],
+                          _MetadataPill(
+                            icon: Icons.calendar_today_outlined,
+                            label: _formatDateLabel(_occurredOn),
+                            onTap: _pickDate,
+                          ),
                         ],
-                        selected: {_isFullForm},
-                        onSelectionChanged: (sel) {
-                          setState(() => _isFullForm = sel.first);
-                        },
                       ),
                     ],
                   ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            if (!_isFullForm)
-              _buildShorthandView(context)
-            else
-              accountsAsync.when(
-                data: (accounts) => categoriesAsync.when(
-                  data: (categories) =>
-                      _buildFullFormView(context, accounts, categories),
-                  loading: () => const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: CircularProgressIndicator(),
+                ),
+
+                if (showCrossCurrencyToAmount) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _toAmountController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText:
+                          '轉入金額 (${dstAccount.currency}，留空則依匯率換算)',
+                      hintText: '自動依匯率計算',
                     ),
                   ),
-                  error: (err, _) => Text('載入分類失敗：$err'),
-                ),
-                loading: () => const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: CircularProgressIndicator(),
+                ],
+
+                if (_txType != TransactionType.transfer) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        '選擇分類',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          _noteFocusNode.unfocus();
+                          await Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const SettingsScreen(),
+                            ),
+                          );
+                        },
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          '管理',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                error: (err, _) => Text('載入帳戶失敗：$err'),
-              ),
-          ],
+                  const SizedBox(height: 8),
+                  if (matchingCategories.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 20),
+                      child: Center(
+                        child: Text(
+                          '尚未建立分類，請先到設定新增。',
+                          style: TextStyle(color: colorScheme.onSurfaceVariant),
+                        ),
+                      ),
+                    )
+                  else
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: matchingCategories.length,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 4,
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 8,
+                        childAspectRatio: 0.82,
+                      ),
+                      itemBuilder: (context, index) {
+                        final cat = matchingCategories[index];
+                        final visual = categoryVisualForName(
+                          cat.name,
+                          isIncome: _txType == TransactionType.income,
+                        );
+                        final isSelected = selectedCategory?.id == cat.id;
+                        final fg = visual.fg(brightness);
+                        final bg = visual.bg(brightness);
+
+                        return Semantics(
+                          button: true,
+                          selected: isSelected,
+                          label: '分類 ${cat.name}',
+                          excludeSemantics: true,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () {
+                              _noteFocusNode.unfocus();
+                              setState(() => _categoryId = cat.id);
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 140),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? bg.withValues(
+                                        alpha: brightness == Brightness.dark
+                                            ? 0.42
+                                            : 0.36,
+                                      )
+                                    : colorScheme.surface.withValues(
+                                        alpha: brightness == Brightness.dark
+                                            ? 0.6
+                                            : 0.75,
+                                      ),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? fg
+                                      : BentoColors.cardBorderColor(brightness),
+                                  width: isSelected ? 1.8 : 1.0,
+                                ),
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  CategoryIconBadge(
+                                    visual: visual,
+                                    size: 42,
+                                    iconSize: 21,
+                                    borderRadius: 13,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    cat.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                      color: isSelected
+                                          ? fg
+                                          : colorScheme.onSurface,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                ],
+              ],
+            ),
+          ),
         ),
-      ),
+
+        // Bottom Keypad or Keyboard Accessory Bar
+        if (bottomInset > 0)
+          Padding(
+            padding: EdgeInsets.only(bottom: bottomInset),
+            child: _KeyboardAccessoryBar(
+              saving: _saving,
+              isEditing: _isEditing,
+              onDoneTyping: () => _noteFocusNode.unfocus(),
+              onSave: () {
+                _noteFocusNode.unfocus();
+                _saveIconForm(accounts, categories);
+              },
+            ),
+          )
+        else
+          _NumericKeypadPanel(
+            hasOperator: _calc.hasOperator,
+            saving: _saving,
+            isEditing: _isEditing,
+            onDigit: (d) => setState(() => _calc = _calc.inputDigit(d)),
+            onDecimal: () => setState(() => _calc = _calc.inputDecimal()),
+            onOperator: (op) => setState(() => _calc = _calc.inputOperator(op)),
+            onBackspace: () => setState(() => _calc = _calc.backspace()),
+            onClear: () => setState(() => _calc = _calc.clear()),
+            onEvaluate: () {
+              final res = _calc.evaluateToResult();
+              if (res.error != null) {
+                showAppSnackBar(context, res.error!, isError: true);
+                return;
+              }
+              setState(() => _calc = res.state);
+            },
+            onSave: () => _saveIconForm(accounts, categories),
+          ),
+      ],
     );
   }
 
@@ -477,202 +1080,454 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       ],
     );
   }
+}
 
-  Widget _buildFullFormView(
-    BuildContext context,
-    List<AccountSummary> accounts,
-    List<Category> categories,
-  ) {
-    final matchingCategories = categories
-        .where((c) => c.categoryType == _txType.value)
-        .toList(growable: false);
+class _TypeSegmentedPill extends StatelessWidget {
+  const _TypeSegmentedPill({
+    required this.selected,
+    required this.brightness,
+    required this.colorScheme,
+    required this.onChanged,
+  });
 
-    final effectiveAccountId = _accountId ??
-        (accounts.isNotEmpty ? accounts.first.id : null);
-    final effectiveToAccountId = _toAccountId ??
-        accounts
-            .where((a) => a.id != effectiveAccountId)
-            .map((a) => a.id)
-            .firstOrNull;
-    final effectiveCategoryId =
-        matchingCategories.any((c) => c.id == _categoryId)
-            ? _categoryId
-            : (matchingCategories.isNotEmpty
-                ? matchingCategories.first.id
-                : null);
+  final TransactionType selected;
+  final Brightness brightness;
+  final ColorScheme colorScheme;
+  final ValueChanged<TransactionType> onChanged;
 
-    final srcAccount = accounts
-        .where((a) => a.id == effectiveAccountId)
-        .firstOrNull;
-    final dstAccount = accounts
-        .where((a) => a.id == effectiveToAccountId)
-        .firstOrNull;
-    final showCrossCurrencyToAmount = _txType == TransactionType.transfer &&
-        srcAccount != null &&
-        dstAccount != null &&
-        srcAccount.currency != dstAccount.currency;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SegmentedButton<TransactionType>(
-          segments: const [
-            ButtonSegment(
-              value: TransactionType.expense,
-              label: Text('支出'),
-            ),
-            ButtonSegment(
-              value: TransactionType.income,
-              label: Text('收入'),
-            ),
-            ButtonSegment(
-              value: TransactionType.transfer,
-              label: Text('轉帳'),
-            ),
-          ],
-          selected: {_txType},
-          onSelectionChanged: (sel) {
-            setState(() {
-              _txType = sel.first;
-              _categoryId = null;
-              if (_txType == TransactionType.transfer) {
-                _toAccountId = effectiveToAccountId;
-              }
-            });
-          },
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _amountController,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(
-            labelText:
-                '金額${srcAccount != null ? ' (${srcAccount.currency})' : ''}',
-            hintText: '0.00',
-          ),
-        ),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<int>(
-          key: ValueKey(effectiveAccountId),
-          initialValue: effectiveAccountId,
-          isExpanded: true,
-          decoration: InputDecoration(
-            labelText: _txType == TransactionType.transfer ? '轉出帳戶' : '帳戶',
-          ),
-          items: [
-            for (final acc in accounts)
-              DropdownMenuItem(
-                value: acc.id,
-                child: Text(
-                  '${acc.name} (${acc.currency})',
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: brightness == Brightness.dark
+            ? BentoColors.darkSurfaceElevated
+            : const Color(0xFFE8EDF5),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final type in TransactionType.values)
+            GestureDetector(
+              onTap: () => onChanged(type),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
                 ),
-              ),
-          ],
-          onChanged: (val) {
-            setState(() {
-              _accountId = val;
-              if (_toAccountId == val) {
-                _toAccountId = accounts
-                    .where((a) => a.id != val)
-                    .map((a) => a.id)
-                    .firstOrNull;
-              }
-            });
-          },
-        ),
-        if (_txType == TransactionType.transfer) ...[
-          const SizedBox(height: 12),
-          DropdownButtonFormField<int>(
-            key: ValueKey(effectiveToAccountId),
-            initialValue: effectiveToAccountId,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: '轉入帳戶'),
-            items: [
-              for (final acc in accounts.where((a) => a.id != effectiveAccountId))
-                DropdownMenuItem(
-                  value: acc.id,
-                  child: Text(
-                    '${acc.name} (${acc.currency})',
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
+                decoration: BoxDecoration(
+                  color: selected == type
+                      ? colorScheme.surface
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  type.labelZh,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight:
+                        selected == type ? FontWeight.w800 : FontWeight.w600,
+                    color: selected == type
+                        ? colorScheme.primary
+                        : colorScheme.onSurfaceVariant,
                   ),
                 ),
-            ],
-            onChanged: (val) => setState(() => _toAccountId = val),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetadataPill extends StatelessWidget {
+  const _MetadataPill({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final colorScheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: brightness == Brightness.dark
+              ? BentoColors.darkChrome
+              : BentoColors.lightScaffold,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: BentoColors.cardBorderColor(brightness),
           ),
-          if (showCrossCurrencyToAmount) ...[
-            const SizedBox(height: 12),
-            TextField(
-              controller: _toAmountController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
-                labelText: '轉入金額 (${dstAccount.currency}，留空則依匯率換算)',
-                hintText: '自動依匯率計算',
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: colorScheme.primary),
+            const SizedBox(width: 5),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 145),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: colorScheme.onSurface,
+                ),
               ),
             ),
           ],
-        ] else ...[
-          const SizedBox(height: 12),
-          const Text(
-            '分類',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
+}
+
+class _KeyboardAccessoryBar extends StatelessWidget {
+  const _KeyboardAccessoryBar({
+    required this.saving,
+    required this.isEditing,
+    required this.onDoneTyping,
+    required this.onSave,
+  });
+
+  final bool saving;
+  final bool isEditing;
+  final VoidCallback onDoneTyping;
+  final VoidCallback onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        border: Border(
+          top: BorderSide(color: BentoColors.cardBorderColor(brightness)),
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          OutlinedButton.icon(
+            onPressed: onDoneTyping,
+            icon: const Icon(Icons.dialpad_rounded, size: 16),
+            label: const Text('顯示數字鍵盤'),
           ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              for (final cat in matchingCategories)
-                ChoiceChip(
-                  label: Text(cat.name),
-                  selected: effectiveCategoryId == cat.id,
-                  onSelected: (_) => setState(() => _categoryId = cat.id),
-                ),
-            ],
+          FilledButton.icon(
+            onPressed: saving ? null : onSave,
+            icon: const Icon(Icons.check_rounded, size: 18),
+            label: Text(saving ? '儲存中...' : (isEditing ? '更新' : '儲存')),
           ),
         ],
-        const SizedBox(height: 12),
-        Row(
+      ),
+    );
+  }
+}
+
+class _NumericKeypadPanel extends StatelessWidget {
+  const _NumericKeypadPanel({
+    required this.hasOperator,
+    required this.saving,
+    required this.isEditing,
+    required this.onDigit,
+    required this.onDecimal,
+    required this.onOperator,
+    required this.onBackspace,
+    required this.onClear,
+    required this.onEvaluate,
+    required this.onSave,
+  });
+
+  final bool hasOperator;
+  final bool saving;
+  final bool isEditing;
+  final ValueChanged<String> onDigit;
+  final VoidCallback onDecimal;
+  final ValueChanged<String> onOperator;
+  final VoidCallback onBackspace;
+  final VoidCallback onClear;
+  final VoidCallback onEvaluate;
+  final VoidCallback onSave;
+
+  static const double _rowHeight = 44;
+  static const double _gap = 6;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final colorScheme = Theme.of(context).colorScheme;
+    final keyBg = brightness == Brightness.dark
+        ? BentoColors.darkSurfaceElevated
+        : const Color(0xFFF1F5F9);
+    final opBg = brightness == Brightness.dark
+        ? const Color(0xFF064E3B)
+        : BentoColors.lightEmeraldSoft;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        border: Border(
+          top: BorderSide(color: BentoColors.cardBorderColor(brightness)),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Columns 1–3: Digits + '.' + Backspace
             Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _pickDate,
-                icon: const Icon(Icons.calendar_today_outlined, size: 16),
-                label: Text(IsoDateTextConverter.formatIsoDate(_occurredOn)),
+              flex: 3,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildDigitRow(['7', '8', '9'], keyBg, colorScheme.onSurface),
+                  const SizedBox(height: _gap),
+                  _buildDigitRow(['4', '5', '6'], keyBg, colorScheme.onSurface),
+                  const SizedBox(height: _gap),
+                  _buildDigitRow(['1', '2', '3'], keyBg, colorScheme.onSurface),
+                  const SizedBox(height: _gap),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _KeypadButton(
+                          height: _rowHeight,
+                          background: keyBg,
+                          foreground: colorScheme.onSurface,
+                          onTap: onDecimal,
+                          child: const Text(
+                            '.',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: _gap),
+                      Expanded(
+                        child: _KeypadButton(
+                          height: _rowHeight,
+                          background: keyBg,
+                          foreground: colorScheme.onSurface,
+                          onTap: () => onDigit('0'),
+                          child: const Text(
+                            '0',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: _gap),
+                      Expanded(
+                        child: _KeypadButton(
+                          height: _rowHeight,
+                          background: keyBg,
+                          foreground: colorScheme.onSurfaceVariant,
+                          semanticLabel: '退格',
+                          onTap: onBackspace,
+                          onLongPress: onClear,
+                          child: PhosphorIcon(
+                            PhosphorIconsDuotone.backspace,
+                            size: 22,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: _gap),
+            // Column 4: +, -, and Primary '=' / '儲存' Action
+            Expanded(
+              flex: 1,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _KeypadButton(
+                    height: _rowHeight,
+                    background: opBg,
+                    foreground: colorScheme.primary,
+                    onTap: () => onOperator('+'),
+                    child: const Text(
+                      '+',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: _gap),
+                  _KeypadButton(
+                    height: _rowHeight,
+                    background: opBg,
+                    foreground: colorScheme.primary,
+                    onTap: () => onOperator('-'),
+                    child: const Text(
+                      '-',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: _gap),
+                  _KeypadButton(
+                    height: (_rowHeight * 2) + _gap,
+                    background: colorScheme.primary,
+                    foreground: colorScheme.onPrimary,
+                    onTap: saving ? null : (hasOperator ? onEvaluate : onSave),
+                    child: saving
+                        ? SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: colorScheme.onPrimary,
+                            ),
+                          )
+                        : Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: hasOperator
+                                ? [
+                                    const Text(
+                                      '=',
+                                      style: TextStyle(
+                                        fontSize: 28,
+                                        fontWeight: FontWeight.w800,
+                                        height: 1.0,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    const Text(
+                                      '等於',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ]
+                                : [
+                                    Icon(
+                                      Icons.check_rounded,
+                                      size: 24,
+                                      color: colorScheme.onPrimary,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      isEditing ? '更新' : '儲存',
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                          ),
+                  ),
+                ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _noteController,
-          decoration: const InputDecoration(
-            labelText: '備註（選填）',
-            hintText: '例：與同事午餐',
-          ),
-        ),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: _saving
-              ? null
-              : () {
-                  if (_txType == TransactionType.transfer) {
-                    _toAccountId ??= effectiveToAccountId;
-                  }
-                  _saveFullForm(accounts, categories);
-                },
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+      ),
+    );
+  }
+
+  Widget _buildDigitRow(
+    List<String> digits,
+    Color background,
+    Color foreground,
+  ) {
+    return Row(
+      children: [
+        for (var i = 0; i < digits.length; i++) ...[
+          if (i > 0) const SizedBox(width: _gap),
+          Expanded(
+            child: _KeypadButton(
+              height: _rowHeight,
+              background: background,
+              foreground: foreground,
+              onTap: () => onDigit(digits[i]),
+              child: Text(
+                digits[i],
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
             ),
           ),
-          child: Text(_saving ? '儲存中...' : (_isEditing ? '儲存變更' : '儲存交易')),
-        ),
+        ],
       ],
+    );
+  }
+}
+
+class _KeypadButton extends StatelessWidget {
+  const _KeypadButton({
+    required this.height,
+    required this.background,
+    required this.foreground,
+    required this.child,
+    this.semanticLabel,
+    this.onTap,
+    this.onLongPress,
+  });
+
+  final double height;
+  final Color background;
+  final Color foreground;
+  final Widget child;
+  final String? semanticLabel;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          borderRadius: BorderRadius.circular(14),
+          child: SizedBox(
+            height: height,
+            child: Center(
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: foreground),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

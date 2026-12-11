@@ -470,16 +470,27 @@ class _FxCalculatorScreenState extends ConsumerState<FxCalculatorScreen> {
                         ActionChip(
                           label: Text(
                             label,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                              fontFeatures: [FontFeature.tabularFigures()],
+                              color: brightness == Brightness.dark
+                                  ? Colors.white
+                                  : BentoColors.lightTextPrimary,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
-                          backgroundColor: Colors.white.withValues(alpha: 0.12),
+                          color: WidgetStatePropertyAll(
+                            brightness == Brightness.dark
+                                ? BentoColors.darkSurfaceElevated
+                                : BentoColors.lightSurface,
+                          ),
+                          surfaceTintColor: Colors.transparent,
                           side: BorderSide(
-                            color: Colors.white.withValues(alpha: 0.2),
+                            color: brightness == Brightness.dark
+                                ? Colors.white.withValues(alpha: 0.22)
+                                : BentoColors.lightBorder,
                           ),
                           visualDensity: VisualDensity.compact,
                           onPressed: () => _setPresetAmount(raw),

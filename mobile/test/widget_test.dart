@@ -14,6 +14,7 @@ import 'package:pocketledger_mobile/main.dart';
 import 'package:pocketledger_mobile/platform/local_platform_actions.dart';
 import 'package:pocketledger_mobile/platform/ocr/offline_ocr_channel.dart';
 import 'package:pocketledger_mobile/providers/app_providers.dart';
+import 'package:pocketledger_mobile/ui/theme/bento_theme.dart';
 import 'package:pocketledger_mobile/ui/widgets/qr_code_view.dart';
 
 class _FakeLocalPlatformActions implements LocalPlatformActions {
@@ -263,17 +264,45 @@ void main() {
     expect(find.text('帳戶總餘額'), findsOneWidget);
     expect(find.text(r'HK$ 0.00'), findsWidgets);
 
-    // Open Quick Entry modal via bottom center '+' FAB
+    // Open Quick Entry modal via bottom center '+' FAB (Icon-First mode + +/- keypad)
     await tester.tap(find.bySemanticsLabel('快速記帳'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField).first, '晚餐 85 #餐飲');
+    await tester.ensureVisible(find.bySemanticsLabel('分類 餐飲'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('分類 餐飲'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('6'));
+    await tester.tap(find.text('8'));
+    await tester.tap(find.text('+'));
+    await tester.tap(find.text('1'));
+    await tester.tap(find.text('7'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('等於'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('儲存'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(r'-HK$ 85.00'), findsWidgets);
+
+    // Corner toggle opens legacy text shorthand mode
+    await tester.tap(find.bySemanticsLabel('快速記帳'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('文字快捷模式'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, '午餐 25 #餐飲');
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('立即記帳'));
     await tester.pumpAndSettle();
 
-    expect(find.text(r'-HK$ 85.00'), findsWidgets);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(find.text(r'-HK$ 25.00'), findsWidgets);
 
     // Tap top HKD pill to open FX Calculator
     await tester.tap(find.text('HKD').first);
@@ -762,5 +791,143 @@ void main() {
 
     expect(find.text('扣款帳戶'), findsOneWidget);
     expect(find.text('支出分類'), findsOneWidget);
+  });
+
+  testWidgets('Release mode hides demo data button in SettingsScreen',
+      (WidgetTester tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        fxFetcherProvider.overrideWithValue(_TestFxFetcher()),
+        offlineOcrScannerProvider.overrideWithValue(_FakeOfflineOcrScanner()),
+        localPlatformActionsProvider
+            .overrideWithValue(_FakeLocalPlatformActions()),
+        enableDemoDataProvider.overrideWithValue(false),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await bootstrapPocketLedger(container);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const PocketLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('設定'));
+    await tester.pumpAndSettle();
+
+    final settingsScrollable = find
+        .descendant(
+          of: find.byType(ListView).last,
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('資料重置'),
+      200,
+      scrollable: settingsScrollable,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('資料重置'), findsOneWidget);
+    expect(find.text('清空並重置'), findsOneWidget);
+    expect(find.text('示範資料與資料重置'), findsNothing);
+    expect(find.text('載入香港示範資料'), findsNothing);
+  });
+
+  testWidgets(
+      'Narrow 360px QuickEntrySheet switches between 支出, 收入, and 轉帳 without overflow',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final db = AppDatabase(NativeDatabase.memory());
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        fxFetcherProvider.overrideWithValue(_TestFxFetcher()),
+        offlineOcrScannerProvider.overrideWithValue(_FakeOfflineOcrScanner()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await bootstrapPocketLedger(container);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const PocketLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('快速記帳'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('選擇分類'), findsOneWidget);
+    expect(find.bySemanticsLabel('分類 餐飲'), findsOneWidget);
+    expect(find.bySemanticsLabel('分類 購物'), findsOneWidget);
+
+    await tester.tap(find.text('收入'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('分類 薪資'), findsOneWidget);
+
+    await tester.tap(find.text('轉帳'));
+    await tester.pumpAndSettle();
+    expect(find.text('帳戶轉帳'), findsOneWidget);
+
+    await tester.tap(find.text('支出'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('關閉'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'FX Calculator preset chips use dark text in Light mode and white text in Dark mode',
+      (WidgetTester tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        fxFetcherProvider.overrideWithValue(_TestFxFetcher()),
+        offlineOcrScannerProvider.overrideWithValue(_FakeOfflineOcrScanner()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await bootstrapPocketLedger(container);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const PocketLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('HKD').first);
+    await tester.pumpAndSettle();
+
+    // Light mode: preset chip labels must use dark readable ink, never white.
+    final light500 = tester.widget<Text>(find.text('500'));
+    final light1000 = tester.widget<Text>(find.text('1,000'));
+    expect(light500.style?.color, BentoColors.lightTextPrimary);
+    expect(light1000.style?.color, BentoColors.lightTextPrimary);
+
+    // Dark mode: preset chip labels switch to crisp white text.
+    container.read(themeModeProvider.notifier).state = ThemeMode.dark;
+    await tester.pumpAndSettle();
+
+    final dark500 = tester.widget<Text>(find.text('500'));
+    final dark1000 = tester.widget<Text>(find.text('1,000'));
+    expect(dark500.style?.color, Colors.white);
+    expect(dark1000.style?.color, Colors.white);
   });
 }

@@ -40,6 +40,7 @@ Thumbs.db
 .vscode/
 .idea/
 .scratch/
+.stitch/
 
 # Flutter / Dart / Mobile build artifacts
 mobile/.dart_tool/

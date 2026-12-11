@@ -9,6 +9,7 @@ import '../../../domain/errors.dart';
 import '../../../domain/fx.dart';
 import '../../../domain/money.dart';
 import '../../../providers/app_providers.dart';
+import '../../theme/category_visuals.dart';
 import '../../widgets/bento_shared.dart';
 import '../analytics/analytics_screen.dart';
 import '../fx/fx_calculator_screen.dart';
@@ -33,6 +34,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final categoriesAsync = ref.watch(categoriesProvider);
     final fxMetaAsync = ref.watch(fxMetaProvider);
     final budgetAsync = ref.watch(monthlyBudgetProvider);
+    final enableDemoData = ref.watch(enableDemoDataProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -318,35 +320,51 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    '示範資料與資料重置',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  Text(
+                    enableDemoData ? '示範資料與資料重置' : '資料重置',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.tonalIcon(
-                          onPressed: () =>
-                              _loadDemoData(context, baseCurrency),
-                          icon: const Icon(Icons.auto_fix_high_rounded, size: 16),
-                          label: const Text('載入香港示範資料'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () =>
-                              _resetAllData(context, baseCurrency),
-                          icon: const Icon(
-                            Icons.restart_alt_rounded,
-                            size: 16,
+                  if (enableDemoData)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.tonalIcon(
+                            onPressed: () =>
+                                _loadDemoData(context, baseCurrency),
+                            icon: const Icon(
+                              Icons.auto_fix_high_rounded,
+                              size: 16,
+                            ),
+                            label: const Text('載入香港示範資料'),
                           ),
-                          label: const Text('清空並重置'),
                         ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () =>
+                                _resetAllData(context, baseCurrency),
+                            icon: const Icon(
+                              Icons.restart_alt_rounded,
+                              size: 16,
+                            ),
+                            label: const Text('清空並重置'),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    OutlinedButton.icon(
+                      onPressed: () => _resetAllData(context, baseCurrency),
+                      icon: const Icon(
+                        Icons.restart_alt_rounded,
+                        size: 16,
                       ),
-                    ],
-                  ),
+                      label: const Text('清空並重置'),
+                    ),
                 ],
               ),
             ),
@@ -423,6 +441,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           for (final cat in filtered)
                             ListTile(
                               contentPadding: EdgeInsets.zero,
+                              leading: CategoryIconBadge(
+                                visual: categoryVisualForName(
+                                  cat.name,
+                                  isIncome: cat.categoryType ==
+                                      CategoryType.income.value,
+                                ),
+                                size: 36,
+                                iconSize: 18,
+                                borderRadius: 10,
+                              ),
                               title: Text(
                                 cat.name,
                                 style: const TextStyle(
