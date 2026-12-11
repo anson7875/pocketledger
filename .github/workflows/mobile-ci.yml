@@ -70,6 +70,7 @@ jobs:
           path: mobile/build/app/outputs/flutter-apk/app-release.apk
 
   ios-unsigned-ipa:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     needs: mobile-test
     defaults:
