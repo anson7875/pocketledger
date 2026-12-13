@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "initial_balance": "0",
+      "inflows": "0",
+      "outflows": "0",
+      "expected": "0.00"
+    },
+    {
+      "initial_balance": "1000.00",
+      "inflows": "500.25",
+      "outflows": "120.10",
+      "expected": "1380.15"
+    },
+    {
+      "initial_balance": "0.00",
+      "inflows": "100.005",
+      "outflows": "50.005",
+      "expected": "50.00"
+    },
+    {
+      "initial_balance": "-200.00",
+      "inflows": "50.00",
+      "outflows": "100.00",
+      "expected": "-250.00"
+    },
+    {
+      "initial_balance": "1234.56",
+      "inflows": "0",
+      "outflows": "1234.56",
+      "expected": "0.00"
+    }
+  ]
+}

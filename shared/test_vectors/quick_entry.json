@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "valid_cases": [
+    {
+      "input": "晚餐 240 #餐飲 @現金",
+      "transaction_type": "expense",
+      "amount": "240.00",
+      "note": "晚餐",
+      "category_name": "餐飲",
+      "account_name": "現金"
+    },
+    {
+      "input": "+薪水 18,000 #薪資 @銀行",
+      "transaction_type": "income",
+      "amount": "18000.00",
+      "note": "薪水",
+      "category_name": "薪資",
+      "account_name": "銀行"
+    },
+    {
+      "input": "咖啡 HK$45.5",
+      "transaction_type": "expense",
+      "amount": "45.50",
+      "note": "咖啡",
+      "category_name": null,
+      "account_name": null
+    },
+    {
+      "input": "午餐 +120",
+      "transaction_type": "income",
+      "amount": "120.00",
+      "note": "午餐",
+      "category_name": null,
+      "account_name": null
+    },
+    {
+      "input": "計程車 $85.20 @八達通",
+      "transaction_type": "expense",
+      "amount": "85.20",
+      "note": "計程車",
+      "category_name": null,
+      "account_name": "八達通"
+    },
+    {
+      "input": "240",
+      "transaction_type": "expense",
+      "amount": "240.00",
+      "note": "",
+      "category_name": null,
+      "account_name": null
+    },
+    {
+      "input": "+ 500 獎金",
+      "transaction_type": "income",
+      "amount": "500.00",
+      "note": "獎金",
+      "category_name": null,
+      "account_name": null
+    }
+  ],
+  "invalid_cases": [
+    {
+      "input": "",
+      "error": "請輸入記帳內容（例如：晚餐 240 #餐飲 @現金）。"
+    },
+    {
+      "input": "   ",
+      "error": "請輸入記帳內容（例如：晚餐 240 #餐飲 @現金）。"
+    },
+    {
+      "input": "+",
+      "error": "找不到有效金額，請輸入金額（例如：+薪水 18000 #薪資）。"
+    },
+    {
+      "input": "晚餐",
+      "error": "找不到有效金額，請輸入金額（例如：晚餐 240 #餐飲）。"
+    },
+    {
+      "input": "晚餐 -50",
+      "error": "金額必須大於 0。"
+    },
+    {
+      "input": "晚餐 0",
+      "error": "金額必須大於 0。"
+    },
+    {
+      "input": "晚餐 10 20",
+      "error": "偵測到多個金額，請保留單一金額數值。"
+    },
+    {
+      "input": "晚餐 50 #餐飲 #其他",
+      "error": "單筆快捷記帳只能指定一個 #分類。"
+    },
+    {
+      "input": "晚餐 50 @現金 @銀行",
+      "error": "單筆快捷記帳只能指定一個 @帳戶。"
+    },
+    {
+      "input": "晚餐 50 #",
+      "error": "分類標籤 # 後方不可為空。"
+    },
+    {
+      "input": "晚餐 50 @",
+      "error": "帳戶標籤 @ 後方不可為空。"
+    }
+  ]
+}

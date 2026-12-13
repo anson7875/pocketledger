@@ -292,3 +292,94 @@ def test_parse_wrapped_price_or_qty_only_lines_and_english_spacing() -> None:
     assert parsed.items[3].description == "COCA COLA ZERO SUGAR 330ML"
     assert parsed.items[3].quantity == 1
     assert parsed.items[3].amount == Decimal("15.00")
+
+
+def test_parse_skips_numeric_ticket_merchant_glued_timestamp_and_strips_unit_price() -> None:
+    sample = [
+        "#00",
+        "23456789",
+        "茶飲專門店",
+        "Opened:  2019-06-1617:37:37",
+        "1X  鮮芋牛奶西米露  @26.0  26.0",
+        "Sub Total:  $26",
+        "Total:  $26",
+    ]
+    parsed = parse_receipt_text(sample)
+
+    assert parsed.merchant == "茶飲專門店"
+    assert parsed.occurred_on == date(2019, 6, 16)
+    assert parsed.total_amount == Decimal("26.00")
+    assert len(parsed.items) == 1
+    assert parsed.items[0].description == "鮮芋牛奶西米露"
+    assert parsed.items[0].quantity == 1
+    assert parsed.items[0].amount == Decimal("26.00")
+
+
+def test_parse_divider_garbled_total_with_octopus_footer_excludes_total_from_items() -> None:
+    sample = [
+        "大快活 Fairwood",
+        "送餐編號:023",
+        "---",
+        "京都肉排飯+灼菜 ×1",
+        "58.0",
+        "美極野菌雞飯+菜 x 1  60.0",
+        "---",
+        "然十  118.0",
+        "八達通  87654321  118.0",
+        "八達通餘額:  18.5",
+    ]
+    parsed = parse_receipt_text(sample)
+
+    assert parsed.merchant == "大快活"
+    assert parsed.total_amount == Decimal("118.00")
+    assert len(parsed.items) == 2
+    assert parsed.items[0].amount == Decimal("58.00")
+    assert parsed.items[1].description == "美極野菌雞飯+菜"
+    assert parsed.items[1].amount == Decimal("60.00")
+    assert "87654321" not in parsed.masked_text
+    assert all("然十" not in it.description for it in parsed.items)
+
+
+def test_parse_cropped_divider_garbled_total_without_payment_line() -> None:
+    sample = [
+        "大快活 Fairwood",
+        "京都肉排飯  58.0",
+        "美極野菌雞飯  60.0",
+        "---",
+        "然十  118.0",
+    ]
+    parsed = parse_receipt_text(sample)
+
+    assert parsed.total_amount == Decimal("118.00")
+    assert len(parsed.items) == 2
+    assert [it.amount for it in parsed.items] == [Decimal("58.00"), Decimal("60.00")]
+
+
+def test_parse_divider_between_items_without_summary_divider_keeps_all_items() -> None:
+    sample = [
+        "大快活",
+        "京都肉排飯  58.0",
+        "---",
+        "美極野菌雞飯  60.0",
+        "八達通  12345678  118.0",
+    ]
+    parsed = parse_receipt_text(sample)
+
+    assert parsed.total_amount == Decimal("118.00")
+    assert len(parsed.items) == 2
+    assert [it.description for it in parsed.items] == ["京都肉排飯", "美極野菌雞飯"]
+
+
+def test_parse_dividerless_garbled_total_reconciles_with_payment_footer() -> None:
+    sample = [
+        "茶餐廳",
+        "京都肉排飯  58.0",
+        "美極野菌雞飯  60.0",
+        "然十  118.0",
+        "八達通  12345678  118.0",
+    ]
+    parsed = parse_receipt_text(sample)
+
+    assert parsed.total_amount == Decimal("118.00")
+    assert len(parsed.items) == 2
+    assert [it.description for it in parsed.items] == ["京都肉排飯", "美極野菌雞飯"]

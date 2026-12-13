@@ -1,0 +1,15 @@
+{
+  "name": "pocketledger-share-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --ip 0.0.0.0",
+    "test": "vitest run",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "vitest": "^3.1.1",
+    "wrangler": "^4.12.0"
+  }
+}

@@ -1,0 +1,236 @@
+{
+  "schema_version": 1,
+  "pii_cases": [
+    {
+      "input": "VISA **** **** **** 1234\nAUTH CODE: AB9876\nCARDHOLDER: CHAN TAI MAN",
+      "expected": "VISA **** **** ****\nAUTH CODE: ****\nCARDHOLDER: ****"
+    },
+    {
+      "input": "八達通 Octopus: 12345678(9)\n餘額: $125.40",
+      "expected": "八達通 Octopus: ****\n餘額: $125.40"
+    },
+    {
+      "input": "TEL: 2345 6789  MOBILE: 9123-4567\n+852 6123 4567",
+      "expected": "TEL: ****  MOBILE: ****\n****"
+    },
+    {
+      "input": "電話:\n9876 5432\n會員編號: MB12345678",
+      "expected": "電話:\n****\n會員編號: ****"
+    },
+    {
+      "input": "ＷＥＬＬＣＯＭＥ\n電話：２３４５－６７８９\n卡號 4111 2222 3333 4444",
+      "expected": "ＷＥＬＬＣＯＭＥ\n電話：２３４５－６７８９\n卡號 ****"
+    }
+  ],
+  "receipt_cases": [
+    {
+      "name": "wellcome_multiline_and_discount",
+      "raw": [
+        "ＷＥＬＬＣＯＭＥ　ＳＵＰＥＲＭＡＲＫＥＴ",
+        "SHOP 12 G/F PLAZA",
+        "2026年12月08日",
+        "INV NO: W-998812",
+        "維他檸檬茶 250ML",
+        "6包裝  25.00",
+        "JAPANESE",
+        "STRAWBERRY  48.50",
+        "2x 日清合味道杯麵  24.00",
+        "鮮奶 1L  x2  36.00",
+        "--------------------------------",
+        "TOTAL  133.50",
+        "促銷優惠  -13.50",
+        "實際應付金額  120.00",
+        "八達通 87654321(0)  120.00",
+        "TEL: 2123 4567"
+      ],
+      "merchant": "惠康 Wellcome",
+      "occurred_on": "2026-12-08",
+      "total_amount": "120.00",
+      "currency": "HKD",
+      "reference_no": "W-998812",
+      "masked_text": "WELLCOME SUPERMARKET\nSHOP 12 G/F PLAZA\n2026年12月08日\nINV NO: W-998812\n維他檸檬茶 250ML\n6包裝  25.00\nJAPANESE\nSTRAWBERRY  48.50\n2x 日清合味道杯麵  24.00\n鮮奶 1L  x2  36.00\n--------------------------------\nTOTAL  133.50\n促銷優惠  -13.50\n實際應付金額  120.00\n八達通 ****  120.00\nTEL: ****",
+      "fingerprint": "0e1b6cd52e7cd26e74def4d307e0b5b856c12e8353a0691b743fc2d5c77d4f6b",
+      "suggested_note": "惠康 Wellcome - 維他檸檬茶 250ML 6包裝、JAPANESE STRAWBERRY等 4 項",
+      "items": [
+        {
+          "description": "維他檸檬茶 250ML 6包裝",
+          "amount": "25.00",
+          "quantity": 1
+        },
+        {
+          "description": "JAPANESE STRAWBERRY",
+          "amount": "48.50",
+          "quantity": 1
+        },
+        {
+          "description": "日清合味道杯麵",
+          "amount": "24.00",
+          "quantity": 2
+        },
+        {
+          "description": "鮮奶 1L",
+          "amount": "36.00",
+          "quantity": 2
+        }
+      ]
+    },
+    {
+      "name": "parknshop_dmy4_and_qty_column",
+      "raw": "PARKnSHOP TASTE\nDate: 08/12/2026\nReceipt No. PNS-4412\nOrganic Eggs   2    $34.00\nSourdough Bread    $28.50\nSUBTOTAL   $62.50\nGRAND TOTAL   $62.50\nVISA **** 5678",
+      "merchant": "百佳 PARKnSHOP",
+      "occurred_on": "2026-12-08",
+      "total_amount": "62.50",
+      "currency": "HKD",
+      "reference_no": "PNS-4412",
+      "masked_text": "PARKnSHOP TASTE\nDate: 08/12/2026\nReceipt No. PNS-4412\nOrganic Eggs   2    $34.00\nSourdough Bread    $28.50\nSUBTOTAL   $62.50\nGRAND TOTAL   $62.50\nVISA ****",
+      "fingerprint": "90950b76527a48bca5f7eebd3a8229800a39d59a30446e93c91911af10273ddd",
+      "suggested_note": "百佳 PARKnSHOP - Organic Eggs、Sourdough Bread",
+      "items": [
+        {
+          "description": "Organic Eggs",
+          "amount": "34.00",
+          "quantity": 2
+        },
+        {
+          "description": "Sourdough Bread",
+          "amount": "28.50",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "name": "seven_eleven_dmy2_and_standalone_qty",
+      "raw": [
+        "7-ELEVEN",
+        "08/12/26",
+        "REF: 7E-102",
+        "熱豆漿",
+        "x2  18.00",
+        "FISH BALL  14.00",
+        "TOTAL  32.00"
+      ],
+      "merchant": "7-Eleven",
+      "occurred_on": "2026-12-08",
+      "total_amount": "32.00",
+      "currency": "HKD",
+      "reference_no": "7E-102",
+      "masked_text": "7-ELEVEN\n08/12/26\nREF: 7E-102\n熱豆漿\nx2  18.00\nFISH BALL  14.00\nTOTAL  32.00",
+      "fingerprint": "cfad692f3899b05b209e5e64740c3175205d571ecd346f5ddd2cf279c7275ac7",
+      "suggested_note": "7-Eleven - 熱豆漿、FISH BALL",
+      "items": [
+        {
+          "description": "熱豆漿",
+          "amount": "18.00",
+          "quantity": 2
+        },
+        {
+          "description": "FISH BALL",
+          "amount": "14.00",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "name": "compact_date_fallback_sum",
+      "raw": [
+        "大家樂",
+        "08122026",
+        "焗豬扒飯  58.00",
+        "凍奶茶  6.00"
+      ],
+      "merchant": "大家樂",
+      "occurred_on": "2026-12-08",
+      "total_amount": "64.00",
+      "currency": "HKD",
+      "reference_no": null,
+      "masked_text": "大家樂\n08122026\n焗豬扒飯  58.00\n凍奶茶  6.00",
+      "fingerprint": "ba6b5fbdf465fa117870509cd0fe7b32800fe10784e0aed383b062d3debbb9a0",
+      "suggested_note": "大家樂 - 焗豬扒飯、凍奶茶",
+      "items": [
+        {
+          "description": "焗豬扒飯",
+          "amount": "58.00",
+          "quantity": 1
+        },
+        {
+          "description": "凍奶茶",
+          "amount": "6.00",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "name": "ticket_header_glued_timestamp_and_unit_price",
+      "raw": [
+        "#00",
+        "23456789",
+        "手搖茶飲店",
+        "Opened:  2026-06-1617:37:37",
+        "1X  鮮芋牛奶西米露  @26.0  26.0",
+        "Sub Total:  $26",
+        "Total:  $26"
+      ],
+      "merchant": "手搖茶飲店",
+      "occurred_on": "2026-06-16",
+      "total_amount": "26.00",
+      "currency": "HKD",
+      "reference_no": null,
+      "masked_text": "#00\n23456789\n手搖茶飲店\nOpened:  2026-06-1617:37:37\n1X  鮮芋牛奶西米露  @26.0  26.0\nSub Total:  $26\nTotal:  $26",
+      "fingerprint": "ae1719b99941dafea6ad520425c5309ae26b9ecf0637e686113902a4756712dc",
+      "suggested_note": "手搖茶飲店 - 鮮芋牛奶西米露",
+      "items": [
+        {
+          "description": "鮮芋牛奶西米露",
+          "amount": "26.00",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "name": "divider_garbled_total_with_payment_footer",
+      "raw": [
+        "大快活 Fairwood",
+        "京都肉排飯+灼菜 ×1",
+        "58.0",
+        "美極野菌雞飯+菜 x 1  60.0",
+        "---",
+        "然十  118.0",
+        "八達通  87654321  118.0",
+        "八達通餘額:  18.5"
+      ],
+      "merchant": "大快活",
+      "occurred_on": null,
+      "total_amount": "118.00",
+      "currency": "HKD",
+      "reference_no": null,
+      "masked_text": "大快活 Fairwood\n京都肉排飯+灼菜 ×1\n58.0\n美極野菌雞飯+菜 x 1  60.0\n---\n然十  118.0\n八達通  ****  118.0\n八達通餘額:  18.5",
+      "fingerprint": "c351181bab611fb241333339dfc898bd8533b73b1820d9459868f4d292f0d8ea",
+      "suggested_note": "大快活 - 京都肉排飯+灼菜 ×1、美極野菌雞飯+菜",
+      "items": [
+        {
+          "description": "京都肉排飯+灼菜 ×1",
+          "amount": "58.00",
+          "quantity": 1
+        },
+        {
+          "description": "美極野菌雞飯+菜",
+          "amount": "60.00",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "name": "empty_text",
+      "raw": "   \n  ",
+      "merchant": null,
+      "occurred_on": null,
+      "total_amount": null,
+      "currency": "HKD",
+      "reference_no": null,
+      "masked_text": "",
+      "fingerprint": null,
+      "suggested_note": "掃描收據支出",
+      "items": []
+    }
+  ]
+}

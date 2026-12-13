@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "members": [
+    {
+      "id": 1,
+      "name": "我",
+      "is_self": true
+    },
+    {
+      "id": 2,
+      "name": "阿明",
+      "is_self": false
+    },
+    {
+      "id": 3,
+      "name": "嘉欣",
+      "is_self": false
+    },
+    {
+      "id": 4,
+      "name": "小傑",
+      "is_self": false
+    }
+  ],
+  "expenses": [
+    {
+      "payer_id": 1,
+      "total": "900.00",
+      "splits": [
+        {
+          "member_id": 1,
+          "share": "300.00"
+        },
+        {
+          "member_id": 2,
+          "share": "300.00"
+        },
+        {
+          "member_id": 3,
+          "share": "300.00"
+        }
+      ]
+    },
+    {
+      "payer_id": 2,
+      "total": "180.00",
+      "splits": [
+        {
+          "member_id": 1,
+          "share": "60.00"
+        },
+        {
+          "member_id": 2,
+          "share": "60.00"
+        },
+        {
+          "member_id": 3,
+          "share": "60.00"
+        }
+      ]
+    },
+    {
+      "payer_id": 3,
+      "total": "240.00",
+      "splits": [
+        {
+          "member_id": 1,
+          "share": "60.00"
+        },
+        {
+          "member_id": 2,
+          "share": "60.00"
+        },
+        {
+          "member_id": 3,
+          "share": "120.00"
+        }
+      ]
+    },
+    {
+      "payer_id": 1,
+      "total": "200.00",
+      "splits": [
+        {
+          "member_id": 2,
+          "share": "100.00"
+        },
+        {
+          "member_id": 4,
+          "share": "100.00"
+        }
+      ]
+    }
+  ],
+  "settlements": [
+    {
+      "from_id": 2,
+      "to_id": 1,
+      "amount": "150.00"
+    }
+  ],
+  "expected_balances": [
+    {
+      "member_id": 1,
+      "member_name": "我",
+      "is_self": true,
+      "net_balance": "530.00"
+    },
+    {
+      "member_id": 2,
+      "member_name": "阿明",
+      "is_self": false,
+      "net_balance": "-190.00"
+    },
+    {
+      "member_id": 3,
+      "member_name": "嘉欣",
+      "is_self": false,
+      "net_balance": "-240.00"
+    },
+    {
+      "member_id": 4,
+      "member_name": "小傑",
+      "is_self": false,
+      "net_balance": "-100.00"
+    }
+  ],
+  "expected_plan": [
+    {
+      "from_member_id": 3,
+      "from_member_name": "嘉欣",
+      "to_member_id": 1,
+      "to_member_name": "我",
+      "amount": "240.00"
+    },
+    {
+      "from_member_id": 2,
+      "from_member_name": "阿明",
+      "to_member_id": 1,
+      "to_member_name": "我",
+      "amount": "190.00"
+    },
+    {
+      "from_member_id": 4,
+      "from_member_name": "小傑",
+      "to_member_id": 1,
+      "to_member_name": "我",
+      "amount": "100.00"
+    }
+  ],
+  "expected_summary": "【西貢週末聚餐】分帳結算\n群組總支出：HK$ 1,520.00\n最少轉帳建議：\n• 嘉欣 → 我：HK$ 240.00\n• 阿明 → 我：HK$ 190.00\n• 小傑 → 我：HK$ 100.00",
+  "expected_settled_summary": "【已結清測試】分帳結算\n群組總支出：HK$ 100.00\n所有成員帳目已結清！"
+}

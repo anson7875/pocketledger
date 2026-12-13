@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "name": "empty",
+      "boxes": [],
+      "expected": []
+    },
+    {
+      "name": "two_column_with_gap_and_low_score",
+      "boxes": [
+        {
+          "text": "WELLCOME",
+          "x_left": 40.0,
+          "y_center": 30.0,
+          "height": 22.0,
+          "score": 0.98,
+          "x_right": 200.0
+        },
+        {
+          "text": "LOW_NOISE",
+          "x_left": 40.0,
+          "y_center": 50.0,
+          "height": 18.0,
+          "score": 0.2,
+          "x_right": 150.0
+        },
+        {
+          "text": "FUJI APPLE",
+          "x_left": 40.0,
+          "y_center": 70.0,
+          "height": 20.0,
+          "score": 0.95,
+          "x_right": 210.0
+        },
+        {
+          "text": "25.00",
+          "x_left": 420.0,
+          "y_center": 72.0,
+          "height": 20.0,
+          "score": 0.97,
+          "x_right": 500.0
+        },
+        {
+          "text": "FRESH MILK",
+          "x_left": 40.0,
+          "y_center": 102.0,
+          "height": 20.0,
+          "score": 0.94,
+          "x_right": 210.0
+        },
+        {
+          "text": "32.50",
+          "x_left": 420.0,
+          "y_center": 101.0,
+          "height": 20.0,
+          "score": 0.96,
+          "x_right": 500.0
+        },
+        {
+          "text": "TOTAL",
+          "x_left": 40.0,
+          "y_center": 180.0,
+          "height": 22.0,
+          "score": 0.99,
+          "x_right": 160.0
+        },
+        {
+          "text": "57.50",
+          "x_left": 420.0,
+          "y_center": 181.0,
+          "height": 22.0,
+          "score": 0.99,
+          "x_right": 500.0
+        }
+      ],
+      "expected": [
+        "WELLCOME",
+        "FUJI APPLE  25.00",
+        "FRESH MILK  32.50",
+        "---",
+        "TOTAL  57.50"
+      ]
+    },
+    {
+      "name": "overlapping_columns_do_not_merge",
+      "boxes": [
+        {
+          "text": "ITEM A",
+          "x_left": 40.0,
+          "y_center": 100.0,
+          "height": 20.0,
+          "score": 0.95,
+          "x_right": 240.0
+        },
+        {
+          "text": "ITEM B",
+          "x_left": 50.0,
+          "y_center": 108.0,
+          "height": 20.0,
+          "score": 0.95,
+          "x_right": 250.0
+        }
+      ],
+      "expected": [
+        "ITEM A",
+        "ITEM B"
+      ]
+    }
+  ]
+}

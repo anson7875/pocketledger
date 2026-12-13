@@ -1,0 +1,702 @@
+{
+  "schema_version": 1,
+  "exported_at": "2026-12-08T00:00:00+00:00",
+  "currency": "HKD",
+  "monthly_budget": "8000.00",
+  "categories": [
+    {
+      "id": 1,
+      "name": "餐飲",
+      "category_type": "expense",
+      "is_system": true,
+      "is_archived": false
+    },
+    {
+      "id": 2,
+      "name": "交通",
+      "category_type": "expense",
+      "is_system": true,
+      "is_archived": false
+    },
+    {
+      "id": 3,
+      "name": "購物",
+      "category_type": "expense",
+      "is_system": true,
+      "is_archived": false
+    },
+    {
+      "id": 4,
+      "name": "日用",
+      "category_type": "expense",
+      "is_system": true,
+      "is_archived": false
+    },
+    {
+      "id": 5,
+      "name": "娛樂",
+      "category_type": "expense",
+      "is_system": true,
+      "is_archived": false
+    },
+    {
+      "id": 6,
+      "name": "居家",
+      "category_type": "expense",
+      "is_system": true,
+      "is_archived": false
+    },
+    {
+      "id": 7,
+      "name": "醫療",
+      "category_type": "expense",
+      "is_system": true,
+      "is_archived": false
+    },
+    {
+      "id": 8,
+      "name": "其他",
+      "category_type": "expense",
+      "is_system": true,
+      "is_archived": false
+    },
+    {
+      "id": 9,
+      "name": "薪資",
+      "category_type": "income",
+      "is_system": true,
+      "is_archived": false
+    },
+    {
+      "id": 10,
+      "name": "獎金",
+      "category_type": "income",
+      "is_system": true,
+      "is_archived": false
+    },
+    {
+      "id": 11,
+      "name": "兼職",
+      "category_type": "income",
+      "is_system": true,
+      "is_archived": false
+    },
+    {
+      "id": 12,
+      "name": "利息",
+      "category_type": "income",
+      "is_system": true,
+      "is_archived": false
+    },
+    {
+      "id": 13,
+      "name": "其他",
+      "category_type": "income",
+      "is_system": true,
+      "is_archived": false
+    }
+  ],
+  "accounts": [
+    {
+      "id": 1,
+      "name": "現金錢包",
+      "account_type": "cash",
+      "currency": "HKD",
+      "initial_balance": "1200.00",
+      "is_default": true,
+      "is_archived": false
+    },
+    {
+      "id": 2,
+      "name": "恆生銀行",
+      "account_type": "bank",
+      "currency": "HKD",
+      "initial_balance": "28500.00",
+      "is_default": false,
+      "is_archived": false
+    },
+    {
+      "id": 3,
+      "name": "PayMe 電子錢包",
+      "account_type": "e_wallet",
+      "currency": "HKD",
+      "initial_balance": "1600.00",
+      "is_default": false,
+      "is_archived": false
+    },
+    {
+      "id": 4,
+      "name": "滙豐信用卡",
+      "account_type": "credit_card",
+      "currency": "HKD",
+      "initial_balance": "0.00",
+      "is_default": false,
+      "is_archived": false
+    }
+  ],
+  "split_groups": [
+    {
+      "id": 1,
+      "name": "西貢週末聚餐",
+      "currency": "HKD"
+    }
+  ],
+  "group_members": [
+    {
+      "id": 1,
+      "group_id": 1,
+      "name": "我",
+      "is_self": true
+    },
+    {
+      "id": 2,
+      "group_id": 1,
+      "name": "阿明",
+      "is_self": false
+    },
+    {
+      "id": 3,
+      "group_id": 1,
+      "name": "嘉欣",
+      "is_self": false
+    }
+  ],
+  "group_expenses": [
+    {
+      "id": 1,
+      "group_id": 1,
+      "payer_member_id": 1,
+      "description": "海鮮晚餐",
+      "total_amount": "900.00",
+      "currency": "HKD",
+      "split_mode": "equal",
+      "rounding_mode": "integer",
+      "occurred_on": "2026-12-08"
+    },
+    {
+      "id": 2,
+      "group_id": 1,
+      "payer_member_id": 2,
+      "description": "的士車資",
+      "total_amount": "180.00",
+      "currency": "HKD",
+      "split_mode": "equal",
+      "rounding_mode": "integer",
+      "occurred_on": "2026-12-08"
+    },
+    {
+      "id": 3,
+      "group_id": 1,
+      "payer_member_id": 3,
+      "description": "飲品與甜品",
+      "total_amount": "240.00",
+      "currency": "HKD",
+      "split_mode": "shares",
+      "rounding_mode": "integer",
+      "occurred_on": "2026-12-08"
+    }
+  ],
+  "expense_splits": [
+    {
+      "group_expense_id": 1,
+      "member_id": 1,
+      "share_amount": "300.00",
+      "share_weight": null
+    },
+    {
+      "group_expense_id": 1,
+      "member_id": 2,
+      "share_amount": "300.00",
+      "share_weight": null
+    },
+    {
+      "group_expense_id": 1,
+      "member_id": 3,
+      "share_amount": "300.00",
+      "share_weight": null
+    },
+    {
+      "group_expense_id": 2,
+      "member_id": 1,
+      "share_amount": "60.00",
+      "share_weight": null
+    },
+    {
+      "group_expense_id": 2,
+      "member_id": 2,
+      "share_amount": "60.00",
+      "share_weight": null
+    },
+    {
+      "group_expense_id": 2,
+      "member_id": 3,
+      "share_amount": "60.00",
+      "share_weight": null
+    },
+    {
+      "group_expense_id": 3,
+      "member_id": 1,
+      "share_amount": "60.00",
+      "share_weight": "1.00"
+    },
+    {
+      "group_expense_id": 3,
+      "member_id": 2,
+      "share_amount": "60.00",
+      "share_weight": "1.00"
+    },
+    {
+      "group_expense_id": 3,
+      "member_id": 3,
+      "share_amount": "120.00",
+      "share_weight": "2.00"
+    }
+  ],
+  "settlement_records": [
+    {
+      "group_id": 1,
+      "from_member_id": 2,
+      "to_member_id": 1,
+      "amount": "150.00",
+      "currency": "HKD",
+      "settled_on": "2026-12-08",
+      "note": "PayMe 先還部分款項"
+    }
+  ],
+  "recurring_rules": [
+    {
+      "id": 1,
+      "name": "每月發薪",
+      "transaction_type": "income",
+      "account_id": 2,
+      "category_id": 9,
+      "amount": "26500.00",
+      "currency": "HKD",
+      "frequency": "monthly_nth_weekday",
+      "day_of_month": null,
+      "weekday": 0,
+      "nth_weekday": 1,
+      "start_on": "2027-01-01",
+      "next_run_on": "2027-01-04",
+      "is_active": true
+    }
+  ],
+  "merchant_category_rules": [
+    {
+      "keyword": "惠康",
+      "category_id": 4,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "wellcome",
+      "category_id": 4,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "百佳",
+      "category_id": 4,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "parknshop",
+      "category_id": 4,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "taste",
+      "category_id": 4,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "fusion",
+      "category_id": 4,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "aeon",
+      "category_id": 4,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "donki",
+      "category_id": 4,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "hktvmall",
+      "category_id": 4,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "萬寧",
+      "category_id": 4,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "mannings",
+      "category_id": 4,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "屈臣氏",
+      "category_id": 4,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "watsons",
+      "category_id": 4,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "7-eleven",
+      "category_id": 1,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "7-11",
+      "category_id": 1,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "ok便利店",
+      "category_id": 1,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "circle k",
+      "category_id": 1,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "麥當勞",
+      "category_id": 1,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "mcdonald",
+      "category_id": 1,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "大家樂",
+      "category_id": 1,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "大快活",
+      "category_id": 1,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "美心",
+      "category_id": 1,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "starbucks",
+      "category_id": 1,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "星巴克",
+      "category_id": 1,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "pacific coffee",
+      "category_id": 1,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "港鐵",
+      "category_id": 2,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "mtr",
+      "category_id": 2,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "九巴",
+      "category_id": 2,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "uber",
+      "category_id": 2,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "ikea",
+      "category_id": 6,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "宜家",
+      "category_id": 6,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "uniqlo",
+      "category_id": 3,
+      "priority": 100,
+      "is_system": true
+    },
+    {
+      "keyword": "decathlon",
+      "category_id": 3,
+      "priority": 100,
+      "is_system": true
+    }
+  ],
+  "exchange_rates": [
+    {
+      "from_currency": "USD",
+      "to_currency": "HKD",
+      "rate": "7.780000",
+      "as_of_date": "2026-12-08",
+      "source": "seed"
+    },
+    {
+      "from_currency": "JPY",
+      "to_currency": "HKD",
+      "rate": "0.052000",
+      "as_of_date": "2026-12-08",
+      "source": "seed"
+    },
+    {
+      "from_currency": "CNY",
+      "to_currency": "HKD",
+      "rate": "1.080000",
+      "as_of_date": "2026-12-08",
+      "source": "seed"
+    },
+    {
+      "from_currency": "TWD",
+      "to_currency": "HKD",
+      "rate": "0.240000",
+      "as_of_date": "2026-12-08",
+      "source": "seed"
+    },
+    {
+      "from_currency": "GBP",
+      "to_currency": "HKD",
+      "rate": "9.850000",
+      "as_of_date": "2026-12-08",
+      "source": "seed"
+    },
+    {
+      "from_currency": "EUR",
+      "to_currency": "HKD",
+      "rate": "8.400000",
+      "as_of_date": "2026-12-08",
+      "source": "seed"
+    },
+    {
+      "from_currency": "SGD",
+      "to_currency": "HKD",
+      "rate": "5.800000",
+      "as_of_date": "2026-12-08",
+      "source": "seed"
+    },
+    {
+      "from_currency": "AUD",
+      "to_currency": "HKD",
+      "rate": "5.050000",
+      "as_of_date": "2026-12-08",
+      "source": "seed"
+    },
+    {
+      "from_currency": "CAD",
+      "to_currency": "HKD",
+      "rate": "5.550000",
+      "as_of_date": "2026-12-08",
+      "source": "seed"
+    },
+    {
+      "from_currency": "KRW",
+      "to_currency": "HKD",
+      "rate": "0.005600",
+      "as_of_date": "2026-12-08",
+      "source": "seed"
+    }
+  ],
+  "transactions": [
+    {
+      "transaction_type": "income",
+      "account_id": 2,
+      "to_account_id": null,
+      "category_id": 9,
+      "amount": "26500.00",
+      "currency": "HKD",
+      "fx_rate": "1.000000",
+      "base_amount": "26500.00",
+      "to_amount": null,
+      "occurred_on": "2026-12-01",
+      "note": "月薪入帳",
+      "source_group_expense_id": null,
+      "recurring_rule_id": null,
+      "receipt_fingerprint": null
+    },
+    {
+      "transaction_type": "expense",
+      "account_id": 1,
+      "to_account_id": null,
+      "category_id": 1,
+      "amount": "68.00",
+      "currency": "HKD",
+      "fx_rate": "1.000000",
+      "base_amount": "68.00",
+      "to_amount": null,
+      "occurred_on": "2026-12-03",
+      "note": "茶餐廳午餐",
+      "source_group_expense_id": null,
+      "recurring_rule_id": null,
+      "receipt_fingerprint": null
+    },
+    {
+      "transaction_type": "expense",
+      "account_id": 3,
+      "to_account_id": null,
+      "category_id": 2,
+      "amount": "420.00",
+      "currency": "HKD",
+      "fx_rate": "1.000000",
+      "base_amount": "420.00",
+      "to_amount": null,
+      "occurred_on": "2026-12-04",
+      "note": "港鐵月票儲值",
+      "source_group_expense_id": null,
+      "recurring_rule_id": null,
+      "receipt_fingerprint": null
+    },
+    {
+      "transaction_type": "expense",
+      "account_id": 4,
+      "to_account_id": null,
+      "category_id": 4,
+      "amount": "235.50",
+      "currency": "HKD",
+      "fx_rate": "1.000000",
+      "base_amount": "235.50",
+      "to_amount": null,
+      "occurred_on": "2026-12-06",
+      "note": "超市日用品",
+      "source_group_expense_id": null,
+      "recurring_rule_id": null,
+      "receipt_fingerprint": null
+    },
+    {
+      "transaction_type": "expense",
+      "account_id": 4,
+      "to_account_id": null,
+      "category_id": 5,
+      "amount": "190.00",
+      "currency": "HKD",
+      "fx_rate": "1.000000",
+      "base_amount": "190.00",
+      "to_amount": null,
+      "occurred_on": "2026-12-08",
+      "note": "週末電影票",
+      "source_group_expense_id": null,
+      "recurring_rule_id": null,
+      "receipt_fingerprint": null
+    },
+    {
+      "transaction_type": "expense",
+      "account_id": 1,
+      "to_account_id": null,
+      "category_id": 1,
+      "amount": "54.00",
+      "currency": "HKD",
+      "fx_rate": "1.000000",
+      "base_amount": "54.00",
+      "to_amount": null,
+      "occurred_on": "2026-12-08",
+      "note": "咖啡與麵包",
+      "source_group_expense_id": null,
+      "recurring_rule_id": null,
+      "receipt_fingerprint": null
+    },
+    {
+      "transaction_type": "transfer",
+      "account_id": 2,
+      "to_account_id": 4,
+      "category_id": null,
+      "amount": "425.50",
+      "currency": "HKD",
+      "fx_rate": "1.000000",
+      "base_amount": "425.50",
+      "to_amount": null,
+      "occurred_on": "2026-12-08",
+      "note": "銀行轉帳清繳信用卡",
+      "source_group_expense_id": null,
+      "recurring_rule_id": null,
+      "receipt_fingerprint": null
+    },
+    {
+      "transaction_type": "expense",
+      "account_id": 2,
+      "to_account_id": null,
+      "category_id": 1,
+      "amount": "300.00",
+      "currency": "HKD",
+      "fx_rate": "1.000000",
+      "base_amount": null,
+      "to_amount": null,
+      "occurred_on": "2026-12-08",
+      "note": "[分帳] 海鮮晚餐",
+      "source_group_expense_id": 1,
+      "recurring_rule_id": null,
+      "receipt_fingerprint": null
+    },
+    {
+      "transaction_type": "expense",
+      "account_id": 1,
+      "to_account_id": null,
+      "category_id": 2,
+      "amount": "60.00",
+      "currency": "HKD",
+      "fx_rate": "1.000000",
+      "base_amount": null,
+      "to_amount": null,
+      "occurred_on": "2026-12-08",
+      "note": "[分帳] 的士車資",
+      "source_group_expense_id": 2,
+      "recurring_rule_id": null,
+      "receipt_fingerprint": null
+    }
+  ]
+}
