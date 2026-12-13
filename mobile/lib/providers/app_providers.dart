@@ -183,7 +183,16 @@ final defaultCurrencyProvider = StateProvider<String>((ref) => 'HKD');
 
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
 
-final activeTabProvider = StateProvider<int>((ref) => 0);
+abstract final class AppTabs {
+  static const int overview = 0;
+  static const int transactions = 1;
+  static const int analytics = 2;
+  static const int receipt = 3;
+  static const int groups = 4;
+  static const int accounts = 5;
+}
+
+final activeTabProvider = StateProvider<int>((ref) => AppTabs.overview);
 
 final showArchivedAccountsProvider = StateProvider<bool>((ref) => false);
 

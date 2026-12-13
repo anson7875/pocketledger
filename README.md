@@ -1,6 +1,6 @@
 # PocketLedger
 
-A local-first, privacy-by-design personal finance and expense-splitting Mobile-first PWA built with Python.
+A local-first, privacy-by-design personal finance and expense-splitting suite built with a **Python Mobile-first PWA** and a **standalone Flutter Android App** (`mobile/`), plus an optional zero-knowledge **E2EE Cloudflare Worker** share backend (`share_worker/`).
 
 ## Privacy & Offline-First by Design
 
@@ -11,10 +11,35 @@ A local-first, privacy-by-design personal finance and expense-splitting Mobile-f
 
 ## Tech Stack
 
-- **Language**: Python 3.11+ (`Decimal` precision across domain, schemas, and storage)
-- **Backend**: FastAPI, SQLAlchemy 2.x, SQLite, Alembic, Pydantic Settings
-- **Mobile-first PWA UI**: Jinja2, HTMX (vendored locally), Tailwind CSS (compiled locally)
-- **Quality & Delivery**: `uv`, `ruff`, `mypy --strict`, `pytest`, Docker, GitHub Actions CI
+- **Desktop / Self-Hosted PWA (`src/`)**: Python 3.11+ (`Decimal` precision), FastAPI, SQLAlchemy 2.x, SQLite, Alembic, Jinja2, vendored HTMX, compiled Tailwind CSS, RapidOCR
+- **Standalone Mobile App (`mobile/`)**: Flutter / Dart (`decimal.Decimal` monetary precision), Drift SQLite, Riverpod, GoRouter, Phosphor Duotone icons, ONNX Runtime (PP-OCRv4), CameraX / ZXing QR scanner
+- **E2EE Split-Group Share Backend (`share_worker/`)**: Cloudflare Workers + D1 SQLite, Web Crypto AES-256-GCM viewer (`#k=` fragment key)
+- **Quality & Delivery**: `uv`, `ruff`, `mypy --strict`, `pytest`, `flutter test`, `vitest`, Docker, GitHub Actions CI
+
+## Mobile App (Flutter Android — `mobile/`)
+
+PocketLedger includes an offline-capable Flutter Android application (Android APK built automatically via Mobile CI; iOS source scaffolding is also present under `mobile/ios/` for future manual builds) designed for zero-typing everyday bookkeeping alongside full compatibility with the Python PWA.
+
+<p align="center">
+  <img src="docs/images/mobile-quick-entry.png" alt="PocketLedger Mobile — Icon-First Quick Entry" width="300" />
+</p>
+
+- **Icon-First Quick Entry (`+`)**: Tap a Phosphor Duotone category icon tile (with Light/Dark pastel Tailwind palettes), optionally enter an item name, calculate directly with the integrated `Decimal` `+`/`-` numeric keypad, and save in 2–3 taps — with a top-right corner toggle for single-line text shorthand (`晚餐 240 #餐飲`) and one-tap receipt scanning.
+- **On-Device Offline Receipt OCR (`PP-OCRv4`)**: Runs Traditional Chinese & English OCR strictly in memory via ONNX Runtime without persisting raw receipt images or sending financial data to third-party clouds, complete with section-divider total detection and PII masking.
+- **Standalone Drift SQLite & v1 JSON Interoperability**: Local 12-table encrypted-free Drift database supporting Expense/Income/Transfer bookkeeping, Monthly Budget alerts, Recurring rules, Analytics/CSV export, and full bidirectional v1 JSON Backup/Restore with the Python PWA.
+- **Multi-Currency Accounts & FX Calculator**: Track 11 ISO currencies with 6-decimal `Decimal` FX snapshots (`Coinbase` / `Open ER-API` / offline cache fallback) and a real-time multi-currency converter (`匯率計算機`).
+- **Zero-Knowledge E2EE Read-Only Split Links (`分帳`)**: Share split groups with friends via QR code, `pocketledger://share` deep links, or a zero-CDN web viewer backed by Cloudflare Workers + D1 (`share_worker/`). Data is AES-256-GCM encrypted on-device before upload while the decryption key stays strictly in the URL `#k=` fragment (see [ADR-0007](docs/adr/0007-e2ee-read-only-shared-split-links.md) and [share_worker/README.md](share_worker/README.md)).
+- **Release Polish**: Demo data loader is automatically hidden in Release builds (`kReleaseMode`), and split-per-ABI builds keep APK size lean with tree-shaken icon fonts.
+
+```bash
+cd mobile
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --release --split-per-abi
+```
+
+See [docs/mobile-roadmap.md](docs/mobile-roadmap.md) for the milestone architecture (`M0`–`M5`).
 
 ## Phase 1 Features (Implemented)
 
@@ -236,4 +261,4 @@ uv run pytest -v
 
 ## Roadmap Status
 
-Phases 1, 2, and 3 are complete on `main`. Future enhancements and ideas are tracked in GitHub Issues (`anson7875/pocketledger`).
+Phases 1, 2, and 3 of the Python PWA are complete on `main`. The standalone Flutter Mobile App (`mobile/`, Milestones `M0`–`M5` + Icon-First Quick Entry) and E2EE Cloudflare Worker share backend (`share_worker/`) are active on `feat/mobile-app`. Future enhancements and ideas are tracked in GitHub Issues (`anson7875/pocketledger`).

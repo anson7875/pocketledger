@@ -4,14 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../domain/budget.dart';
 import '../../../domain/errors.dart';
 import '../../../domain/money.dart';
-import '../../../domain/overview.dart';
 import '../../../providers/app_providers.dart';
 import '../../../services/overview_service.dart';
 import '../../theme/bento_theme.dart';
 import '../../widgets/bento_shared.dart';
-import '../analytics/analytics_screen.dart';
 import '../quick_entry/quick_entry_sheet.dart';
-import '../receipts/receipt_scan_screen.dart';
 import '../recurring/recurring_screen.dart';
 
 class OverviewScreen extends ConsumerWidget {
@@ -516,46 +513,16 @@ class _OverviewBody extends ConsumerWidget {
           budgetSummary: overview.budgetSummary,
         ),
         const SizedBox(height: 12),
-        // Quick Action Strip
+        // Quick Action Strip (Analytics & Receipt now live in dedicated bottom tabs)
         Row(
           children: [
             Expanded(
-              child: FilledButton.tonalIcon(
-                onPressed: () => showQuickEntrySheet(context),
-                icon: const Icon(Icons.bolt_rounded, size: 18),
-                label: const Text('快捷記帳'),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
               child: OutlinedButton.icon(
-                onPressed: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const ReceiptScanScreen(),
-                    ),
-                  );
+                onPressed: () {
+                  ref.read(activeTabProvider.notifier).state = AppTabs.receipt;
                 },
                 icon: const Icon(Icons.document_scanner_outlined, size: 18),
                 label: const Text('掃描收據'),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const AnalyticsScreen(),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.insights_rounded, size: 18),
-                label: const Text('分析與報表'),
               ),
             ),
             const SizedBox(width: 10),
@@ -573,39 +540,6 @@ class _OverviewBody extends ConsumerWidget {
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 12),
-        // Category Spending Breakdown Card
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '分類支出排行',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 12),
-                if (overview.categoryBreakdown.isEmpty)
-                  Text(
-                    '本月尚無支出紀錄。點擊下方「＋」開始第一筆記帳！',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  )
-                else
-                  for (final item in overview.categoryBreakdown) ...[
-                    _CategoryBreakdownRow(
-                      item: item,
-                      currency: overview.currency,
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-              ],
-            ),
-          ),
         ),
         const SizedBox(height: 12),
         // Recent Transactions Card
@@ -652,74 +586,6 @@ class _OverviewBody extends ConsumerWidget {
                     ),
               ],
             ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _CategoryBreakdownRow extends StatelessWidget {
-  const _CategoryBreakdownRow({required this.item, required this.currency});
-
-  final CategoryBreakdownItem item;
-  final String currency;
-
-  @override
-  Widget build(BuildContext context) {
-    final barColor = parseHexColor(item.color);
-    final pctFactor = (item.percentage.toDouble() / 100.0).clamp(0.0, 1.0);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Row(
-                children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: barColor,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      item.categoryName,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '${formatMoney(item.total, currency: currency)} (${item.percentage.toStringAsFixed(1)}%)',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: LinearProgressIndicator(
-            value: pctFactor,
-            minHeight: 7,
-            color: barColor,
-            backgroundColor: barColor.withValues(alpha: 0.14),
           ),
         ),
       ],

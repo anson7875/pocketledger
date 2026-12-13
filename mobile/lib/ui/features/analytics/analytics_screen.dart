@@ -6,12 +6,16 @@ import 'package:material_ui/material_ui.dart';
 import '../../../domain/analytics.dart';
 import '../../../domain/errors.dart';
 import '../../../domain/money.dart';
+import '../../../domain/overview.dart';
 import '../../../providers/app_providers.dart';
 import '../../theme/bento_theme.dart';
+import '../../theme/category_visuals.dart';
 import '../../widgets/bento_shared.dart';
 
 class AnalyticsScreen extends ConsumerStatefulWidget {
-  const AnalyticsScreen({super.key});
+  const AnalyticsScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   ConsumerState<AnalyticsScreen> createState() => _AnalyticsScreenState();
@@ -22,19 +26,27 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          '財務分析與年度報表',
-          style: TextStyle(fontWeight: FontWeight.w800),
+    final content = RefreshIndicator(
+      onRefresh: () async {
+        await triggerFxRefresh(ref, force: false);
+        bumpLedgerRevision(ref);
+        await Future.wait([
+          ref.read(monthlyOverviewProvider.future),
+          ref.read(analyticsOverviewProvider.future),
+        ]);
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          widget.embedded ? 96 : 36,
         ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
         children: [
           SegmentedButton<int>(
             segments: const [
-              ButtonSegment(value: 0, label: Text('淨值與收支趨勢')),
+              ButtonSegment(value: 0, label: Text('收支與分類排行')),
               ButtonSegment(value: 1, label: Text('年度報表與匯出')),
             ],
             selected: {_tab},
@@ -48,6 +60,20 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         ],
       ),
     );
+
+    if (widget.embedded) {
+      return content;
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          '財務分析與年度報表',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      body: content,
+    );
   }
 }
 
@@ -57,6 +83,7 @@ class _TrendsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final months = ref.watch(analyticsMonthsProvider);
+    final monthlyAsync = ref.watch(monthlyOverviewProvider);
     final overviewAsync = ref.watch(analyticsOverviewProvider);
     final brightness = Theme.of(context).brightness;
     final colorScheme = Theme.of(context).colorScheme;
@@ -64,6 +91,79 @@ class _TrendsTab extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        monthlyAsync.when(
+          data: (monthly) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              MonthSwitcherCapsule(
+                month: monthly.month,
+                onPrev: () => ref.read(selectedMonthProvider.notifier).state =
+                    monthly.prevMonth,
+                onNext: () => ref.read(selectedMonthProvider.notifier).state =
+                    monthly.nextMonth,
+              ),
+              const SizedBox(height: 12),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            '分類支出排行',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            '總支出 ${formatMoney(monthly.totalExpenses, currency: monthly.currency)}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: colorScheme.onSurfaceVariant,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      if (monthly.categoryBreakdown.isEmpty)
+                        Text(
+                          '本月尚無支出紀錄。點擊下方「＋」開始第一筆記帳！',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        )
+                      else
+                        for (final item in monthly.categoryBreakdown) ...[
+                          _AnalyticsCategoryBreakdownRow(
+                            item: item,
+                            currency: monthly.currency,
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+          loading: () => const SizedBox.shrink(),
+          error: (err, _) => Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('載入分類支出排行失敗：$err'),
+            ),
+          ),
+        ),
         SegmentedButton<int>(
           segments: const [
             ButtonSegment(value: 6, label: Text('最近 6 個月')),
@@ -563,6 +663,15 @@ class _AnnualReportTab extends ConsumerWidget {
                           for (final item in summary.categoryBreakdown)
                             ListTile(
                               contentPadding: EdgeInsets.zero,
+                              leading: CategoryIconBadge(
+                                visual: categoryVisualForName(
+                                  item.categoryName,
+                                  isIncome: false,
+                                ),
+                                size: 34,
+                                iconSize: 17,
+                                borderRadius: 10,
+                              ),
                               title: Text(
                                 item.categoryName,
                                 style: const TextStyle(
@@ -670,5 +779,77 @@ class _AnnualReportTab extends ConsumerWidget {
         showAppSnackBar(context, exc.message, isError: true);
       }
     }
+  }
+}
+
+class _AnalyticsCategoryBreakdownRow extends StatelessWidget {
+  const _AnalyticsCategoryBreakdownRow({
+    required this.item,
+    required this.currency,
+  });
+
+  final CategoryBreakdownItem item;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final visual = categoryVisualForName(item.categoryName, isIncome: false);
+    final barColor = visual.fg(brightness);
+    final pctFactor = (item.percentage.toDouble() / 100.0).clamp(0.0, 1.0);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  CategoryIconBadge(
+                    visual: visual,
+                    size: 32,
+                    iconSize: 16,
+                    borderRadius: 10,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      item.categoryName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '${formatMoney(item.total, currency: currency)} (${item.percentage.toStringAsFixed(1)}%)',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: pctFactor,
+            minHeight: 7,
+            color: barColor,
+            backgroundColor: barColor.withValues(alpha: 0.14),
+          ),
+        ),
+      ],
+    );
   }
 }

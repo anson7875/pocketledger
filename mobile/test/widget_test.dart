@@ -14,6 +14,7 @@ import 'package:pocketledger_mobile/main.dart';
 import 'package:pocketledger_mobile/platform/local_platform_actions.dart';
 import 'package:pocketledger_mobile/platform/ocr/offline_ocr_channel.dart';
 import 'package:pocketledger_mobile/providers/app_providers.dart';
+import 'package:pocketledger_mobile/ui/features/analytics/analytics_screen.dart';
 import 'package:pocketledger_mobile/ui/theme/bento_theme.dart';
 import 'package:pocketledger_mobile/ui/widgets/qr_code_view.dart';
 
@@ -312,6 +313,8 @@ void main() {
     expect(find.text('換算結果'), findsOneWidget);
     expect(find.text('美元'), findsOneWidget);
     expect(find.byIcon(Icons.refresh_rounded), findsNothing);
+    expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    expect(find.textContaining('手動改率'), findsNothing);
 
     // Preset 1,000 updates converted amounts
     await tester.tap(find.text('1,000'));
@@ -499,7 +502,12 @@ void main() {
     expect(find.textContaining('預算正常'), findsOneWidget);
 
     // 2. Navigate to Recurring screen
-    await tester.scrollUntilVisible(find.text('每月定期記帳'), 200);
+    expect(find.text('分類支出排行'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('每月定期記帳'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('每月定期記帳'));
     await tester.pumpAndSettle();
@@ -508,24 +516,38 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    // 3. Navigate to Analytics screen and export annual CSV
-    await tester.scrollUntilVisible(find.text('分析與報表'), 200);
+    // 3. Switch to dedicated Analytics bottom tab, verify Category Breakdown + Trends, and export annual CSV
+    await tester.tap(find.text('分析').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('分析與報表'));
-    await tester.pumpAndSettle();
-    expect(find.text('財務分析與年度報表'), findsOneWidget);
+    expect(find.text('分類支出排行'), findsOneWidget);
+
+    final analyticsScrollable = find
+        .descendant(
+          of: find.byType(AnalyticsScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('淨資產走勢'),
+      200,
+      scrollable: analyticsScrollable,
+    );
     expect(find.text('淨資產走勢'), findsOneWidget);
 
     await tester.tap(find.text('年度報表與匯出'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('匯出年度 CSV'), 200);
+    await tester.scrollUntilVisible(
+      find.text('匯出年度 CSV'),
+      200,
+      scrollable: analyticsScrollable,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('匯出年度 CSV'));
     await tester.pumpAndSettle();
     expect(fakePlatform.lastSavedFilename, endsWith('.csv'));
     expect(fakePlatform.lastSavedContent, isNotEmpty);
 
-    await tester.pageBack();
+    await tester.tap(find.text('總覽').last);
     await tester.pumpAndSettle();
 
     // 4. Open Settings, load HK demo data, export v1 JSON backup, and restore
@@ -871,6 +893,9 @@ void main() {
     await tester.tap(find.bySemanticsLabel('快速記帳'));
     await tester.pumpAndSettle();
 
+    expect(find.byTooltip('關閉'), findsOneWidget);
+    expect(find.byTooltip('文字快捷模式'), findsOneWidget);
+    expect(find.byTooltip('掃描收據'), findsNothing);
     expect(find.text('選擇分類'), findsOneWidget);
     expect(find.bySemanticsLabel('分類 餐飲'), findsOneWidget);
     expect(find.bySemanticsLabel('分類 購物'), findsOneWidget);
@@ -929,5 +954,79 @@ void main() {
     final dark1000 = tester.widget<Text>(find.text('1,000'));
     expect(dark500.style?.color, Colors.white);
     expect(dark1000.style?.color, Colors.white);
+  });
+
+  testWidgets(
+      'Narrow 360px 6-tab bottom bar centers + between view & action tabs without overflow',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final db = AppDatabase(NativeDatabase.memory());
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        fxFetcherProvider.overrideWithValue(_TestFxFetcher()),
+        offlineOcrScannerProvider.overrideWithValue(_FakeOfflineOcrScanner()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await bootstrapPocketLedger(container);
+    await container.read(demoServiceProvider).resetAndLoadDemoData(
+          currency: 'HKD',
+          referenceDate: DateTime(2026, 12, 8),
+        );
+    container.read(ledgerRevisionProvider.notifier).state++;
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const PocketLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('總覽'), findsWidgets);
+    expect(find.text('交易'), findsOneWidget);
+    expect(find.text('分析'), findsOneWidget);
+    expect(find.bySemanticsLabel('快速記帳'), findsOneWidget);
+    expect(find.text('收據'), findsOneWidget);
+    expect(find.text('分帳'), findsOneWidget);
+    expect(find.text('帳戶'), findsOneWidget);
+    expect(find.text('分類支出排行'), findsNothing);
+
+    // '+' Quick Entry sits dead-center inline on the same row as the 3-left + 3-right tabs.
+    final fabCenter = tester.getCenter(find.bySemanticsLabel('快速記帳'));
+    final navAnalyticCenter = tester.getCenter(find.text('分析'));
+    final navReceiptCenter = tester.getCenter(find.text('收據'));
+    expect((fabCenter.dx - 180.0).abs(), lessThan(0.5));
+    expect(navAnalyticCenter.dx, lessThan(fabCenter.dx));
+    expect(fabCenter.dx, lessThan(navReceiptCenter.dx));
+    expect((fabCenter.dy - navReceiptCenter.dy).abs(), lessThan(18.0));
+
+    await tester.tap(find.text('分析').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('分類支出排行'), findsOneWidget);
+    expect(find.text('餐飲'), findsWidgets);
+    final analyticsScrollable = find
+        .descendant(
+          of: find.byType(AnalyticsScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('淨資產走勢'),
+      200,
+      scrollable: analyticsScrollable,
+    );
+    expect(find.text('淨資產走勢'), findsOneWidget);
+
+    await tester.tap(find.text('收據').last);
+    await tester.pumpAndSettle();
+    expect(find.text('即時拍照'), findsOneWidget);
   });
 }

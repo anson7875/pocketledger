@@ -362,7 +362,7 @@ class MainActivity : FlutterActivity() {
                                 }
                             },
                         )
-                    } catch (exc: Exception) {
+                    } catch (exc: Throwable) {
                         runOnUiThread {
                             finishOcrError("OCR_FAILED", exc.message ?: "讀取圖片失敗。")
                         }

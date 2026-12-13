@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../providers/app_providers.dart';
 import '../features/accounts/accounts_screen.dart';
+import '../features/analytics/analytics_screen.dart';
 import '../features/fx/fx_calculator_screen.dart';
 import '../features/groups/groups_screen.dart';
 import '../features/overview/overview_screen.dart';
 import '../features/quick_entry/quick_entry_sheet.dart';
+import '../features/receipts/receipt_scan_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/transactions/transactions_screen.dart';
 import '../theme/bento_theme.dart';
@@ -16,9 +18,18 @@ import '../theme/bento_theme.dart';
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
 
+  static const int overviewTabIndex = AppTabs.overview;
+  static const int transactionsTabIndex = AppTabs.transactions;
+  static const int analyticsTabIndex = AppTabs.analytics;
+  static const int receiptTabIndex = AppTabs.receipt;
+  static const int groupsTabIndex = AppTabs.groups;
+  static const int accountsTabIndex = AppTabs.accounts;
+
   static const List<String> _tabTitles = [
     '總覽',
     '交易',
+    '分析',
+    '掃描收據',
     '分帳',
     '帳戶',
   ];
@@ -45,7 +56,7 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   void _handleIncomingDeepLink(String rawLink) {
     if (!mounted) return;
-    ref.read(activeTabProvider.notifier).state = 2;
+    ref.read(activeTabProvider.notifier).state = AppShell.groupsTabIndex;
     showSubscribeShareDialog(context, ref, initialUrl: rawLink);
   }
 
@@ -151,6 +162,8 @@ class _AppShellState extends ConsumerState<AppShell> {
         children: const [
           OverviewScreen(),
           TransactionsScreen(),
+          AnalyticsScreen(embedded: true),
+          ReceiptScanScreen(embedded: true),
           GroupsScreen(),
           AccountsScreen(),
         ],
@@ -195,18 +208,26 @@ class _BottomBentoNavBar extends StatelessWidget {
           height: 66,
           child: Row(
             children: [
+              // Left 3 tabs: View & Insights
               _NavItem(
                 icon: Icons.home_rounded,
                 label: '總覽',
-                selected: activeTab == 0,
-                onTap: () => onSelectTab(0),
+                selected: activeTab == AppShell.overviewTabIndex,
+                onTap: () => onSelectTab(AppShell.overviewTabIndex),
               ),
               _NavItem(
                 icon: Icons.swap_vert_rounded,
                 label: '交易',
-                selected: activeTab == 1,
-                onTap: () => onSelectTab(1),
+                selected: activeTab == AppShell.transactionsTabIndex,
+                onTap: () => onSelectTab(AppShell.transactionsTabIndex),
               ),
+              _NavItem(
+                icon: Icons.insights_rounded,
+                label: '分析',
+                selected: activeTab == AppShell.analyticsTabIndex,
+                onTap: () => onSelectTab(AppShell.analyticsTabIndex),
+              ),
+              // Center '+' Quick Entry button (dead-center of 7 slots)
               Expanded(
                 child: Center(
                   child: GestureDetector(
@@ -214,11 +235,12 @@ class _BottomBentoNavBar extends StatelessWidget {
                     child: Semantics(
                       button: true,
                       label: '快速記帳',
+                      excludeSemantics: true,
                       child: Container(
-                        width: 48,
-                        height: 48,
+                        width: 42,
+                        height: 42,
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(14),
                           gradient: LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
@@ -242,7 +264,7 @@ class _BottomBentoNavBar extends StatelessWidget {
                         ),
                         child: Icon(
                           Icons.add_rounded,
-                          size: 26,
+                          size: 24,
                           color: brightness == Brightness.dark
                               ? BentoColors.darkScaffold
                               : Colors.white,
@@ -252,17 +274,24 @@ class _BottomBentoNavBar extends StatelessWidget {
                   ),
                 ),
               ),
+              // Right 3 tabs: Actions & Management
+              _NavItem(
+                icon: Icons.document_scanner_outlined,
+                label: '收據',
+                selected: activeTab == AppShell.receiptTabIndex,
+                onTap: () => onSelectTab(AppShell.receiptTabIndex),
+              ),
               _NavItem(
                 icon: Icons.group_outlined,
                 label: '分帳',
-                selected: activeTab == 2,
-                onTap: () => onSelectTab(2),
+                selected: activeTab == AppShell.groupsTabIndex,
+                onTap: () => onSelectTab(AppShell.groupsTabIndex),
               ),
               _NavItem(
                 icon: Icons.account_balance_wallet_outlined,
                 label: '帳戶',
-                selected: activeTab == 3,
-                onTap: () => onSelectTab(3),
+                selected: activeTab == AppShell.accountsTabIndex,
+                onTap: () => onSelectTab(AppShell.accountsTabIndex),
               ),
             ],
           ),
@@ -293,24 +322,26 @@ class _NavItem extends StatelessWidget {
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          margin: const EdgeInsets.symmetric(horizontal: 1, vertical: 6),
           decoration: BoxDecoration(
             color: selected
                 ? colorScheme.primaryContainer.withValues(alpha: 0.6)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 20, color: fg),
+              Icon(icon, size: 19, color: fg),
               const SizedBox(height: 2),
               Text(
                 label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 10,
                   fontWeight: FontWeight.w700,
                   color: fg,
                 ),

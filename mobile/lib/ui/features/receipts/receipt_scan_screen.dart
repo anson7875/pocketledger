@@ -14,7 +14,9 @@ import '../../theme/bento_theme.dart';
 import '../../widgets/bento_shared.dart';
 
 class ReceiptScanScreen extends ConsumerStatefulWidget {
-  const ReceiptScanScreen({super.key});
+  const ReceiptScanScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   ConsumerState<ReceiptScanScreen> createState() => _ReceiptScanScreenState();
@@ -209,7 +211,22 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
       if (!mounted) {
         return;
       }
-      Navigator.of(context).pop();
+      if (widget.embedded) {
+        setState(() {
+          _preview = null;
+          _selectedItems = <int>{};
+          _amountController.clear();
+          _noteController.clear();
+          _pasteController.clear();
+          _showPasteInput = false;
+          _accountId = null;
+          _categoryId = null;
+          _occurredOn = DateTime.now();
+        });
+        ref.read(activeTabProvider.notifier).state = AppTabs.overview;
+      } else {
+        Navigator.of(context).pop();
+      }
       showAppSnackBar(
         context,
         '已從收據入帳 ${formatMoney(created.amount, currency: created.currency)}',
@@ -232,16 +249,14 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
     final accountsAsync = ref.watch(activeAccountsProvider);
     final categoriesAsync = ref.watch(activeCategoriesProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          '掃描收據',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
+    final body = ListView(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        widget.embedded ? 96 : 36,
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
-        children: [
+      children: [
           // Privacy-by-Design Banner
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -354,7 +369,20 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
               error: (err, _) => Text('載入帳戶失敗：$err'),
             ),
         ],
+      );
+
+    if (widget.embedded) {
+      return body;
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          '掃描收據',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
       ),
+      body: body,
     );
   }
 

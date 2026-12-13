@@ -12,7 +12,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 object OfflineOcrHelper {
-    private const val MAX_OCR_DIMENSION = 2000
+    private const val MAX_OCR_DIMENSION = 1600
 
     @Volatile
     private var cachedEngine: RapidOcrCore? = null
@@ -34,13 +34,13 @@ object OfflineOcrHelper {
         context: Context,
         bitmap: Bitmap,
         onSuccess: (List<HashMap<String, Any>>) -> Unit,
-        onError: (Exception) -> Unit,
+        onError: (Throwable) -> Unit,
     ) {
         try {
             val rgbImage = bitmapToRgbImage(bitmap)
             val boxes = getOrCreateEngine(context).recognizeAsChannelMaps(rgbImage)
             onSuccess(boxes)
-        } catch (exc: Exception) {
+        } catch (exc: Throwable) {
             onError(exc)
         }
     }
@@ -89,7 +89,10 @@ object OfflineOcrHelper {
         }
     }
 
-    fun decodeOrientedBitmap(bytes: ByteArray): Bitmap? {
+    fun decodeOrientedBitmap(
+        bytes: ByteArray,
+        fallbackRotationDegrees: Float = 0f,
+    ): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
@@ -113,7 +116,7 @@ object OfflineOcrHelper {
                 ExifInterface.TAG_ORIENTATION,
                 ExifInterface.ORIENTATION_NORMAL,
             )
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             ExifInterface.ORIENTATION_NORMAL
         }
 
@@ -121,9 +124,14 @@ object OfflineOcrHelper {
             ExifInterface.ORIENTATION_ROTATE_90 -> 90f
             ExifInterface.ORIENTATION_ROTATE_180 -> 180f
             ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-            else -> 0f
+            else -> fallbackRotationDegrees
         }
-        return rotateBitmapIfNeeded(decoded, rotationDegrees)
+        val rotated = rotateBitmapIfNeeded(decoded, rotationDegrees)
+        val scaled = downscaleIfNeeded(rotated)
+        if (scaled !== rotated && !rotated.isRecycled) {
+            rotated.recycle()
+        }
+        return scaled
     }
 
     fun rotateBitmapIfNeeded(source: Bitmap, rotationDegrees: Float): Bitmap {
@@ -178,7 +186,7 @@ object OfflineOcrHelper {
         return out
     }
 
-    private fun downscaleIfNeeded(bitmap: Bitmap): Bitmap {
+    internal fun downscaleIfNeeded(bitmap: Bitmap): Bitmap {
         val maxDim = max(bitmap.width, bitmap.height)
         if (maxDim <= MAX_OCR_DIMENSION) {
             return bitmap

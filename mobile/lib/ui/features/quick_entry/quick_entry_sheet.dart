@@ -16,7 +16,6 @@ import '../../../services/transactions_service.dart';
 import '../../theme/bento_theme.dart';
 import '../../theme/category_visuals.dart';
 import '../../widgets/bento_shared.dart';
-import '../receipts/receipt_scan_screen.dart';
 import '../settings/settings_screen.dart';
 
 Future<void> showQuickEntrySheet(
@@ -379,7 +378,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
 
     return FractionallySizedBox(
-      heightFactor: 0.94,
+      heightFactor: 0.96,
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         child: Material(
@@ -477,7 +476,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                     ),
             ),
           ),
-          if (!_isEditing) ...[
+          if (!_isEditing)
             IconButton(
               tooltip: _isShorthandMode ? '返回圖示記帳' : '文字快捷模式',
               constraints: const BoxConstraints.tightFor(width: 38, height: 38),
@@ -492,23 +491,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                     : Icons.keyboard_alt_outlined,
                 size: 20,
               ),
-            ),
-            IconButton(
-              tooltip: '掃描收據',
-              constraints: const BoxConstraints.tightFor(width: 38, height: 38),
-              padding: EdgeInsets.zero,
-              onPressed: () async {
-                final nav = Navigator.of(context);
-                nav.pop();
-                await nav.push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ReceiptScanScreen(),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.document_scanner_outlined, size: 20),
-            ),
-          ] else
+            )
+          else
             const SizedBox(width: 38),
         ],
       ),
@@ -566,13 +550,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       children: [
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Hero Amount & Optional Name Card
                 Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: colorScheme.surface,
                     borderRadius: BorderRadius.circular(20),
@@ -665,7 +649,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                         ),
                       ),
                       Divider(
-                        height: 18,
+                        height: 12,
                         color: BentoColors.cardBorderColor(brightness),
                       ),
                       TextField(
@@ -693,11 +677,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                           ),
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 12,
-                            vertical: 10,
+                            vertical: 8,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
                         runSpacing: 6,
@@ -760,7 +744,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                 ],
 
                 if (_txType != TransactionType.transfer) ...[
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -798,7 +782,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   if (matchingCategories.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 20),
@@ -819,7 +803,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                         crossAxisCount: 4,
                         mainAxisSpacing: 8,
                         crossAxisSpacing: 8,
-                        childAspectRatio: 0.82,
+                        childAspectRatio: 0.85,
                       ),
                       itemBuilder: (context, index) {
                         final cat = matchingCategories[index];
@@ -846,7 +830,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                               duration: const Duration(milliseconds: 140),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 4,
-                                vertical: 6,
+                                vertical: 5,
                               ),
                               decoration: BoxDecoration(
                                 color: isSelected
@@ -873,9 +857,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                                 children: [
                                   CategoryIconBadge(
                                     visual: visual,
-                                    size: 42,
-                                    iconSize: 21,
-                                    borderRadius: 13,
+                                    size: 40,
+                                    iconSize: 20,
+                                    borderRadius: 12,
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
@@ -1265,7 +1249,7 @@ class _NumericKeypadPanel extends StatelessWidget {
   final VoidCallback onEvaluate;
   final VoidCallback onSave;
 
-  static const double _rowHeight = 44;
+  static const double _rowHeight = 42;
   static const double _gap = 6;
 
   @override
@@ -1280,7 +1264,7 @@ class _NumericKeypadPanel extends StatelessWidget {
         : BentoColors.lightEmeraldSoft;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       decoration: BoxDecoration(
         color: colorScheme.surface,
         border: Border(

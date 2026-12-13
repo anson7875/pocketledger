@@ -10,7 +10,6 @@ import '../../../domain/money.dart';
 import '../../../providers/app_providers.dart';
 import '../../../services/fx_service.dart';
 import '../../theme/bento_theme.dart';
-import '../../widgets/bento_shared.dart';
 
 class FxCalculatorScreen extends ConsumerStatefulWidget {
   const FxCalculatorScreen({super.key});
@@ -161,83 +160,6 @@ class _FxCalculatorScreenState extends ConsumerState<FxCalculatorScreen> {
   void _selectSourceCurrency(String code) {
     setState(() => _fromCurrency = code);
     unawaited(_loadConversionsAndMeta());
-  }
-
-  Future<void> _showManualRateDialog(CurrencyConversionItem item) async {
-    final rateController = TextEditingController(
-      text: formatRateString(item.rate),
-    );
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('手動設定匯率 ($_fromCurrency → ${item.currency})'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '1 $_fromCurrency = ? ${item.currency}',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: rateController,
-              autofocus: true,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: '自訂匯率（最多 6 位小數）',
-                hintText: '例：7.780000',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('儲存匯率'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true) {
-      rateController.dispose();
-      return;
-    }
-
-    try {
-      final fxService = ref.read(fxServiceProvider);
-      final qRate = quantizeRate(rateController.text);
-      await fxService.upsertExchangeRate(
-        fromCurrency: _fromCurrency,
-        toCurrency: item.currency,
-        rate: qRate,
-        source: 'manual',
-      );
-      bumpLedgerRevision(ref);
-      await _loadConversionsAndMeta();
-      if (mounted) {
-        showAppSnackBar(
-          context,
-          '已更新手動匯率：1 $_fromCurrency = ${formatRateString(qRate)} ${item.currency}',
-        );
-      }
-    } on DomainError catch (exc) {
-      if (mounted) {
-        showAppSnackBar(context, exc.message, isError: true);
-      }
-    } on Object {
-      if (mounted) {
-        showAppSnackBar(context, '匯率必須為大於 0 的有效數值。', isError: true);
-      }
-    } finally {
-      rateController.dispose();
-    }
   }
 
   @override
@@ -541,7 +463,7 @@ class _FxCalculatorScreenState extends ConsumerState<FxCalculatorScreen> {
                           ),
                         ),
                         Text(
-                          '點貨幣切換基準 · 點筆手動改率',
+                          '點選貨幣切換基準',
                           style: TextStyle(
                             fontSize: 11,
                             color: colorScheme.onSurfaceVariant,
@@ -575,8 +497,6 @@ class _FxCalculatorScreenState extends ConsumerState<FxCalculatorScreen> {
                           item: _conversions[i],
                           onSelect: () =>
                               _selectSourceCurrency(_conversions[i].currency),
-                          onEditRate: () =>
-                              _showManualRateDialog(_conversions[i]),
                         ),
                       ],
                   ],
@@ -673,13 +593,11 @@ class _ConversionRow extends StatelessWidget {
     required this.fromCurrency,
     required this.item,
     required this.onSelect,
-    required this.onEditRate,
   });
 
   final String fromCurrency;
   final CurrencyConversionItem item;
   final VoidCallback onSelect;
-  final VoidCallback onEditRate;
 
   @override
   Widget build(BuildContext context) {
@@ -688,7 +606,6 @@ class _ConversionRow extends StatelessWidget {
 
     return InkWell(
       onTap: onSelect,
-      onLongPress: onEditRate,
       borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
@@ -754,13 +671,6 @@ class _ConversionRow extends StatelessWidget {
                 fontWeight: FontWeight.w800,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.edit_outlined, size: 16),
-              tooltip: '手動設定 ${item.currency} 匯率',
-              color: colorScheme.onSurfaceVariant,
-              visualDensity: VisualDensity.compact,
-              onPressed: onEditRate,
             ),
           ],
         ),

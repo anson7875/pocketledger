@@ -43,12 +43,13 @@ class RapidOcrCore(
 ) : AutoCloseable {
 
     companion object {
-        private const val MAX_SIDE_LEN = 2000
+        private const val MAX_SIDE_LEN = 1600
         private const val MIN_SIDE_LEN = 30
         private const val MIN_HEIGHT = 30
         private const val WIDTH_HEIGHT_RATIO = 8.0f
 
         private const val DET_LIMIT_SIDE_LEN = 736
+        private const val DET_MAX_SIDE_LEN = 1280
         private const val DET_THRESH = 0.3f
         private const val DET_BOX_THRESH = 0.5f
         private const val DET_UNCLIP_RATIO = 1.6f
@@ -304,11 +305,15 @@ class RapidOcrCore(
     private fun runTextDetector(img: RgbImage): List<List<OcrPoint>> {
         val oriH = img.height
         val oriW = img.width
+        val maxDim = max(oriH, oriW)
         val minDim = min(oriH, oriW)
-        val ratio = if (minDim < DET_LIMIT_SIDE_LEN) {
-            DET_LIMIT_SIDE_LEN.toFloat() / max(1, minDim).toFloat()
-        } else {
-            1.0f
+        var ratio = when {
+            maxDim > DET_MAX_SIDE_LEN -> DET_MAX_SIDE_LEN.toFloat() / max(1, maxDim).toFloat()
+            minDim < DET_LIMIT_SIDE_LEN -> DET_LIMIT_SIDE_LEN.toFloat() / max(1, minDim).toFloat()
+            else -> 1.0f
+        }
+        if (maxDim * ratio > DET_MAX_SIDE_LEN) {
+            ratio = DET_MAX_SIDE_LEN.toFloat() / max(1, maxDim).toFloat()
         }
         val resizeH = max(32, ((oriH * ratio) / 32.0f).roundToInt() * 32)
         val resizeW = max(32, ((oriW * ratio) / 32.0f).roundToInt() * 32)

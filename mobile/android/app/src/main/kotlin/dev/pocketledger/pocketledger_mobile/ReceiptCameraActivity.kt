@@ -3,6 +3,7 @@ package dev.pocketledger.pocketledger_mobile
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.ImageFormat
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
@@ -144,7 +145,7 @@ class ReceiptCameraActivity : ComponentActivity() {
                         surfaceProvider = previewView.surfaceProvider
                     }
                     val capture = ImageCapture.Builder()
-                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                         .build()
                     imageCapture = capture
                     provider.unbindAll()
@@ -203,12 +204,29 @@ class ReceiptCameraActivity : ComponentActivity() {
                     var rawBitmap: android.graphics.Bitmap? = null
                     var oriented: android.graphics.Bitmap? = null
                     try {
-                        rawBitmap = image.toBitmap()
                         val rotation = image.imageInfo.rotationDegrees.toFloat()
-                        val targetBitmap = OfflineOcrHelper.rotateBitmapIfNeeded(
-                            rawBitmap,
-                            rotation,
-                        )
+                        val targetBitmap: android.graphics.Bitmap = if (
+                            image.format == ImageFormat.JPEG && image.planes.isNotEmpty()
+                        ) {
+                            val buffer = image.planes[0].buffer
+                            val bytes = ByteArray(buffer.remaining())
+                            buffer.get(bytes)
+                            OfflineOcrHelper.decodeOrientedBitmap(
+                                bytes,
+                                fallbackRotationDegrees = rotation,
+                            ) ?: throw IllegalStateException("無法解碼拍攝的收據影像。")
+                        } else {
+                            rawBitmap = image.toBitmap()
+                            val downscaled = OfflineOcrHelper.downscaleIfNeeded(rawBitmap)
+                            val rotated = OfflineOcrHelper.rotateBitmapIfNeeded(
+                                downscaled,
+                                rotation,
+                            )
+                            if (downscaled !== rawBitmap && downscaled !== rotated && !downscaled.isRecycled) {
+                                downscaled.recycle()
+                            }
+                            rotated
+                        }
                         oriented = targetBitmap
                         OfflineOcrHelper.recognizeBitmap(
                             applicationContext,
@@ -234,7 +252,7 @@ class ReceiptCameraActivity : ComponentActivity() {
                                 }
                             },
                         )
-                    } catch (exc: Exception) {
+                    } catch (exc: Throwable) {
                         runOnUiThread {
                             finishWithError("OCR_FAILED", exc.message ?: "影像記憶體處理失敗。")
                         }
