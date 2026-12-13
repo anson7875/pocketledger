@@ -24,22 +24,67 @@ PocketLedger includes an offline-capable Flutter Android application (Android AP
   <img src="docs/images/mobile-quick-entry.png" alt="PocketLedger Mobile — Icon-First Quick Entry" width="300" />
 </p>
 
-- **Icon-First Quick Entry (`+`)**: Tap a Phosphor Duotone category icon tile (with Light/Dark pastel Tailwind palettes), optionally enter an item name, calculate directly with the integrated `Decimal` `+`/`-` numeric keypad, and save in 2–3 taps — with a top-right corner toggle for single-line text shorthand (`晚餐 240 #餐飲`) and one-tap receipt scanning.
+- **Icon-First Quick Entry (`+`) & Symmetrical Bottom Bar**: The bottom bar places watch/read views on the left (`總覽` / `交易` / `分析`), the centered `+` Quick Entry button in the middle, and action tabs on the right (`收據` / `分帳` / `帳戶`). Inside Quick Entry, tap a Phosphor Duotone category icon tile (with Light/Dark pastel Tailwind palettes), optionally enter an item name, calculate directly with the integrated `Decimal` `+`/`-` numeric keypad, and save in 2–3 taps — with a top-right toggle for single-line text shorthand (`晚餐 240 #餐飲`), while receipt scanning has its own dedicated `收據` bottom tab.
 - **On-Device Offline Receipt OCR (`PP-OCRv4`)**: Runs Traditional Chinese & English OCR strictly in memory via ONNX Runtime without persisting raw receipt images or sending financial data to third-party clouds, complete with section-divider total detection and PII masking.
 - **Standalone Drift SQLite & v1 JSON Interoperability**: Local 12-table encrypted-free Drift database supporting Expense/Income/Transfer bookkeeping, Monthly Budget alerts, Recurring rules, Analytics/CSV export, and full bidirectional v1 JSON Backup/Restore with the Python PWA.
 - **Multi-Currency Accounts & FX Calculator**: Track 11 ISO currencies with 6-decimal `Decimal` FX snapshots (`Coinbase` / `Open ER-API` / offline cache fallback) and a real-time multi-currency converter (`匯率計算機`).
 - **Zero-Knowledge E2EE Read-Only Split Links (`分帳`)**: Share split groups with friends via QR code, `pocketledger://share` deep links, or a zero-CDN web viewer backed by Cloudflare Workers + D1 (`share_worker/`). Data is AES-256-GCM encrypted on-device before upload while the decryption key stays strictly in the URL `#k=` fragment (see [ADR-0007](docs/adr/0007-e2ee-read-only-shared-split-links.md) and [share_worker/README.md](share_worker/README.md)).
 - **Release Polish**: Demo data loader is automatically hidden in Release builds (`kReleaseMode`), and split-per-ABI builds keep APK size lean with tree-shaken icon fonts.
 
+### Android Installation (`Android 7.0+` / `minSdk 24`)
+
+#### Option 1: Download Pre-built APK from GitHub Actions (No Flutter Required)
+
+1. Open [Mobile CI workflow runs](https://github.com/anson7875/pocketledger/actions/workflows/mobile-ci.yml) (sign in to GitHub to download workflow artifacts) and select the latest green run on `main`.
+2. Scroll down to **Artifacts** and download **`pocketledger-android-release-apk`**.
+3. Unzip the archive to get `app-release.apk`, then transfer it to your Android phone (USB cable, Quick Share, or cloud drive).
+4. Tap `app-release.apk` on your phone to install it. When Android prompts for security permission, enable **Install unknown apps** (`允許安裝未知來源應用程式`) for your file manager/browser.
+
+#### Option 2: Build & Install from Source (Developers)
+
+Prerequisites: **Flutter SDK (stable)**, **JDK 17**, and **Android SDK** (Android Studio or Android command-line tools).
+
+1. Build the release APKs:
+
+   ```bash
+   cd mobile
+   flutter pub get
+   flutter build apk --release --split-per-abi
+   ```
+
+   This outputs ABI-specific APKs under `mobile/build/app/outputs/flutter-apk/`:
+   - `app-arm64-v8a-release.apk` — **most modern 64-bit Android phones** (recommended, smallest download)
+   - `app-armeabi-v7a-release.apk` — older 32-bit Android devices
+   - `app-x86_64-release.apk` — x86_64 Android emulators
+
+   *(Or run `flutter build apk --release` to produce a single universal `app-release.apk`.)*
+
+2. Install onto a real Android phone (choose any method):
+   - **USB File Transfer (MTP)**: Copy `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` to your phone and tap it to install.
+   - **ADB (`adb install`)**: Enable **USB Debugging** in Developer Options, connect via USB, and run:
+     ```bash
+     adb install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+     ```
+   - **Direct run on connected device / emulator**:
+     ```bash
+     flutter run --release
+     ```
+
+#### Important Notes
+
+- **Switching APK Sources & Backup**: GitHub Actions builds and local builds currently sign with different per-machine debug keys. Before switching from a CI APK to a local APK (or vice versa), export a v1 JSON backup inside the app (**帳戶 → 本地備份與還原**), uninstall the existing app, install the new APK, and restore your JSON backup.
+- **Windows Non-ASCII Path Issue**: Android NDK / Gradle / Dart toolchain steps can fail when the repo path contains non-ASCII characters (for example OneDrive `文件`). Clone into a pure ASCII path such as `C:\dev\pocketledger` (or map one temporarily with `subst`) before running `flutter build apk`.
+
+#### Developer Checks
+
 ```bash
 cd mobile
 flutter pub get
 flutter analyze
 flutter test
-flutter build apk --release --split-per-abi
 ```
 
-See [docs/mobile-roadmap.md](docs/mobile-roadmap.md) for the milestone architecture (`M0`–`M5`).
+See [mobile/README.md](mobile/README.md) for the standalone mobile guide and [docs/mobile-roadmap.md](docs/mobile-roadmap.md) for the milestone architecture (`M0`–`M5`).
 
 ## Phase 1 Features (Implemented)
 
@@ -261,4 +306,4 @@ uv run pytest -v
 
 ## Roadmap Status
 
-Phases 1, 2, and 3 of the Python PWA are complete on `main`. The standalone Flutter Mobile App (`mobile/`, Milestones `M0`–`M5` + Icon-First Quick Entry) and E2EE Cloudflare Worker share backend (`share_worker/`) are active on `feat/mobile-app`. Future enhancements and ideas are tracked in GitHub Issues (`anson7875/pocketledger`).
+Phases 1, 2, and 3 of the Python PWA, the standalone Flutter Mobile App (`mobile/`, Milestones `M0`–`M5` + Icon-First Quick Entry), and the E2EE Cloudflare Worker share backend (`share_worker/`) are all integrated on `main`. Future enhancements and ideas are tracked in GitHub Issues (`anson7875/pocketledger`).

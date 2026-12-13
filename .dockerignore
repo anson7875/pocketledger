@@ -16,3 +16,8 @@ frontend
 package.json
 package-lock.json
 tailwind.config.js
+mobile
+share_worker
+shared
+docs
+.stitch
