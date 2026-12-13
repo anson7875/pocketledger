@@ -15,8 +15,17 @@ env/
 
 # Local databases and runtime data
 *.db
+*.db-wal
+*.db-shm
+*.db-journal
 *.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
 *.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
 /data/
 
 # Frontend build dependencies
@@ -61,3 +70,32 @@ mobile/ios/Runner/GeneratedPluginRegistrant.*
 *.aab
 *.ipa
 .wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Signing keys, certificates, credentials & mobile service configs
+**/key.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.p8
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+secrets.json
+secrets.yaml
+dart_defines*.json
+*.local.json
+
+# Personal exported financial backups / CSVs & local test receipts
+pocketledger-backup*.json
+pocketledger_backup*.json
+pocketledger-export*.json
+pocketledger-export*.csv
+pocketledger-annual*.csv
+local_receipts/
+*.heic
