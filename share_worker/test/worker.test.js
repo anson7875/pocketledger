@@ -257,4 +257,161 @@ describe("PocketLedger share_worker", () => {
       amount: "88.50",
     });
   });
+
+  it("supports multi-currency snapshots with zero-CDN viewer and BigInt settlements parity", async () => {
+    const db = createMockD1();
+    const env = { DB: db };
+
+    const tokyoSnapshot = {
+      snapshot_version: 1,
+      group_name: "東京之旅",
+      currency: "HKD",
+      members: [
+        { id: 1, name: "我", is_host: true },
+        { id: 2, name: "阿明", is_host: false },
+        { id: 3, name: "嘉欣", is_host: false },
+      ],
+      expenses: [
+        {
+          sync_uuid: "uuid-flight",
+          payer_member_id: 1,
+          description: "東京機票",
+          total_amount: "3000.00",
+          currency: "HKD",
+          fx_rate: "1.000000",
+          group_amount: "3000.00",
+          original_total_amount: "3000.00",
+          split_mode: "equal",
+          rounding_mode: "integer",
+          occurred_on: "2026-12-10",
+          splits: [
+            { member_id: 1, share_amount: "1000.00" },
+            { member_id: 2, share_amount: "1000.00" },
+            { member_id: 3, share_amount: "1000.00" },
+          ],
+        },
+        {
+          sync_uuid: "uuid-dinner",
+          payer_member_id: 2,
+          description: "銀座燒肉",
+          total_amount: "624.00",
+          currency: "JPY",
+          fx_rate: "0.052000",
+          group_amount: "624.00",
+          original_total_amount: "12000.00",
+          split_mode: "exact",
+          rounding_mode: "integer",
+          occurred_on: "2026-12-10",
+          splits: [
+            { member_id: 1, share_amount: "260.00", original_share_amount: "5000.00" },
+            { member_id: 2, share_amount: "208.00", original_share_amount: "4000.00" },
+            { member_id: 3, share_amount: "156.00", original_share_amount: "3000.00" },
+          ],
+        },
+        {
+          sync_uuid: "uuid-esim",
+          payer_member_id: 3,
+          description: "日本 eSIM 卡",
+          total_amount: "315.00",
+          currency: "USD",
+          fx_rate: "7.875000",
+          group_amount: "315.00",
+          original_total_amount: "40.00",
+          split_mode: "equal",
+          rounding_mode: "integer",
+          occurred_on: "2026-12-10",
+          splits: [
+            { member_id: 1, share_amount: "105.00", original_share_amount: "13.34" },
+            { member_id: 2, share_amount: "105.00", original_share_amount: "13.33" },
+            { member_id: 3, share_amount: "105.00", original_share_amount: "13.33" },
+          ],
+        },
+      ],
+      settlements: [],
+    };
+
+    const encrypted = await encryptSnapshot(tokyoSnapshot);
+    const createResp = await worker.fetch(
+      new Request("https://share.test/api/shares", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ciphertext: encrypted.ciphertext, iv: encrypted.iv }),
+      }),
+      env,
+    );
+    expect(createResp.status).toBe(201);
+    const created = await createResp.json();
+
+    // Zero-knowledge D1 storage
+    const stored = db.rows.get(created.share_id);
+    expect(JSON.stringify(stored)).not.toContain("銀座燒肉");
+    expect(JSON.stringify(stored)).not.toContain("12000.00");
+
+    // Viewer HTML stays Zero-CDN and includes multi-currency rendering helpers
+    const viewerResp = await worker.fetch(new Request(`https://share.test/s/${created.share_id}`), env);
+    expect(viewerResp.status).toBe(200);
+    const html = await viewerResp.text();
+    expect(html).not.toMatch(/(?:src|href)=["']https?:\/\//i);
+    expect(html).toContain("fx-badge");
+    expect(html).toContain("getExpenseGroupCents");
+    expect(html).toContain("original_total_amount");
+    expect(html).toContain("original_share_amount");
+
+    // Execute the pure functions embedded in the viewer script on both multi-currency & legacy payloads
+    const scriptStart = html.indexOf("function escapeHtml(");
+    const scriptEnd = html.indexOf("function renderSnapshot()");
+    expect(scriptStart).toBeGreaterThan(0);
+    expect(scriptEnd).toBeGreaterThan(scriptStart);
+    const fnCode = html.slice(scriptStart, scriptEnd);
+    const evalViewer = new Function(
+      `${fnCode}; return { computeSettlements, buildSummaryText, getExpenseGroupCents, formatCents };`,
+    );
+    const helpers = evalViewer();
+
+    const computed = helpers.computeSettlements(tokyoSnapshot);
+    expect(computed.totalSpent).toBe(393900n);
+    expect(computed.balances.get(1)).toBe(163500n);
+    expect(computed.balances.get(2)).toBe(-68900n);
+    expect(computed.balances.get(3)).toBe(-94600n);
+    expect(computed.transfers).toEqual([
+      { fromId: 3, fromName: "嘉欣", toId: 1, toName: "我", amount: 94600n },
+      { fromId: 2, fromName: "阿明", toId: 1, toName: "我", amount: 68900n },
+    ]);
+    const summary = helpers.buildSummaryText(tokyoSnapshot, computed);
+    expect(summary).toContain("HK$ 3,939.00");
+    expect(summary).toContain("嘉欣 → 我：HK$ 946.00");
+
+    // Legacy single-currency snapshot compatibility
+    const legacySnapshot = {
+      snapshot_version: 1,
+      group_name: "舊版群組",
+      currency: "HKD",
+      members: [
+        { id: 1, name: "Anson", is_host: true },
+        { id: 2, name: "小明", is_host: false },
+      ],
+      expenses: [
+        {
+          sync_uuid: "legacy-1",
+          payer_member_id: 1,
+          description: "午餐",
+          total_amount: "100.00",
+          currency: "HKD",
+          split_mode: "equal",
+          rounding_mode: "integer",
+          occurred_on: "2026-12-01",
+          splits: [
+            { member_id: 1, share_amount: "50.00" },
+            { member_id: 2, share_amount: "50.00" },
+          ],
+        },
+      ],
+      settlements: [],
+    };
+    const legacyComputed = helpers.computeSettlements(legacySnapshot);
+    expect(legacyComputed.totalSpent).toBe(10000n);
+    expect(legacyComputed.transfers).toEqual([
+      { fromId: 2, fromName: "小明", toId: 1, toName: "Anson", amount: 5000n },
+    ]);
+  });
 });

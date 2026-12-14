@@ -1314,4 +1314,81 @@ void main() {
     expect(container.read(screenshotProtectionProvider), isTrue);
     expect(fakeSecurity.lastFlagSecure, isTrue);
   });
+
+  testWidgets(
+      'GroupDetailScreen creates foreign-currency expense with live FX preview and remembers currency',
+      (WidgetTester tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        fxFetcherProvider.overrideWithValue(_TestFxFetcher()),
+        offlineOcrScannerProvider.overrideWithValue(_FakeOfflineOcrScanner()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await bootstrapPocketLedger(container);
+    await container.read(fxServiceProvider).upsertExchangeRate(
+          fromCurrency: 'JPY',
+          toCurrency: 'HKD',
+          rate: Decimal.parse('0.052000'),
+          source: 'manual',
+        );
+    await container.read(groupsServiceProvider).createGroup(
+          name: '京都自由行',
+          memberNames: ['阿明'],
+          currency: 'HKD',
+        );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const PocketLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Navigate to 分帳 tab and open group detail
+    await tester.tap(find.text('分帳'));
+    await tester.pumpAndSettle();
+    expect(find.text('京都自由行'), findsOneWidget);
+    await tester.tap(find.text('京都自由行'));
+    await tester.pumpAndSettle();
+
+    // Open Add Group Expense sheet
+    await tester.tap(find.text('新增分帳'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, '消費說明'),
+      '嵐山湯豆腐',
+    );
+    await tester.tap(find.byKey(const ValueKey('exp_cur_HKD')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('JPY').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, '總金額 (JPY)'),
+      '10000',
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('預估換算：JPY 10,000.00 ≈ HK\$ 520.00'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('儲存群組消費'));
+    await tester.tap(find.text('儲存群組消費'));
+    await tester.pumpAndSettle();
+
+    // Expense row shows foreign badge + original JPY + converted HKD
+    expect(find.text('JPY → HKD'), findsOneWidget);
+    expect(find.text('JPY 10,000.00'), findsOneWidget);
+    expect(find.text('≈ HK\$ 520.00'), findsOneWidget);
+
+    // Reopen Add Group Expense sheet -> last used currency JPY is pre-selected
+    await tester.tap(find.text('新增分帳'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('exp_cur_JPY')), findsOneWidget);
+  });
 }

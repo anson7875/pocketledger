@@ -7,6 +7,7 @@ import '../../../data/db/converters.dart';
 import '../../../data/db/database.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/errors.dart';
+import '../../../domain/fx.dart';
 import '../../../domain/money.dart';
 import '../../../domain/settlements.dart';
 import '../../../domain/splitting.dart';
@@ -405,7 +406,7 @@ class _SettlementPlanCard extends ConsumerWidget {
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                   ),
                   Text(
-                    '總計 ${formatMoney(overview.totalSpent, currency: overview.currency)}',
+                    '結算幣別 ${overview.currency} · 總計 ${formatMoney(overview.totalSpent, currency: overview.currency)}',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -733,43 +734,106 @@ class _ExpensesListCard extends ConsumerWidget {
               )
             else
               for (final exp in detail.expenses)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    exp.description,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
+                () {
+                  final isForeign = exp.currency != detail.currency;
+                  final splitDetails = isForeign
+                      ? exp.splits
+                          .map((s) {
+                            final basePart =
+                                '${s.memberName} ${formatMoney(s.shareAmount, currency: detail.currency)}';
+                            if (s.originalShareAmount != null) {
+                              return '$basePart (${formatMoney(s.originalShareAmount!, currency: exp.currency)})';
+                            }
+                            return basePart;
+                          })
+                          .join(' · ')
+                      : null;
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            exp.description,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (isForeign) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '${exp.currency} → ${detail.currency}',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: colorScheme.onPrimaryContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ),
-                  subtitle: Text(
-                    '${IsoDateTextConverter.formatIsoDate(exp.occurredOn)} · ${exp.payerName} 先付 · ${exp.splitMode.labelZh}'
-                    '${exp.syncedTransactionId != null ? ' · 已同步個人帳本' : ''}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  trailing: Text(
-                    formatMoney(exp.totalAmount, currency: exp.currency),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  onTap: () async {
-                    await showModalBottomSheet<void>(
-                      context: context,
-                      isScrollControlled: true,
-                      useSafeArea: true,
-                      builder: (_) => _GroupExpenseSheet(
-                        detail: detail,
-                        existingExpense: exp,
+                    subtitle: Text(
+                      '${IsoDateTextConverter.formatIsoDate(exp.occurredOn)} · ${exp.payerName} 先付 · ${exp.splitMode.labelZh}'
+                      '${isForeign ? ' · @ ${formatRateString(exp.fxRate)}' : ''}'
+                      '${exp.syncedTransactionId != null ? ' · 已同步個人帳本' : ''}'
+                      '${splitDetails != null ? '\n$splitDetails' : ''}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant,
                       ),
-                    );
-                  },
-                ),
+                    ),
+                    trailing: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          formatMoney(exp.totalAmount, currency: exp.currency),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        if (isForeign)
+                          Text(
+                            '≈ ${formatMoney(exp.groupAmount, currency: detail.currency)}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.primary,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                    onTap: () async {
+                      await showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        useSafeArea: true,
+                        builder: (_) => _GroupExpenseSheet(
+                          detail: detail,
+                          existingExpense: exp,
+                        ),
+                      );
+                    },
+                  );
+                }(),
           ],
         ),
       ),
@@ -861,9 +925,14 @@ class _GroupExpenseSheet extends ConsumerStatefulWidget {
 class _GroupExpenseSheetState extends ConsumerState<_GroupExpenseSheet> {
   final TextEditingController _descController = TextEditingController();
   final TextEditingController _amountController = TextEditingController();
+  final TextEditingController _overrideGroupAmountController =
+      TextEditingController();
+  final TextEditingController _overrideFxRateController =
+      TextEditingController();
   final Map<int, TextEditingController> _memberValueControllers = {};
 
   late int _payerMemberId;
+  late String _currency;
   late SplitMode _splitMode;
   late RoundingMode _roundingMode;
   late DateTime _occurredOn;
@@ -871,6 +940,8 @@ class _GroupExpenseSheetState extends ConsumerState<_GroupExpenseSheet> {
   late bool _syncPersonalShare;
   int? _personalAccountId;
   int? _personalCategoryId;
+  Decimal? _autoResolvedRate;
+  bool _showFxOverride = false;
   bool _saving = false;
 
   @override
@@ -882,6 +953,7 @@ class _GroupExpenseSheetState extends ConsumerState<_GroupExpenseSheet> {
       _descController.text = existing.description;
       _amountController.text = formatMoneyString(existing.totalAmount);
       _payerMemberId = existing.payerMemberId;
+      _currency = existing.currency;
       _splitMode = existing.splitMode;
       _roundingMode = existing.roundingMode;
       _occurredOn = existing.occurredOn;
@@ -889,12 +961,19 @@ class _GroupExpenseSheetState extends ConsumerState<_GroupExpenseSheet> {
       _syncPersonalShare = existing.syncedTransactionId != null;
       _personalAccountId = existing.syncedAccountId;
       _personalCategoryId = existing.syncedCategoryId;
+      if (existing.currency != widget.detail.currency) {
+        _autoResolvedRate = existing.fxRate;
+      }
       for (final m in members) {
         final match = existing.splits
             .where((s) => s.memberId == m.id)
             .firstOrNull;
         final initialVal = existing.splitMode == SplitMode.exact
-            ? (match != null ? formatMoneyString(match.shareAmount) : '')
+            ? (match != null
+                ? formatMoneyString(
+                    match.originalShareAmount ?? match.shareAmount,
+                  )
+                : '')
             : (existing.splitMode == SplitMode.shares
                 ? (match?.shareWeight != null
                     ? formatMoneyString(match!.shareWeight!)
@@ -905,6 +984,9 @@ class _GroupExpenseSheetState extends ConsumerState<_GroupExpenseSheet> {
       }
     } else {
       _payerMemberId = members.first.id;
+      _currency = widget.detail.expenses.isNotEmpty
+          ? widget.detail.expenses.first.currency
+          : widget.detail.currency;
       _splitMode = SplitMode.equal;
       _roundingMode = RoundingMode.integer;
       final now = DateTime.now();
@@ -915,16 +997,188 @@ class _GroupExpenseSheetState extends ConsumerState<_GroupExpenseSheet> {
         _memberValueControllers[m.id] = TextEditingController(text: '1');
       }
     }
+
+    if (_currency != widget.detail.currency) {
+      Future.microtask(_loadAutoRate);
+    }
+  }
+
+  Future<void> _loadAutoRate() async {
+    final cur = _currency;
+    if (cur == widget.detail.currency) {
+      if (mounted) {
+        setState(() => _autoResolvedRate = oneRate);
+      }
+      return;
+    }
+    try {
+      final rate = await ref.read(fxServiceProvider).resolveRate(
+            fromCurrency: cur,
+            toCurrency: widget.detail.currency,
+            asOfDate: _occurredOn,
+          );
+      if (mounted && _currency == cur) {
+        setState(() => _autoResolvedRate = rate);
+      }
+    } on DomainError {
+      if (mounted && _currency == cur) {
+        setState(() => _autoResolvedRate = null);
+      }
+    }
   }
 
   @override
   void dispose() {
     _descController.dispose();
     _amountController.dispose();
+    _overrideGroupAmountController.dispose();
+    _overrideFxRateController.dispose();
     for (final ctrl in _memberValueControllers.values) {
       ctrl.dispose();
     }
     super.dispose();
+  }
+
+  Decimal? _tryParsePositiveMoney(String raw) {
+    final cleaned = raw.trim().replaceAll(',', '');
+    if (cleaned.isEmpty) {
+      return null;
+    }
+    try {
+      final parsed = quantizeMoney(cleaned);
+      return parsed > zeroMoney ? parsed : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  Decimal? _tryParsePositiveRate(String raw) {
+    final cleaned = raw.trim().replaceAll(',', '');
+    if (cleaned.isEmpty) {
+      return null;
+    }
+    try {
+      return quantizeRate(cleaned);
+    } on Object {
+      return null;
+    }
+  }
+
+  Widget _buildFxPreviewBanner(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final existing = widget.existingExpense;
+    final parsedAmt = _tryParsePositiveMoney(_amountController.text);
+    final overrideGrp =
+        _tryParsePositiveMoney(_overrideGroupAmountController.text);
+    final overrideRate = _tryParsePositiveRate(_overrideFxRateController.text);
+    final Decimal? activeRate = overrideRate ??
+        ((existing != null && existing.currency == _currency)
+            ? existing.fxRate
+            : _autoResolvedRate);
+
+    final String message;
+    if (parsedAmt != null && overrideGrp != null) {
+      message =
+          '實付換算：${formatMoney(parsedAmt, currency: _currency)} → ${formatMoney(overrideGrp, currency: widget.detail.currency)}（銀行實付覆寫）';
+    } else if (parsedAmt != null && activeRate != null) {
+      final preview = convertAmount(parsedAmt, activeRate);
+      message =
+          '預估換算：${formatMoney(parsedAmt, currency: _currency)} ≈ ${formatMoney(preview, currency: widget.detail.currency)}（1 $_currency = ${formatRateString(activeRate)} ${widget.detail.currency}）';
+    } else if (activeRate != null) {
+      message =
+          '參考匯率：1 $_currency = ${formatRateString(activeRate)} ${widget.detail.currency}';
+    } else {
+      message = '找不到 $_currency 匯率快照，請手動填寫實付金額或匯率';
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colorScheme.primaryContainer.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.currency_exchange_rounded,
+                size: 16,
+                color: colorScheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  message,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: colorScheme.onSurface,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          InkWell(
+            onTap: () => setState(() => _showFxOverride = !_showFxOverride),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text(
+                _showFxOverride ? '收合匯率／實付調整' : '手動調整實際入帳金額 / 匯率',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: colorScheme.primary,
+                ),
+              ),
+            ),
+          ),
+          if (_showFxOverride) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _overrideGroupAmountController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      labelText: '實付 ${widget.detail.currency} 金額（優先）',
+                      hintText: existing != null
+                          ? '目前 ${formatMoneyString(existing.groupAmount)}'
+                          : '銀行實際扣款',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _overrideFxRateController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      labelText: '自訂匯率',
+                      hintText: activeRate != null
+                          ? formatRateString(activeRate)
+                          : '0.052000',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Future<void> _submit(
@@ -975,6 +1229,29 @@ class _GroupExpenseSheetState extends ConsumerState<_GroupExpenseSheet> {
     final effCatId = _personalCategoryId ??
         (expenseCats.isNotEmpty ? expenseCats.first.id : null);
 
+    Decimal? parsedGroupAmount;
+    Decimal? parsedFxRate;
+    if (_currency != widget.detail.currency) {
+      final rawGrp = _overrideGroupAmountController.text.trim();
+      if (rawGrp.isNotEmpty) {
+        final val = _tryParsePositiveMoney(rawGrp);
+        if (val == null) {
+          showAppSnackBar(context, '實付群組金額必須為大於 0 的有效數值。', isError: true);
+          return;
+        }
+        parsedGroupAmount = val;
+      }
+      final rawRate = _overrideFxRateController.text.trim();
+      if (rawRate.isNotEmpty) {
+        final val = _tryParsePositiveRate(rawRate);
+        if (val == null) {
+          showAppSnackBar(context, '自訂匯率必須為大於 0 的有效數值。', isError: true);
+          return;
+        }
+        parsedFxRate = val;
+      }
+    }
+
     setState(() => _saving = true);
     try {
       final baseCurrency = ref.read(defaultCurrencyProvider);
@@ -985,6 +1262,9 @@ class _GroupExpenseSheetState extends ConsumerState<_GroupExpenseSheet> {
           payerMemberId: _payerMemberId,
           description: _descController.text,
           totalAmount: totalAmount,
+          currency: _currency,
+          fxRate: parsedFxRate,
+          groupAmount: parsedGroupAmount,
           splitMode: _splitMode,
           roundingMode: _roundingMode,
           splits: splits,
@@ -1001,6 +1281,9 @@ class _GroupExpenseSheetState extends ConsumerState<_GroupExpenseSheet> {
           payerMemberId: _payerMemberId,
           description: _descController.text,
           totalAmount: totalAmount,
+          currency: _currency,
+          fxRate: parsedFxRate,
+          groupAmount: parsedGroupAmount,
           splitMode: _splitMode,
           roundingMode: _roundingMode,
           splits: splits,
@@ -1109,41 +1392,86 @@ class _GroupExpenseSheetState extends ConsumerState<_GroupExpenseSheet> {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _amountController,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: InputDecoration(
-                            labelText: '總金額 (${widget.detail.currency})',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: DropdownButtonFormField<int>(
-                          key: ValueKey('exp_payer_$_payerMemberId'),
-                          initialValue: _payerMemberId,
+                      SizedBox(
+                        width: 112,
+                        child: DropdownButtonFormField<String>(
+                          key: ValueKey('exp_cur_$_currency'),
+                          initialValue: supportedCurrencyCodes.contains(_currency)
+                              ? _currency
+                              : widget.detail.currency,
                           isExpanded: true,
-                          decoration: const InputDecoration(labelText: '誰先付款'),
+                          decoration: const InputDecoration(labelText: '消費幣別'),
                           items: [
-                            for (final m in widget.detail.members)
+                            for (final (code, _) in supportedCurrencies)
                               DropdownMenuItem(
-                                value: m.id,
+                                value: code,
                                 child: Text(
-                                  m.name,
+                                  code,
                                   overflow: TextOverflow.ellipsis,
                                   maxLines: 1,
                                 ),
                               ),
                           ],
                           onChanged: (v) {
-                            if (v != null) setState(() => _payerMemberId = v);
+                            if (v == null || v == _currency) {
+                              return;
+                            }
+                            setState(() {
+                              _currency = v;
+                              if (_currency == widget.detail.currency) {
+                                _overrideGroupAmountController.clear();
+                                _overrideFxRateController.clear();
+                                _showFxOverride = false;
+                                _autoResolvedRate = oneRate;
+                              } else {
+                                _autoResolvedRate = null;
+                              }
+                            });
+                            if (_currency != widget.detail.currency) {
+                              _loadAutoRate();
+                            }
                           },
                         ),
                       ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _amountController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            labelText: '總金額 ($_currency)',
+                          ),
+                        ),
+                      ),
                     ],
+                  ),
+                  if (_currency != widget.detail.currency) ...[
+                    const SizedBox(height: 10),
+                    _buildFxPreviewBanner(context),
+                  ],
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    key: ValueKey('exp_payer_$_payerMemberId'),
+                    initialValue: _payerMemberId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: '誰先付款'),
+                    items: [
+                      for (final m in widget.detail.members)
+                        DropdownMenuItem(
+                          value: m.id,
+                          child: Text(
+                            m.name,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _payerMemberId = v);
+                    },
                   ),
                   const SizedBox(height: 12),
                   SegmentedButton<SplitMode>(
@@ -1245,6 +1573,9 @@ class _GroupExpenseSheetState extends ConsumerState<_GroupExpenseSheet> {
                       );
                       if (picked != null && mounted) {
                         setState(() => _occurredOn = picked);
+                        if (_currency != widget.detail.currency) {
+                          await _loadAutoRate();
+                        }
                       }
                     },
                     icon: const Icon(Icons.calendar_today_outlined, size: 16),

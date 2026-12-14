@@ -177,6 +177,28 @@ export function renderShareViewerHtml(shareId) {
       font-weight: 800;
       white-space: nowrap;
     }
+    .amt-col {
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .amt-sub {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--emerald);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .fx-badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      vertical-align: middle;
+    }
     .pos { color: var(--income); }
     .neg { color: var(--expense); }
     .outline-btn {
@@ -275,6 +297,10 @@ export function renderShareViewerHtml(shareId) {
       return (neg ? "-" : "") + prefix + withCommas + "." + frac;
     }
 
+    function getExpenseGroupCents(exp) {
+      return parseCents(exp.group_amount != null ? exp.group_amount : exp.total_amount);
+    }
+
     function computeSettlements(snapshot) {
       const balances = new Map();
       const names = new Map();
@@ -284,7 +310,7 @@ export function renderShareViewerHtml(shareId) {
       }
       let totalSpent = 0n;
       for (const exp of snapshot.expenses || []) {
-        const total = parseCents(exp.total_amount);
+        const total = getExpenseGroupCents(exp);
         totalSpent += total;
         balances.set(exp.payer_member_id, (balances.get(exp.payer_member_id) ?? 0n) + total);
         for (const sp of exp.splits || []) {
@@ -398,15 +424,33 @@ export function renderShareViewerHtml(shareId) {
         ? '<div class="muted">尚無群組消費紀錄。</div>'
         : (snap.expenses || []).map((exp) => {
             const payerName = computed.names.get(exp.payer_member_id) || "成員";
-            const shares = (exp.splits || []).map((sp) =>
-              escapeHtml(computed.names.get(sp.member_id) || "成員") + " " + formatCents(parseCents(sp.share_amount), exp.currency || snap.currency)
-            ).join(" · ");
+            const expCurrency = exp.currency || snap.currency;
+            const isForeign = expCurrency !== snap.currency;
+            const groupCents = getExpenseGroupCents(exp);
+            const origCents = parseCents(
+              exp.original_total_amount != null ? exp.original_total_amount : exp.total_amount
+            );
+            const shares = (exp.splits || []).map((sp) => {
+              const memberLabel = escapeHtml(computed.names.get(sp.member_id) || "成員");
+              const groupPart = memberLabel + " " + formatCents(parseCents(sp.share_amount), snap.currency);
+              if (isForeign && sp.original_share_amount != null) {
+                return groupPart + " (" + formatCents(parseCents(sp.original_share_amount), expCurrency) + ")";
+              }
+              return groupPart;
+            }).join(" · ");
             const involved = activeMemberId !== null && (
               exp.payer_member_id === activeMemberId ||
               (exp.splits || []).some((sp) => sp.member_id === activeMemberId)
             );
             const hl = involved ? " highlight" : "";
-            return '<div class="row' + hl + '"><div><div><strong>' + escapeHtml(exp.description) + '</strong></div><div class="muted">' + escapeHtml(exp.occurred_on) + " · " + escapeHtml(payerName) + " 先付 · " + splitModeLabel(exp.split_mode) + '</div><div class="muted">' + shares + '</div></div><div class="amt">' + formatCents(parseCents(exp.total_amount), exp.currency || snap.currency) + "</div></div>";
+            const fxBadge = isForeign
+              ? '<span class="fx-badge">' + escapeHtml(expCurrency) + " → " + escapeHtml(snap.currency) + "</span>"
+              : "";
+            const fxMeta = isForeign && exp.fx_rate ? " · @ " + escapeHtml(exp.fx_rate) : "";
+            const amtHtml = isForeign
+              ? '<div class="amt-col"><div class="amt">' + formatCents(origCents, expCurrency) + '</div><div class="amt-sub">≈ ' + formatCents(groupCents, snap.currency) + "</div></div>"
+              : '<div class="amt-col"><div class="amt">' + formatCents(groupCents, snap.currency) + "</div></div>";
+            return '<div class="row' + hl + '"><div><div><strong>' + escapeHtml(exp.description) + "</strong>" + fxBadge + '</div><div class="muted">' + escapeHtml(exp.occurred_on) + " · " + escapeHtml(payerName) + " 先付 · " + splitModeLabel(exp.split_mode) + fxMeta + '</div><div class="muted">' + shares + "</div></div>" + amtHtml + "</div>";
           }).join("");
 
       const settlementsHtml = (snap.settlements || []).length === 0

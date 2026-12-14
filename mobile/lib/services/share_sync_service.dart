@@ -217,7 +217,10 @@ class ShareSyncService {
           payerMemberId: exp.payerMemberId,
           description: exp.description,
           totalAmount: exp.groupAmount,
-          currency: detail.currency,
+          currency: exp.currency,
+          fxRate: exp.fxRate,
+          groupAmount: exp.groupAmount,
+          originalTotalAmount: exp.totalAmount,
           splitMode: exp.splitMode,
           roundingMode: exp.roundingMode,
           occurredOn: exp.occurredOn,
@@ -227,6 +230,7 @@ class ShareSyncService {
                 memberId: sp.memberId,
                 shareAmount: sp.shareAmount,
                 shareWeight: sp.shareWeight,
+                originalShareAmount: sp.originalShareAmount,
               ),
           ],
         ),
@@ -774,14 +778,15 @@ class ShareSyncService {
     }
 
     // Resolve FX rates asynchronously outside DB write transaction where needed.
+    // All split.shareAmount values are denominated in snapshot.currency.
+    final groupCur = normalizeCurrency(snapshot.currency);
     final resolvedFx = <String, ({Decimal rate, Decimal baseAmount})>{};
     for (final entry in desired.entries) {
-      final expCur = normalizeCurrency(entry.value.exp.currency);
-      if (expCur == normBase) {
+      if (groupCur == normBase) {
         resolvedFx[entry.key] = (rate: oneRate, baseAmount: entry.value.share);
       } else {
         final rate = await _fxService.resolveRate(
-          fromCurrency: expCur,
+          fromCurrency: groupCur,
           toCurrency: normBase,
           asOfDate: entry.value.exp.occurredOn,
         );
@@ -828,7 +833,7 @@ class ShareSyncService {
                   toAccountId: const drift.Value(null),
                   categoryId: drift.Value(category.id),
                   amount: share,
-                  currency: drift.Value(exp.currency),
+                  currency: drift.Value(groupCur),
                   fxRate: drift.Value(fx.rate),
                   baseAmount: drift.Value(fx.baseAmount),
                   occurredOn: exp.occurredOn,
@@ -844,7 +849,7 @@ class ShareSyncService {
               accountId: drift.Value(account.id),
               categoryId: drift.Value(category.id),
               amount: drift.Value(share),
-              currency: drift.Value(exp.currency),
+              currency: drift.Value(groupCur),
               fxRate: drift.Value(fx.rate),
               baseAmount: drift.Value(fx.baseAmount),
               occurredOn: drift.Value(exp.occurredOn),

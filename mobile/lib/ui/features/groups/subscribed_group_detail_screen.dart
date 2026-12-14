@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/db/converters.dart';
 import '../../../domain/errors.dart';
+import '../../../domain/fx.dart';
 import '../../../domain/money.dart';
 import '../../../domain/shared_group.dart';
 import '../../../providers/app_providers.dart';
@@ -594,32 +595,93 @@ class _SubscribedExpensesCard extends StatelessWidget {
               )
             else
               for (final exp in snapshot.expenses)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    exp.description,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
+                () {
+                  final isForeign = exp.isForeignCurrency(snapshot.currency);
+                  final splitLine = exp.splits.map((s) {
+                    final groupPart =
+                        '${memberNames[s.memberId] ?? '成員'} ${formatMoney(s.shareAmount, currency: snapshot.currency)}';
+                    if (isForeign && s.originalShareAmount != null) {
+                      return '$groupPart (${formatMoney(s.originalShareAmount!, currency: exp.currency)})';
+                    }
+                    return groupPart;
+                  }).join(' · ');
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            exp.description,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (isForeign) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '${exp.currency} → ${snapshot.currency}',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: colorScheme.onPrimaryContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ),
-                  subtitle: Text(
-                    '${IsoDateTextConverter.formatIsoDate(exp.occurredOn)} · ${memberNames[exp.payerMemberId] ?? '成員'} 先付 · ${exp.splitMode.labelZh}\n'
-                    '${exp.splits.map((s) => '${memberNames[s.memberId] ?? '成員'} ${formatMoney(s.shareAmount, currency: exp.currency)}').join(' · ')}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colorScheme.onSurfaceVariant,
+                    subtitle: Text(
+                      '${IsoDateTextConverter.formatIsoDate(exp.occurredOn)} · ${memberNames[exp.payerMemberId] ?? '成員'} 先付 · ${exp.splitMode.labelZh}'
+                      '${isForeign && exp.fxRate != null ? ' · @ ${formatRateString(exp.fxRate!)}' : ''}\n'
+                      '$splitLine',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                  trailing: Text(
-                    formatMoney(exp.totalAmount, currency: exp.currency),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                    trailing: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          formatMoney(
+                            exp.effectiveOriginalTotalAmount,
+                            currency: exp.currency,
+                          ),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        if (isForeign)
+                          Text(
+                            '≈ ${formatMoney(exp.effectiveGroupAmount, currency: snapshot.currency)}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.primary,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
-                  ),
-                ),
+                  );
+                }(),
           ],
         ),
       ),

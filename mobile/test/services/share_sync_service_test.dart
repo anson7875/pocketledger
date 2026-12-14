@@ -5,6 +5,7 @@ import 'package:pocketledger_mobile/data/db/database.dart';
 import 'package:pocketledger_mobile/data/share_api/share_api_client.dart';
 import 'package:pocketledger_mobile/domain/enums.dart';
 import 'package:pocketledger_mobile/domain/errors.dart';
+import 'package:pocketledger_mobile/domain/money.dart';
 import 'package:pocketledger_mobile/domain/splitting.dart';
 import 'package:pocketledger_mobile/services/accounts_service.dart';
 import 'package:pocketledger_mobile/services/backup_service.dart';
@@ -158,6 +159,7 @@ class _InMemoryShareApiClient implements ShareApiClient {
 
 Future<({
   AppDatabase db,
+  FxService fx,
   AccountsService accounts,
   CategoriesService categories,
   GroupsService groups,
@@ -180,6 +182,7 @@ Future<({
   final shareSync = ShareSyncService(db, api, groups, settlements, fx);
   return (
     db: db,
+    fx: fx,
     accounts: accounts,
     categories: categories,
     groups: groups,
@@ -318,5 +321,77 @@ void main() {
     await host.shareSync.revokeGroupShare(group.id);
     expect(await host.shareSync.getGroupShareLink(group.id), isNull);
     expect(cloud.records.containsKey(regenLink.shareId), isFalse);
+  });
+
+  test(
+      'Multi-currency shared group preserves FX snapshot and syncs subscribed personal share in group currency',
+      () async {
+    final cloud = _InMemoryShareApiClient();
+    final host = await _buildNode(cloud);
+    final friend = await _buildNode(cloud);
+    addTearDown(() async {
+      await host.db.close();
+      await friend.db.close();
+    });
+
+    await host.fx.upsertExchangeRate(
+      fromCurrency: 'JPY',
+      toCurrency: 'HKD',
+      rate: Decimal.parse('0.052000'),
+      asOfDate: DateTime(2026, 12, 10),
+      source: 'manual',
+    );
+    final group = await host.groups.createGroup(
+      name: '北海道滑雪',
+      selfName: 'Anson',
+      memberNames: ['小明'],
+      currency: 'HKD',
+    );
+    final hostId = group.members.firstWhere((m) => m.isSelf).id;
+    final mingId = group.members.firstWhere((m) => m.name == '小明').id;
+
+    await host.groups.createGroupExpense(
+      group.id,
+      payerMemberId: hostId,
+      description: '溫泉拉麵',
+      totalAmount: Decimal.parse('10000.00'),
+      currency: 'JPY',
+      splitMode: SplitMode.exact,
+      roundingMode: RoundingMode.integer,
+      splits: [
+        SplitInput(memberId: hostId, exactAmount: Decimal.parse('4000.00')),
+        SplitInput(memberId: mingId, exactAmount: Decimal.parse('6000.00')),
+      ],
+      occurredOn: DateTime(2026, 12, 10),
+    );
+
+    final shareLink = await host.shareSync.enableGroupShare(
+      group.id,
+      hostDisplayName: 'Anson',
+      serverBaseUrl: 'https://share.test',
+    );
+    final sub = await friend.shareSync.subscribeToShareUrl(shareLink.shareUrl);
+    final expSnap = sub.snapshot.expenses.single;
+    expect(expSnap.currency, 'JPY');
+    expect(formatMoneyString(expSnap.effectiveOriginalTotalAmount), '10000.00');
+    expect(formatMoneyString(expSnap.effectiveGroupAmount), '520.00');
+    expect(expSnap.splits.length, 2);
+    expect(
+      formatMoneyString(expSnap.splits[1].originalShareAmount!),
+      '6000.00',
+    );
+    expect(formatMoneyString(expSnap.splits[1].shareAmount), '312.00');
+
+    // Subscribed friend syncs personal share -> must record HKD 312.00 (group currency), not JPY 312.00!
+    await friend.shareSync.updateSubscriptionSettings(
+      sub.summary.id,
+      claimedMemberId: mingId,
+      autoSyncPersonalShare: true,
+    );
+    final friendTxs = await friend.txs.listTransactions();
+    expect(friendTxs.length, 1);
+    expect(friendTxs.single.currency, 'HKD');
+    expect(formatMoneyString(friendTxs.single.amount), '312.00');
+    expect(formatMoneyString(friendTxs.single.baseAmount), '312.00');
   });
 }

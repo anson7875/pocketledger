@@ -8,6 +8,7 @@ import 'package:decimal/decimal.dart';
 import '../data/db/converters.dart';
 import 'enums.dart';
 import 'errors.dart';
+import 'fx.dart';
 import 'money.dart';
 import 'settlements.dart';
 
@@ -257,16 +258,20 @@ class SharedSplitSnapshot {
     required this.memberId,
     required this.shareAmount,
     this.shareWeight,
+    this.originalShareAmount,
   });
 
   final int memberId;
   final Decimal shareAmount;
   final Decimal? shareWeight;
+  final Decimal? originalShareAmount;
 
   Map<String, Object?> toJson() => {
         'member_id': memberId,
         'share_amount': formatMoneyString(shareAmount),
         if (shareWeight != null) 'share_weight': formatMoneyString(shareWeight!),
+        if (originalShareAmount != null)
+          'original_share_amount': formatMoneyString(originalShareAmount!),
       };
 }
 
@@ -277,6 +282,9 @@ class SharedExpenseSnapshot {
     required this.description,
     required this.totalAmount,
     required this.currency,
+    this.fxRate,
+    this.groupAmount,
+    this.originalTotalAmount,
     required this.splitMode,
     required this.roundingMode,
     required this.occurredOn,
@@ -288,17 +296,31 @@ class SharedExpenseSnapshot {
   final String description;
   final Decimal totalAmount;
   final String currency;
+  final Decimal? fxRate;
+  final Decimal? groupAmount;
+  final Decimal? originalTotalAmount;
   final SplitMode splitMode;
   final RoundingMode roundingMode;
   final DateTime occurredOn;
   final List<SharedSplitSnapshot> splits;
 
+  Decimal get effectiveGroupAmount => groupAmount ?? totalAmount;
+
+  Decimal get effectiveOriginalTotalAmount => originalTotalAmount ?? totalAmount;
+
+  bool isForeignCurrency(String groupCurrency) =>
+      normalizeCurrency(currency) != normalizeCurrency(groupCurrency);
+
   Map<String, Object?> toJson() => {
         'sync_uuid': syncUuid,
         'payer_member_id': payerMemberId,
         'description': description,
-        'total_amount': formatMoneyString(totalAmount),
+        'total_amount': formatMoneyString(effectiveGroupAmount),
         'currency': currency,
+        if (fxRate != null) 'fx_rate': formatRateString(fxRate!),
+        if (groupAmount != null) 'group_amount': formatMoneyString(groupAmount!),
+        if (originalTotalAmount != null)
+          'original_total_amount': formatMoneyString(originalTotalAmount!),
         'split_mode': splitMode.value,
         'rounding_mode': roundingMode.value,
         'occurred_on': IsoDateTextConverter.formatIsoDate(occurredOn),
@@ -353,7 +375,7 @@ class SharedGroupSnapshot {
   Decimal get totalSpent {
     var sum = zeroMoney;
     for (final exp in expenses) {
-      sum += quantizeMoney(exp.totalAmount);
+      sum += quantizeMoney(exp.effectiveGroupAmount);
     }
     return quantizeMoney(sum);
   }
@@ -367,7 +389,7 @@ class SharedGroupSnapshot {
         for (final exp in expenses)
           SettlementExpenseInput(
             payerMemberId: exp.payerMemberId,
-            totalAmount: exp.totalAmount,
+            totalAmount: exp.effectiveGroupAmount,
             splits: [
               for (final sp in exp.splits) (sp.memberId, sp.shareAmount),
             ],
@@ -434,6 +456,12 @@ class SharedGroupSnapshot {
             shareWeight: s['share_weight'] == null
                 ? null
                 : _requireStrictMoney(s['share_weight'], 'splits[].share_weight'),
+            originalShareAmount: s['original_share_amount'] == null
+                ? null
+                : _requireStrictMoney(
+                    s['original_share_amount'],
+                    'splits[].original_share_amount',
+                  ),
           ),
         );
       }
@@ -456,6 +484,21 @@ class SharedGroupSnapshot {
             e['currency'] ?? currency,
             'expenses[].currency',
           ),
+          fxRate: e['fx_rate'] == null
+              ? null
+              : _requireStrictRate(e['fx_rate'], 'expenses[].fx_rate'),
+          groupAmount: e['group_amount'] == null
+              ? null
+              : _requireStrictMoney(
+                  e['group_amount'],
+                  'expenses[].group_amount',
+                ),
+          originalTotalAmount: e['original_total_amount'] == null
+              ? null
+              : _requireStrictMoney(
+                  e['original_total_amount'],
+                  'expenses[].original_total_amount',
+                ),
           splitMode: SplitMode.fromValue(
             _requireNonEmptyStr(e['split_mode'], 'expenses[].split_mode'),
           ),
@@ -556,5 +599,19 @@ class SharedGroupSnapshot {
       throw ValidationError('群組快照欄位「$label」金額格式無效。');
     }
     return quantizeMoney(value);
+  }
+
+  static Decimal _requireStrictRate(Object? value, String label) {
+    if (value == null || value is double || value is bool) {
+      throw ValidationError('群組快照欄位「$label」禁止使用浮點數或布林值。');
+    }
+    if (value is! String && value is! int && value is! Decimal) {
+      throw ValidationError('群組快照欄位「$label」匯率格式無效。');
+    }
+    try {
+      return quantizeRate(value);
+    } on Object {
+      throw ValidationError('群組快照欄位「$label」匯率無法解析。');
+    }
   }
 }

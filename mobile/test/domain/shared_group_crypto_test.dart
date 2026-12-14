@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketledger_mobile/domain/enums.dart';
 import 'package:pocketledger_mobile/domain/errors.dart';
+import 'package:pocketledger_mobile/domain/money.dart';
 import 'package:pocketledger_mobile/domain/shared_group.dart';
 
 void main() {
@@ -168,5 +169,116 @@ void main() {
     );
     expect(dec['hello'], 'pocketledger');
     expect(dec['amount'], '88.50');
+  });
+
+  test('Multi-currency SharedGroupSnapshot serializes FX fields and computes HKD settlements',
+      () async {
+    final snapshot = SharedGroupSnapshot(
+      groupName: '東京之旅',
+      currency: 'HKD',
+      members: const [
+        SharedMemberSnapshot(id: 1, name: '我', isHost: true),
+        SharedMemberSnapshot(id: 2, name: '阿明', isHost: false),
+        SharedMemberSnapshot(id: 3, name: '嘉欣', isHost: false),
+      ],
+      expenses: [
+        SharedExpenseSnapshot(
+          syncUuid: 'u-flight',
+          payerMemberId: 1,
+          description: '東京機票',
+          totalAmount: Decimal.parse('3000.00'),
+          currency: 'HKD',
+          fxRate: Decimal.parse('1.000000'),
+          groupAmount: Decimal.parse('3000.00'),
+          originalTotalAmount: Decimal.parse('3000.00'),
+          splitMode: SplitMode.equal,
+          roundingMode: RoundingMode.integer,
+          occurredOn: DateTime(2026, 12, 10),
+          splits: [
+            SharedSplitSnapshot(memberId: 1, shareAmount: Decimal.parse('1000.00')),
+            SharedSplitSnapshot(memberId: 2, shareAmount: Decimal.parse('1000.00')),
+            SharedSplitSnapshot(memberId: 3, shareAmount: Decimal.parse('1000.00')),
+          ],
+        ),
+        SharedExpenseSnapshot(
+          syncUuid: 'u-dinner',
+          payerMemberId: 2,
+          description: '銀座燒肉',
+          totalAmount: Decimal.parse('624.00'),
+          currency: 'JPY',
+          fxRate: Decimal.parse('0.052000'),
+          groupAmount: Decimal.parse('624.00'),
+          originalTotalAmount: Decimal.parse('12000.00'),
+          splitMode: SplitMode.exact,
+          roundingMode: RoundingMode.integer,
+          occurredOn: DateTime(2026, 12, 10),
+          splits: [
+            SharedSplitSnapshot(
+              memberId: 1,
+              shareAmount: Decimal.parse('260.00'),
+              originalShareAmount: Decimal.parse('5000.00'),
+            ),
+            SharedSplitSnapshot(
+              memberId: 2,
+              shareAmount: Decimal.parse('208.00'),
+              originalShareAmount: Decimal.parse('4000.00'),
+            ),
+            SharedSplitSnapshot(
+              memberId: 3,
+              shareAmount: Decimal.parse('156.00'),
+              originalShareAmount: Decimal.parse('3000.00'),
+            ),
+          ],
+        ),
+        SharedExpenseSnapshot(
+          syncUuid: 'u-esim',
+          payerMemberId: 3,
+          description: '日本 eSIM 卡',
+          totalAmount: Decimal.parse('315.00'),
+          currency: 'USD',
+          fxRate: Decimal.parse('7.875000'),
+          groupAmount: Decimal.parse('315.00'),
+          originalTotalAmount: Decimal.parse('40.00'),
+          splitMode: SplitMode.equal,
+          roundingMode: RoundingMode.integer,
+          occurredOn: DateTime(2026, 12, 10),
+          splits: [
+            SharedSplitSnapshot(memberId: 1, shareAmount: Decimal.parse('105.00')),
+            SharedSplitSnapshot(memberId: 2, shareAmount: Decimal.parse('105.00')),
+            SharedSplitSnapshot(memberId: 3, shareAmount: Decimal.parse('105.00')),
+          ],
+        ),
+      ],
+      settlements: const [],
+    );
+
+    final key = SharedGroupCrypto.generateEncryptionKey();
+    final cipher = await SharedGroupCrypto.encryptJson(
+      keyBase64Url: key,
+      payload: snapshot.toJson(),
+    );
+    final decodedMap = await SharedGroupCrypto.decryptJson(
+      keyBase64Url: key,
+      ciphertextBase64Url: cipher.ciphertextBase64Url,
+      ivBase64Url: cipher.ivBase64Url,
+    );
+    final decoded = SharedGroupSnapshot.fromJson(decodedMap);
+
+    expect(formatMoneyString(decoded.totalSpent), '3939.00');
+    final dinner = decoded.expenses[1];
+    expect(dinner.isForeignCurrency('HKD'), isTrue);
+    expect(formatMoneyString(dinner.effectiveOriginalTotalAmount), '12000.00');
+    expect(formatMoneyString(dinner.effectiveGroupAmount), '624.00');
+    expect(formatMoneyString(dinner.splits.first.originalShareAmount!), '5000.00');
+
+    final balances = {
+      for (final b in decoded.computeBalances(claimedMemberId: 1))
+        b.memberId: b.netBalance,
+    };
+    expect(formatMoneyString(balances[1]!), '1635.00');
+    expect(formatMoneyString(balances[2]!), '-689.00');
+    expect(formatMoneyString(balances[3]!), '-946.00');
+    final plan = decoded.computePlan(claimedMemberId: 1);
+    expect(plan.length, 2);
   });
 }

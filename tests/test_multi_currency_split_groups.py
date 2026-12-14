@@ -1,5 +1,6 @@
 """Integration tests for multi-currency split groups, Alembic 0010, and v1 backup interop."""
 
+import re
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -376,3 +377,149 @@ def test_backup_v1_round_trip_and_legacy_backfill(test_db_url: str) -> None:
             assert settlement_ov.total_spent == Decimal("525.00")
     finally:
         engine.dispose()
+
+
+def test_multi_currency_split_group_pwa_htmx_flows(
+    client: TestClient,
+    test_db_url: str,
+) -> None:
+    engine = create_engine(test_db_url)
+    try:
+        with Session(engine) as db_session:
+            category_service.seed_default_categories(db_session)
+            account = account_service.create_account(
+                db_session,
+                name="銀行戶口",
+                account_type=AccountType.BANK,
+                currency="HKD",
+                initial_balance=Decimal("10000.00"),
+                is_default=True,
+            )
+            fx_service.seed_default_exchange_rates(
+                db_session, base_currency="HKD", as_of_date=date(2026, 12, 10)
+            )
+            fx_service.upsert_exchange_rate(
+                db_session,
+                from_currency="JPY",
+                to_currency="HKD",
+                rate=Decimal("0.052000"),
+                as_of_date=date(2026, 12, 10),
+                source="manual",
+            )
+            cash_id = account.id
+            food_cat_id = category_service.list_categories(
+                db_session, category_type=CategoryType.EXPENSE
+            )[0].id
+    finally:
+        engine.dispose()
+
+    # Create trip group with settlement currency selector
+    create_grp = client.post(
+        "/groups/create",
+        data={
+            "name": "關西之旅",
+            "self_name": "我",
+            "member_names": "阿明, 嘉欣",
+            "currency": "HKD",
+        },
+    )
+    assert create_grp.status_code == 200
+    assert "關西之旅" in create_grp.text
+    assert "PocketLedger" not in create_grp.text
+
+    groups_data = client.get("/api/v1/groups").json()
+    group_id = groups_data[0]["id"]
+    detail = client.get(f"/api/v1/groups/{group_id}").json()
+    members_by_name = {m["name"]: m["id"] for m in detail["members"]}
+    self_id = members_by_name["我"]
+    ming_id = members_by_name["阿明"]
+    kayan_id = members_by_name["嘉欣"]
+
+    # Create JPY EXACT dinner via HTMX form with synced personal share
+    create_jpy = client.post(
+        f"/groups/{group_id}/expenses/create",
+        data={
+            "payer_member_id": str(ming_id),
+            "description": "道頓堀章魚燒",
+            "currency": "JPY",
+            "total_amount": "12000.00",
+            "split_mode": "exact",
+            "occurred_on": "2026-12-10",
+            "participant_ids": [str(self_id), str(ming_id), str(kayan_id)],
+            f"exact_{self_id}": "5000.00",
+            f"exact_{ming_id}": "4000.00",
+            f"exact_{kayan_id}": "3000.00",
+            "sync_personal_share": "true",
+            "personal_account_id": str(cash_id),
+            "personal_category_id": str(food_cat_id),
+        },
+    )
+    assert create_jpy.status_code == 200
+    html_after_jpy = create_jpy.text
+    assert "PocketLedger" not in html_after_jpy
+    assert not re.search(r"""(?:src|href)\s*=\s*["']https?://""", html_after_jpy, re.IGNORECASE)
+    assert "JPY → HKD" in html_after_jpy
+    assert "JPY 12,000.00" in html_after_jpy
+    assert "HK$ 624.00" in html_after_jpy
+    # Remembers last_used_currency=JPY in create form and pre-fills original 5000.00 in edit form
+    assert '<option value="JPY" selected>' in html_after_jpy
+    assert 'value="5000.00"' in html_after_jpy
+
+    # Create USD eSIM via HTMX with explicit bank-billed group_amount override
+    create_usd = client.post(
+        f"/groups/{group_id}/expenses/create",
+        data={
+            "payer_member_id": str(kayan_id),
+            "description": "關西 eSIM",
+            "currency": "USD",
+            "total_amount": "40.00",
+            "group_amount": "315.00",
+            "split_mode": "equal",
+            "occurred_on": "2026-12-10",
+            "participant_ids": [str(self_id), str(ming_id), str(kayan_id)],
+        },
+    )
+    assert create_usd.status_code == 200
+    assert "USD → HKD" in create_usd.text
+    assert "HK$ 315.00" in create_usd.text
+
+    # Edit JPY expense via HTMX (update total to 15000 JPY) & verify synced personal tx updates
+    refreshed = client.get(f"/api/v1/groups/{group_id}").json()
+    jpy_exp = next(e for e in refreshed["expenses"] if e["currency"] == "JPY")
+    edit_jpy = client.post(
+        f"/groups/{group_id}/expenses/{jpy_exp['id']}/edit",
+        data={
+            "payer_member_id": str(ming_id),
+            "description": "道頓堀章魚燒大餐",
+            "currency": "JPY",
+            "total_amount": "15000.00",
+            "split_mode": "exact",
+            "occurred_on": "2026-12-10",
+            "participant_ids": [str(self_id), str(ming_id), str(kayan_id)],
+            f"exact_{self_id}": "6000.00",
+            f"exact_{ming_id}": "5000.00",
+            f"exact_{kayan_id}": "4000.00",
+            "sync_personal_share": "true",
+            "personal_account_id": str(cash_id),
+            "personal_category_id": str(food_cat_id),
+        },
+    )
+    assert edit_jpy.status_code == 200
+    assert "道頓堀章魚燒大餐" in edit_jpy.text
+    assert "HK$ 780.00" in edit_jpy.text
+
+    txs = client.get("/api/v1/transactions").json()
+    assert len(txs) == 1
+    assert txs[0]["currency"] == "HKD"
+    assert txs[0]["amount"] == "312.00"
+
+    # Full page GET /groups/{id} stays Zero-CDN and clean
+    full_page = client.get(f"/groups/{group_id}")
+    assert full_page.status_code == 200
+    assert "PocketLedger" not in full_page.text
+    assert not re.search(r"""(?:src|href)\s*=\s*["']https?://""", full_page.text, re.IGNORECASE)
+
+    # Delete JPY expense cascades synced personal tx
+    del_jpy = client.post(f"/groups/{group_id}/expenses/{jpy_exp['id']}/delete")
+    assert del_jpy.status_code == 200
+    assert client.get("/api/v1/transactions").json() == []

@@ -21,10 +21,12 @@ from pocketledger.db.models import (
 )
 from pocketledger.db.session import get_db
 from pocketledger.domain.errors import DomainError, NotFoundError
+from pocketledger.domain.fx import SUPPORTED_CURRENCIES, normalize_currency, quantize_rate
 from pocketledger.domain.money import format_money, quantize_money
 from pocketledger.domain.splitting import SplitInput
 from pocketledger.services import accounts as account_service
 from pocketledger.services import categories as category_service
+from pocketledger.services import fx as fx_service
 from pocketledger.services import groups as group_service
 from pocketledger.services import settlements as settlement_service
 
@@ -57,6 +59,39 @@ def _parse_optional_int(raw: str | None) -> int | None:
     return int(raw.strip())
 
 
+def _parse_optional_money(raw: str | None) -> Decimal | None:
+    if raw is None or not raw.strip():
+        return None
+    return quantize_money(raw.strip())
+
+
+def _parse_optional_rate(raw: str | None) -> Decimal | None:
+    if raw is None or not raw.strip():
+        return None
+    return quantize_rate(raw.strip())
+
+
+def _build_group_fx_rates_map(
+    db: Session,
+    *,
+    group_currency: str,
+    base_currency: str,
+) -> dict[str, str]:
+    fx_service.seed_default_exchange_rates(db, base_currency=base_currency)
+    rates: dict[str, str] = {}
+    for code, _ in SUPPORTED_CURRENCIES:
+        try:
+            rate = fx_service.resolve_rate(
+                db,
+                from_currency=code,
+                to_currency=group_currency,
+            )
+            rates[code] = str(rate)
+        except DomainError:
+            continue
+    return rates
+
+
 def _groups_list_context(
     db: Session,
     settings: Settings,
@@ -67,6 +102,7 @@ def _groups_list_context(
     groups = group_service.list_groups(db)
     return {
         "default_currency": settings.default_currency,
+        "supported_currencies": SUPPORTED_CURRENCIES,
         "groups": groups,
         "format_money": format_money,
         "group_flash_message": flash_message,
@@ -91,8 +127,17 @@ def _group_detail_context(
     expense_categories = category_service.list_categories(
         db, category_type=CategoryType.EXPENSE, include_archived=False
     )
+    fx_rates_to_group = _build_group_fx_rates_map(
+        db,
+        group_currency=detail.currency,
+        base_currency=settings.default_currency,
+    )
+    last_used_currency = detail.expenses[0].currency if detail.expenses else detail.currency
     return {
         "default_currency": settings.default_currency,
+        "supported_currencies": SUPPORTED_CURRENCIES,
+        "fx_rates_to_group": fx_rates_to_group,
+        "last_used_currency": last_used_currency,
         "group": detail,
         "settlements": settlements,
         "active_accounts": active_accounts,
@@ -170,16 +215,22 @@ def create_group_action(
     name: Annotated[str, Form()],
     self_name: Annotated[str, Form()] = "我",
     member_names: Annotated[str, Form()] = "",
+    currency: Annotated[str | None, Form()] = None,
 ) -> HTMLResponse:
     """Handle HTMX Split Group creation."""
     settings = _get_settings(request)
     try:
+        target_currency = (
+            normalize_currency(currency)
+            if currency is not None and currency.strip()
+            else settings.default_currency
+        )
         created = group_service.create_group(
             db,
             name=name,
             member_names=_parse_member_names(member_names),
             self_name=self_name or "我",
-            currency=settings.default_currency,
+            currency=target_currency,
         )
     except DomainError as exc:
         return _render_groups_list_panel(request, db, flash_error=str(exc))
@@ -329,11 +380,15 @@ async def create_group_expense_action(
     db: Annotated[Session, Depends(get_db)],
 ) -> HTMLResponse:
     """Handle HTMX Group Expense creation."""
+    settings = _get_settings(request)
     form = await request.form()
     try:
         payer_id = int(str(form.get("payer_member_id", "")))
         description = str(form.get("description", ""))
         total_amount = quantize_money(str(form.get("total_amount", "")))
+        raw_currency = str(form.get("currency", "")).strip() or None
+        fx_rate = _parse_optional_rate(str(form.get("fx_rate", "")))
+        group_amount = _parse_optional_money(str(form.get("group_amount", "")))
         split_mode = SplitMode(str(form.get("split_mode", SplitMode.EQUAL.value)))
         use_exact_cent = str(form.get("use_exact_cent", "")).lower() in ("true", "on", "1")
         rounding_mode = RoundingMode.EXACT_CENT if use_exact_cent else RoundingMode.INTEGER
@@ -354,6 +409,9 @@ async def create_group_expense_action(
             payer_member_id=payer_id,
             description=description,
             total_amount=total_amount,
+            currency=raw_currency,
+            fx_rate=fx_rate,
+            group_amount=group_amount,
             split_mode=split_mode,
             rounding_mode=rounding_mode,
             splits=splits,
@@ -361,6 +419,7 @@ async def create_group_expense_action(
             sync_personal_share=sync_personal_share,
             personal_account_id=personal_account_id,
             personal_category_id=personal_category_id,
+            base_currency=settings.default_currency,
         )
     except (DomainError, ValueError, TypeError) as exc:
         return _render_group_detail_panel(request, db, group_id, flash_error=str(exc))
@@ -377,11 +436,15 @@ async def edit_group_expense_action(
     db: Annotated[Session, Depends(get_db)],
 ) -> HTMLResponse:
     """Handle HTMX Group Expense update."""
+    settings = _get_settings(request)
     form = await request.form()
     try:
         payer_id = int(str(form.get("payer_member_id", "")))
         description = str(form.get("description", ""))
         total_amount = quantize_money(str(form.get("total_amount", "")))
+        raw_currency = str(form.get("currency", "")).strip() or None
+        fx_rate = _parse_optional_rate(str(form.get("fx_rate", "")))
+        group_amount = _parse_optional_money(str(form.get("group_amount", "")))
         split_mode = SplitMode(str(form.get("split_mode", SplitMode.EQUAL.value)))
         use_exact_cent = str(form.get("use_exact_cent", "")).lower() in ("true", "on", "1")
         rounding_mode = RoundingMode.EXACT_CENT if use_exact_cent else RoundingMode.INTEGER
@@ -403,6 +466,9 @@ async def edit_group_expense_action(
             payer_member_id=payer_id,
             description=description,
             total_amount=total_amount,
+            currency=raw_currency,
+            fx_rate=fx_rate,
+            group_amount=group_amount,
             split_mode=split_mode,
             rounding_mode=rounding_mode,
             splits=splits,
@@ -410,6 +476,7 @@ async def edit_group_expense_action(
             sync_personal_share=sync_personal_share,
             personal_account_id=personal_account_id,
             personal_category_id=personal_category_id,
+            base_currency=settings.default_currency,
         )
     except (DomainError, ValueError, TypeError) as exc:
         return _render_group_detail_panel(request, db, group_id, flash_error=str(exc))
