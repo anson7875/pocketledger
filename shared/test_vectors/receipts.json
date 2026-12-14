@@ -446,6 +446,112 @@
       ]
     },
     {
+      "name": "usa_mcdonalds_split_spaces_and_tax",
+      "raw": [
+        "Valid at participating US McDonald's.",
+        "McDona ld's Restaurant # 10862",
+        "03/13/2019 04:07 PM",
+        "1 Ranch Snack Wrap-Gr1  1.89",
+        "2 McDoub le  2.78",
+        "2 L Coke  2.00",
+        "Tax 1 (5.3%)  0.35",
+        "Tax 2 (4%)  0.27",
+        "Take-Out Total  7.29"
+      ],
+      "merchant": "麥當勞 McDonald's",
+      "occurred_on": "2019-03-13",
+      "total_amount": "7.29",
+      "currency": "USD",
+      "reference_no": null,
+      "masked_text": "Valid at participating US McDonald's.\nMcDona ld's Restaurant # 10862\n03/13/2019 04:07 PM\n1 Ranch Snack Wrap-Gr1  1.89\n2 McDoub le  2.78\n2 L Coke  2.00\nTax 1 (5.3%)  0.35\nTax 2 (4%)  0.27\nTake-Out Total  7.29",
+      "fingerprint": "bef0b6a9294ee54bf2d29c2dc4416837eecd47690b9e5f9a54e48898fa10d753",
+      "suggested_note": "麥當勞 McDonald's - 1 Ranch Snack Wrap-Gr1、2 McDoub le等 3 項",
+      "items": [
+        {
+          "description": "1 Ranch Snack Wrap-Gr1",
+          "amount": "1.89",
+          "quantity": 1
+        },
+        {
+          "description": "2 McDoub le",
+          "amount": "2.78",
+          "quantity": 1
+        },
+        {
+          "description": "2 L Coke",
+          "amount": "2.00",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "name": "japan_supermarket_garbled_total_fallback",
+      "raw": [
+        "033102  新生食品心6  -28",
+        "054205  掛紙 浅草海苔  ￥210",
+        "033102  京都厚揚げ  ￥138",
+        "054299  桜えび 冷風乾燥  ￥238",
+        "值1  -64",
+        "021006 舞茸  ￥150",
+        "---",
+        "合計  ￥0.402"
+      ],
+      "merchant": null,
+      "occurred_on": null,
+      "total_amount": "644.00",
+      "currency": "JPY",
+      "reference_no": null,
+      "masked_text": "033102  新生食品心6  -28\n054205  掛紙 浅草海苔  ¥210\n033102  京都厚揚げ  ¥138\n054299  桜えび 冷風乾燥  ¥238\n值1  -64\n021006 舞茸  ¥150\n---\n合計  ¥0.402",
+      "fingerprint": "8e0c9edca4a0a6559f1c55fe738abb026bc6c6b90cefbbf3e4389a782f1973cd",
+      "suggested_note": "033102 新生食品心6 -28 054205 掛紙 浅草海苔、033102 京都厚揚げ等 4 項",
+      "items": [
+        {
+          "description": "033102 新生食品心6 -28 054205 掛紙 浅草海苔",
+          "amount": "210.00",
+          "quantity": 1
+        },
+        {
+          "description": "033102 京都厚揚げ",
+          "amount": "138.00",
+          "quantity": 1
+        },
+        {
+          "description": "054299 桜えび 冷風乾燥",
+          "amount": "238.00",
+          "quantity": 1
+        },
+        {
+          "description": "值1 -64 021006 舞茸",
+          "amount": "150.00",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "name": "japan_dot_thousands_total",
+      "raw": [
+        "ライフ スーパー",
+        "2026-05-03",
+        "鮭弁当  ￥500",
+        "合計  ￥9.402"
+      ],
+      "merchant": "ライフ スーパー",
+      "occurred_on": "2026-05-03",
+      "total_amount": "9402.00",
+      "currency": "JPY",
+      "reference_no": null,
+      "masked_text": "ライフ スーパー\n2026-05-03\n鮭弁当  ¥500\n合計  ¥9.402",
+      "fingerprint": "ca41c076875575fcdfff4f1653f2bc38154b03aba2f9ab6dc7092e8f6148741d",
+      "suggested_note": "ライフ スーパー - 鮭弁当",
+      "items": [
+        {
+          "description": "鮭弁当",
+          "amount": "500.00",
+          "quantity": 1
+        }
+      ]
+    },
+    {
       "name": "empty_text",
       "raw": "   \n  ",
       "merchant": null,

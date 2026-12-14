@@ -373,6 +373,13 @@ final RegExp _addressLineRe = RegExp(
   caseSensitive: false,
 );
 final RegExp _decorativeLineRe = RegExp(r'^[\s\-_=*~·•.+#/\\|]+$');
+final RegExp _invalidZeroThreeDecRe = RegExp(r'^-?0(?:\.\d{3,})+$');
+final RegExp _dotThousandsRe = RegExp(r'^-?[1-9]\d{0,2}(?:\.\d{3})+$');
+final RegExp _pluPrefixRe = RegExp(r'^\d{5,}\s+');
+final RegExp _negativeDiscountTailRe = RegExp(
+  '(?:^|\\s)(?:-\\s*(?:$_currencyPrefixPattern[·•\\s]*)?|(?:$_currencyPrefixPattern[·•\\s]*)?-)(\\d{1,5}(?:,\\d{3})*(?:[.,]\\d{1,2})?)(?:\\s*$_currencySuffixPattern)?\\s*\$',
+);
+final RegExp _cjkCharRe = RegExp(r'[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]');
 
 const List<String> _paymentFooterCjk = [
   '八達通',
@@ -603,7 +610,9 @@ String? computeReceiptFingerprint({
     final upper = line.toUpperCase();
     if (line.contains('****') ||
         _decorativeLineRe.hasMatch(line) ||
-        _pureNumberOrPunctRe.hasMatch(line)) {
+        _pureNumberOrPunctRe.hasMatch(line) ||
+        _pluPrefixRe.hasMatch(line) ||
+        _negativeDiscountTailRe.hasMatch(line)) {
       continue;
     }
     if (_addressLineRe.hasMatch(line)) {
@@ -715,8 +724,14 @@ final RegExp _euDecimalCommaRe = RegExp(
   r'^-?\d{1,3}(?:\.\d{3})*,\d{1,2}$|^-?\d+,\d{1,2}$',
 );
 
-String _normalizeDecimalToken(String rawNum) {
+String? _normalizeDecimalToken(String rawNum) {
   final compact = rawNum.replaceAll(RegExp(r'\s+'), '');
+  if (_invalidZeroThreeDecRe.hasMatch(compact)) {
+    return null;
+  }
+  if (_dotThousandsRe.hasMatch(compact)) {
+    return compact.replaceAll('.', '');
+  }
   if (_euDecimalCommaRe.hasMatch(compact)) {
     return compact.replaceAll('.', '').replaceAll(',', '.');
   }
@@ -748,9 +763,13 @@ String _stripTrailingTaxNoise(String line) {
   if (rawNum == null) {
     return null;
   }
+  final normalizedNum = _normalizeDecimalToken(rawNum);
+  if (normalizedNum == null) {
+    return null;
+  }
   final Decimal dec;
   try {
-    dec = quantizeMoney(_normalizeDecimalToken(rawNum));
+    dec = quantizeMoney(normalizedNum);
   } on Object {
     return null;
   }
@@ -844,13 +863,39 @@ const List<String> _hkCues = [
   '新界',
 ];
 const List<String> _krCues = ['원', '합계', '결제금액', '부가세'];
-const List<String> _usCues = [
-  'SALES TAX',
-  'STATE TAX',
-  'US MCDONALD',
-  'UNITED STATES',
-  'TRADER JOE',
+const List<String> _usCuesCompact = [
+  'SALESTAX',
+  'STATETAX',
+  'LOCALTAX',
+  'CITYTAX',
+  'COUNTYTAX',
+  'MEALSTAX',
+  'FOODTAX',
+  'USMCDONALD',
+  'MCDVOICE',
+  'UNITEDSTATES',
+  'TRADERJOE',
+  'WALMART',
+  'WHOLEFOODS',
+  'WALGREENS',
+  'CVSPHARMACY',
+  'COSTCOWHOLESALE',
+  'CHIPOTLE',
+  'IN-N-OUT',
+  'CHICK-FIL-A',
+  'HOMEDEPOT',
+  'DOLLARTREE',
 ];
+final RegExp _usTaxRateRe = RegExp(
+  r'\bTAX\s*\d*\s*\(\s*\d+(?:\.\d+)?%\s*\)',
+);
+final RegExp _usStateZipRe = RegExp(
+  r'\b(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\s*,?\s*\d{5}(?:-\d{4})?\b',
+);
+final RegExp _nonUsTaxMarkerRe = RegExp(r'\b(?:VAT|GST|HST|PST)\b');
+final RegExp _usMdyDateRe = RegExp(
+  r'(?:^|\D)(?:0?[1-9]|1[0-2])/(?:1[3-9]|2\d|3[01])/(?:19|20)\d{2}(?:\D|$)',
+);
 
 String detectReceiptCurrency(
   List<String> lines, {
@@ -864,6 +909,7 @@ String detectReceiptCurrency(
 
   final joined = lines.join('\n');
   final upper = joined.toUpperCase();
+  final compactUpper = upper.replaceAll(RegExp(r'\s+'), '');
 
   final explicitChecks = <(String, String)>[
     ('HKD', r'HK\$|\bHKD\b'),
@@ -925,8 +971,23 @@ String detectReceiptCurrency(
   if (_containsAny(upper, _hkCues)) {
     return 'HKD';
   }
-  if (_usCues.any((kw) => upper.contains(kw))) {
-    return 'USD';
+  if (!_nonUsTaxMarkerRe.hasMatch(upper)) {
+    if (_usTaxRateRe.hasMatch(upper) || _usStateZipRe.hasMatch(upper)) {
+      return 'USD';
+    }
+    if (_usCuesCompact.any((kw) => compactUpper.contains(kw))) {
+      return 'USD';
+    }
+    if (!_cjkCharRe.hasMatch(joined)) {
+      if (RegExp(r'\bTAX(?:\s*\d+)?\b').hasMatch(upper) &&
+          (compactUpper.contains('SUBTOTAL') ||
+              compactUpper.contains('TOTAL'))) {
+        return 'USD';
+      }
+      if (_usMdyDateRe.hasMatch(upper)) {
+        return 'USD';
+      }
+    }
   }
   if (hasCn) {
     return 'CNY';
@@ -1381,6 +1442,67 @@ String _buildSuggestedNote(String? merchant, List<ReceiptLineItem> items) {
   return note.length > 200 ? note.substring(0, 200) : note;
 }
 
+const List<String> _discountSkipKeywords = [
+  ..._headerSkipKeywords,
+  ..._taxOnlyKeywords,
+  'BALANCE',
+  '餘額',
+  '余额',
+  'CHANGE',
+  '找續',
+  '找零',
+  'RUCKGELD',
+  'RÜCKGELD',
+  'お釣り',
+  'おつり',
+  '釣銭',
+  'TENDER',
+];
+
+Decimal _sumPreBoundaryDiscounts(List<String> lines, int boundaryIdx) {
+  final datePatterns = [
+    _dateCjkRe,
+    _dateYmdRe,
+    _dateDmy4Re,
+    _dateDmy2Re,
+    _dateDmyCompactRe,
+  ];
+  var totalDisc = zeroMoney;
+  final limit = math.min(boundaryIdx, lines.length);
+  for (var i = 0; i < limit; i++) {
+    final line = lines[i];
+    if (line.contains('****') || _decorativeLineRe.hasMatch(line)) {
+      continue;
+    }
+    if (_addressLineRe.hasMatch(line) || _refNoRe.hasMatch(line)) {
+      continue;
+    }
+    if (datePatterns.any((p) => p.hasMatch(line))) {
+      continue;
+    }
+    if (_containsAny(line.toUpperCase(), _discountSkipKeywords)) {
+      continue;
+    }
+    final match = _negativeDiscountTailRe.firstMatch(line);
+    if (match == null) {
+      continue;
+    }
+    final normalizedNum = _normalizeDecimalToken(match.group(1)!);
+    if (normalizedNum == null) {
+      continue;
+    }
+    try {
+      final amt = quantizeMoney(normalizedNum);
+      if (amt > zeroMoney && amt < Decimal.fromInt(100000)) {
+        totalDisc -= amt;
+      }
+    } on Object {
+      continue;
+    }
+  }
+  return quantizeMoney(totalDisc);
+}
+
 /// Parse OCR lines or pasted receipt text into a PII-masked, Decimal-exact [ParsedReceipt].
 ParsedReceipt parseReceiptText(
   Object rawText, {
@@ -1432,6 +1554,34 @@ ParsedReceipt parseReceiptText(
     merchantLineIdx: merchantLineIdx,
   );
 
+  final discountSum = _sumPreBoundaryDiscounts(lines, boundaryIdx);
+  var itemsGrossSum = zeroMoney;
+  for (final item in items) {
+    itemsGrossSum += item.amount;
+  }
+  itemsGrossSum = quantizeMoney(itemsGrossSum);
+  final itemsNetCandidate = quantizeMoney(itemsGrossSum + discountSum);
+  final itemsNetSum =
+      itemsNetCandidate > zeroMoney ? itemsNetCandidate : itemsGrossSum;
+
+  if (totalAmount != null) {
+    if ((detectedCurrency == 'JPY' || detectedCurrency == 'KRW') &&
+        totalAmount < Decimal.one) {
+      totalAmount = null;
+    } else if (items.length >= 2 && itemsNetSum > zeroMoney) {
+      var maxItem = items.first.amount;
+      for (final item in items.skip(1)) {
+        if (item.amount > maxItem) {
+          maxItem = item.amount;
+        }
+      }
+      final halfNet = quantizeMoney(itemsNetSum * Decimal.parse('0.50'));
+      if (totalAmount < maxItem && totalAmount < halfNet) {
+        totalAmount = null;
+      }
+    }
+  }
+
   if (totalAmount == null && items.length >= 2) {
     var prevSumRaw = zeroMoney;
     for (var i = 0; i < items.length - 1; i++) {
@@ -1450,11 +1600,13 @@ ParsedReceipt parseReceiptText(
   }
 
   if (totalAmount == null && items.isNotEmpty) {
-    var sum = zeroMoney;
+    var updatedGross = zeroMoney;
     for (final item in items) {
-      sum += item.amount;
+      updatedGross += item.amount;
     }
-    totalAmount = quantizeMoney(sum);
+    updatedGross = quantizeMoney(updatedGross);
+    final candidateNet = quantizeMoney(updatedGross + discountSum);
+    totalAmount = candidateNet > zeroMoney ? candidateNet : updatedGross;
   }
 
   final fingerprint = computeReceiptFingerprint(

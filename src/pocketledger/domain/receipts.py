@@ -333,6 +333,14 @@ _ADDRESS_LINE_RE = re.compile(
     r"\bSTREET\b|\bESTATE\b|\d+\s*[樓楼]\s*\d+)"
 )
 _DECORATIVE_LINE_RE = re.compile(r"^[\s\-_=*~·•.+#/\\|]+$")
+_INVALID_ZERO_THREE_DEC_RE = re.compile(r"^-?0(?:\.\d{3,})+$")
+_DOT_THOUSANDS_RE = re.compile(r"^-?[1-9]\d{0,2}(?:\.\d{3})+$")
+_PLU_PREFIX_RE = re.compile(r"^\d{5,}\s+")
+_NEGATIVE_DISCOUNT_TAIL_RE = re.compile(
+    rf"(?:^|\s)(?:-\s*(?:{_CURRENCY_PREFIX_PATTERN}[·•\s]*)?|(?:{_CURRENCY_PREFIX_PATTERN}[·•\s]*)?-)"
+    rf"(\d{{1,5}}(?:,\d{{3}})*(?:[.,]\d{{1,2}})?)(?:\s*{_CURRENCY_SUFFIX_PATTERN})?\s*$"
+)
+_CJK_CHAR_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
 
 _PAYMENT_FOOTER_CJK: tuple[str, ...] = (
     "八達通",
@@ -445,6 +453,8 @@ def _detect_merchant_with_index(lines: Sequence[str]) -> tuple[str | None, int |
             "****" in line
             or _DECORATIVE_LINE_RE.match(line)
             or _PURE_NUMBER_OR_PUNCT_RE.match(line)
+            or _PLU_PREFIX_RE.match(line)
+            or _NEGATIVE_DISCOUNT_TAIL_RE.search(line)
         ):
             continue
         if _ADDRESS_LINE_RE.search(line):
@@ -515,8 +525,12 @@ def _extract_reference_no(lines: Sequence[str]) -> str | None:
 _EU_DECIMAL_COMMA_RE = re.compile(r"^-?\d{1,3}(?:\.\d{3})*,\d{1,2}$|^-?\d+,\d{1,2}$")
 
 
-def _normalize_decimal_token(raw_num: str) -> str:
+def _normalize_decimal_token(raw_num: str) -> str | None:
     compact = re.sub(r"\s+", "", raw_num)
+    if _INVALID_ZERO_THREE_DEC_RE.match(compact):
+        return None
+    if _DOT_THOUSANDS_RE.match(compact):
+        return compact.replace(".", "")
     if _EU_DECIMAL_COMMA_RE.match(compact):
         return compact.replace(".", "").replace(",", ".")
     return compact.replace(",", "")
@@ -535,8 +549,11 @@ def _parse_trailing_amount(line: str, *, allow_loose_integer: bool) -> tuple[Dec
     raw_num = next((grp for grp in match.groups() if grp is not None), None)
     if raw_num is None:
         return None
+    normalized_num = _normalize_decimal_token(raw_num)
+    if normalized_num is None:
+        return None
     try:
-        dec = quantize_money(Decimal(_normalize_decimal_token(raw_num)))
+        dec = quantize_money(Decimal(normalized_num))
     except (InvalidOperation, ValueError):
         return None
     prefix = cleaned[: match.start()].strip()
@@ -624,7 +641,39 @@ _HK_CUES: tuple[str, ...] = (
     "新界",
 )
 _KR_CUES: tuple[str, ...] = ("원", "합계", "결제금액", "부가세")
-_US_CUES: tuple[str, ...] = ("SALES TAX", "STATE TAX", "US MCDONALD", "UNITED STATES", "TRADER JOE")
+_US_CUES_COMPACT: tuple[str, ...] = (
+    "SALESTAX",
+    "STATETAX",
+    "LOCALTAX",
+    "CITYTAX",
+    "COUNTYTAX",
+    "MEALSTAX",
+    "FOODTAX",
+    "USMCDONALD",
+    "MCDVOICE",
+    "UNITEDSTATES",
+    "TRADERJOE",
+    "WALMART",
+    "WHOLEFOODS",
+    "WALGREENS",
+    "CVSPHARMACY",
+    "COSTCOWHOLESALE",
+    "CHIPOTLE",
+    "IN-N-OUT",
+    "CHICK-FIL-A",
+    "HOMEDEPOT",
+    "DOLLARTREE",
+)
+_US_TAX_RATE_RE = re.compile(r"\bTAX\s*\d*\s*\(\s*\d+(?:\.\d+)?%\s*\)")
+_US_STATE_ZIP_RE = re.compile(
+    r"\b(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|"
+    r"MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)"
+    r"\s*,?\s*\d{5}(?:-\d{4})?\b"
+)
+_NON_US_TAX_MARKER_RE = re.compile(r"\b(?:VAT|GST|HST|PST)\b")
+_US_MDY_DATE_RE = re.compile(
+    r"(?:^|\D)(?:0?[1-9]|1[0-2])/(?:1[3-9]|2\d|3[01])/(?:19|20)\d{2}(?:\D|$)"
+)
 
 
 def detect_receipt_currency(lines: Sequence[str], *, default_currency: str = "HKD") -> str:
@@ -635,6 +684,7 @@ def detect_receipt_currency(lines: Sequence[str], *, default_currency: str = "HK
 
     joined = "\n".join(lines)
     upper = joined.upper()
+    compact_upper = re.sub(r"\s+", "", upper)
 
     # 1. Explicit ISO codes & unambiguous prefixed currency symbols
     explicit_checks: tuple[tuple[str, str], ...] = (
@@ -681,8 +731,18 @@ def detect_receipt_currency(lines: Sequence[str], *, default_currency: str = "HK
         return "GBP"
     if _contains_any(upper, _HK_CUES):
         return "HKD"
-    if any(kw in upper for kw in _US_CUES):
-        return "USD"
+    if not _NON_US_TAX_MARKER_RE.search(upper):
+        if _US_TAX_RATE_RE.search(upper) or _US_STATE_ZIP_RE.search(upper):
+            return "USD"
+        if any(kw in compact_upper for kw in _US_CUES_COMPACT):
+            return "USD"
+        if not _CJK_CHAR_RE.search(joined):
+            if re.search(r"\bTAX(?:\s*\d+)?\b", upper) and (
+                "SUBTOTAL" in compact_upper or "TOTAL" in compact_upper
+            ):
+                return "USD"
+            if _US_MDY_DATE_RE.search(upper):
+                return "USD"
     if has_cn:
         return "CNY"
     return fallback
@@ -1014,6 +1074,58 @@ def _build_suggested_note(
     return note[:200]
 
 
+_DATE_PATTERNS = (
+    _DATE_CJK_RE,
+    _DATE_YMD_RE,
+    _DATE_DMY4_RE,
+    _DATE_DMY2_RE,
+    _DATE_DMY_COMPACT_RE,
+)
+_DISCOUNT_SKIP_KEYWORDS: tuple[str, ...] = (
+    *_HEADER_SKIP_KEYWORDS,
+    *_TAX_ONLY_KEYWORDS,
+    "BALANCE",
+    "餘額",
+    "余额",
+    "CHANGE",
+    "找續",
+    "找零",
+    "RUCKGELD",
+    "RÜCKGELD",
+    "お釣り",
+    "おつり",
+    "釣銭",
+    "TENDER",
+)
+
+
+def _sum_pre_boundary_discounts(lines: Sequence[str], boundary_idx: int) -> Decimal:
+    """Sum negative item-level discount lines (e.g. `-28`, `-64`) before the summary section."""
+    total_disc = ZERO
+    for line in lines[:boundary_idx]:
+        if "****" in line or _DECORATIVE_LINE_RE.match(line):
+            continue
+        if _ADDRESS_LINE_RE.search(line) or _REF_NO_RE.search(line):
+            continue
+        if any(pattern.search(line) for pattern in _DATE_PATTERNS):
+            continue
+        if _contains_any(line.upper(), _DISCOUNT_SKIP_KEYWORDS):
+            continue
+        match = _NEGATIVE_DISCOUNT_TAIL_RE.search(line)
+        if match is None:
+            continue
+        normalized_num = _normalize_decimal_token(match.group(1))
+        if normalized_num is None:
+            continue
+        try:
+            amt = quantize_money(Decimal(normalized_num))
+        except (InvalidOperation, ValueError):
+            continue
+        if ZERO < amt < Decimal("100000"):
+            total_disc -= amt
+    return quantize_money(total_disc)
+
+
 def parse_receipt_text(
     raw_text: str | Sequence[str],
     *,
@@ -1045,6 +1157,26 @@ def parse_receipt_text(
     total_amount, boundary_idx = _extract_total_and_boundary(lines)
     items = _extract_items(lines, boundary_idx, merchant_line_idx=merchant_line_idx)
 
+    discount_sum = _sum_pre_boundary_discounts(lines, boundary_idx)
+    items_gross_sum = (
+        quantize_money(sum((item.amount for item in items), start=ZERO)) if items else ZERO
+    )
+    items_net_sum = (
+        quantize_money(items_gross_sum + discount_sum)
+        if quantize_money(items_gross_sum + discount_sum) > ZERO
+        else items_gross_sum
+    )
+
+    if total_amount is not None:
+        if detected_currency in ("JPY", "KRW") and total_amount < Decimal("1.00"):
+            total_amount = None
+        elif len(items) >= 2 and items_net_sum > ZERO:
+            max_item = max(item.amount for item in items)
+            if total_amount < max_item and total_amount < quantize_money(
+                items_net_sum * Decimal("0.50")
+            ):
+                total_amount = None
+
     if total_amount is None and len(items) >= 2:
         prev_sum = quantize_money(sum((item.amount for item in items[:-1]), start=ZERO))
         last_item = items[-1]
@@ -1058,7 +1190,9 @@ def parse_receipt_text(
             items = items[:-1]
 
     if total_amount is None and items:
-        total_amount = quantize_money(sum((item.amount for item in items), start=ZERO))
+        updated_gross = quantize_money(sum((item.amount for item in items), start=ZERO))
+        candidate_net = quantize_money(updated_gross + discount_sum)
+        total_amount = candidate_net if candidate_net > ZERO else updated_gross
 
     fingerprint = compute_receipt_fingerprint(
         merchant=merchant,

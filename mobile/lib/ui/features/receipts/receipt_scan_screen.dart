@@ -265,7 +265,9 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
       }
     }
     if (sum > zeroMoney) {
-      _amountController.text = formatMoneyString(quantizeMoney(sum));
+      setState(() {
+        _amountController.text = formatMoneyString(quantizeMoney(sum));
+      });
     }
   }
 

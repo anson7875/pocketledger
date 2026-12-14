@@ -563,6 +563,42 @@ def build_receipts_vectors() -> dict[str, object]:
                 "합계  3,200원",
             ],
         ),
+        (
+            "usa_mcdonalds_split_spaces_and_tax",
+            [
+                "Valid at participating US McDonald's.",
+                "McDona ld's Restaurant # 10862",
+                "03/13/2019 04:07 PM",
+                "1 Ranch Snack Wrap-Gr1  1.89",
+                "2 McDoub le  2.78",
+                "2 L Coke  2.00",
+                "Tax 1 (5.3%)  0.35",
+                "Tax 2 (4%)  0.27",
+                "Take-Out Total  7.29",
+            ],
+        ),
+        (
+            "japan_supermarket_garbled_total_fallback",
+            [
+                "033102  新生食品心6  -28",
+                "054205  掛紙 浅草海苔  ￥210",
+                "033102  京都厚揚げ  ￥138",
+                "054299  桜えび 冷風乾燥  ￥238",
+                "值1  -64",
+                "021006 舞茸  ￥150",
+                "---",
+                "合計  ￥0.402",
+            ],
+        ),
+        (
+            "japan_dot_thousands_total",
+            [
+                "ライフ スーパー",
+                "2026-05-03",
+                "鮭弁当  ￥500",
+                "合計  ￥9.402",
+            ],
+        ),
         ("empty_text", "   \n  "),
     ]
 

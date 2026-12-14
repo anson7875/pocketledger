@@ -456,8 +456,64 @@ def test_parse_foreign_receipts_currency_dates_and_formats() -> None:
             "GS25 SEOUL",
             "2026-09-12",
             "바나나우유  ₩1700",
-            "합계  1,700원",
+            "합계  3,200원",
         ]
     )
     assert kr.currency == "KRW"
-    assert kr.total_amount == Decimal("1700.00")
+    assert kr.total_amount == Decimal("3200.00")
+
+
+def test_parse_us_split_spaces_and_garbled_japan_supermarket_fallback() -> None:
+    us_spaced = parse_receipt_text(
+        [
+            "Validatparticipating USMcDonald's.",
+            "McDona ld's Restaurant # 10862",
+            "03/13/2019 04:07 PM",
+            "1 Ranch Snack Wrap  1.89",
+            "Tax 1 (5.3%)  0.35",
+            "Take-Out Total  2.24",
+        ]
+    )
+    assert us_spaced.currency == "USD"
+    assert us_spaced.total_amount == Decimal("2.24")
+
+    us_tax_only = parse_receipt_text(
+        [
+            "CORNER BAKERY CAFE",
+            "AUSTIN, TX 78701",
+            "Croissant  4.50",
+            "Subtotal  4.50",
+            "Tax  0.37",
+            "Total  4.87",
+        ]
+    )
+    assert us_tax_only.currency == "USD"
+    assert us_tax_only.total_amount == Decimal("4.87")
+
+    # Garbled 合計 ￥0.402 is rejected; reconciles item sum minus discounts, skipping PLU merchant
+    jp_garbled = parse_receipt_text(
+        [
+            "033102 新生食品心6 -28",
+            "054205 掛紙 浅草海苔 ￥210",
+            "054299 桜えび ￥238",
+            "値1 -64",
+            "021006 舞茸 ￥150",
+            "---",
+            "合計 ￥0.402",
+        ]
+    )
+    assert jp_garbled.currency == "JPY"
+    assert jp_garbled.merchant != "033102 新生食品心6 -28"
+    assert jp_garbled.total_amount == Decimal("506.00")
+
+    # Dot-thousands JPY total (9.402) is normalized to 9402.00 rather than rounded to 9.40
+    jp_dot_thousands = parse_receipt_text(
+        [
+            "ライフ スーパー",
+            "2026-05-03",
+            "鮭弁当 ￥500",
+            "合計 ￥9.402",
+        ]
+    )
+    assert jp_dot_thousands.currency == "JPY"
+    assert jp_dot_thousands.total_amount == Decimal("9402.00")
