@@ -269,3 +269,121 @@ def test_pwa_receipt_scan_confirm_split_handoff_and_settings_rules(client: TestC
     deleted_rule_html = client.post(f"/settings/merchant-rules/{created_rule_id}/delete")
     assert deleted_rule_html.status_code == 200
     assert "已刪除商戶分類規則" in deleted_rule_html.text
+
+
+def test_foreign_receipt_scan_auto_fx_conversion_and_group_currency_handoff(
+    client: TestClient,
+) -> None:
+    """Scan foreign JPY/EUR receipts, convert FX to HKD account, and hand off currency to group."""
+    hkd_acc = client.post(
+        "/api/v1/accounts",
+        json={
+            "name": "港幣銀行帳戶",
+            "account_type": "bank",
+            "currency": "HKD",
+            "initial_balance": "5000.00",
+            "is_default": True,
+        },
+    ).json()
+    group_resp = client.post(
+        "/api/v1/groups",
+        json={
+            "name": "大阪自由行",
+            "currency": "HKD",
+            "members": [{"name": "我", "is_self": True}, {"name": "Ken", "is_self": False}],
+        },
+    )
+    assert group_resp.status_code == 201
+    group_id = group_resp.json()["id"]
+
+    # Scan Japanese receipt -> detects JPY and computes HKD FX preview
+    jpy_scan = client.post(
+        "/api/v1/receipts/scan",
+        data={
+            "text": "\n".join(
+                [
+                    "LAWSON OSAKA",
+                    "2026-05-10",
+                    "おにぎり  ¥200",
+                    "お茶  ¥150",
+                    "合計  ¥350",
+                ]
+            )
+        },
+    )
+    assert jpy_scan.status_code == 200
+    jpy_preview = jpy_scan.json()
+    assert jpy_preview["currency"] == "JPY"
+    assert jpy_preview["total_amount"] == "350.00"
+    assert jpy_preview["base_currency"] == "HKD"
+    assert jpy_preview["fx_rate"] == "0.052000"
+    assert jpy_preview["converted_base_amount"] == "18.20"
+
+    cat_id = jpy_preview["suggested_category_id"] or next(
+        c["id"] for c in client.get("/api/v1/categories?category_type=expense").json()
+    )
+
+    # Confirm into HKD account converts 350.00 JPY -> 18.20 HKD and preserves original note tag
+    confirm_converted = client.post(
+        "/api/v1/receipts/confirm",
+        json={
+            "account_id": hkd_acc["id"],
+            "category_id": cat_id,
+            "amount": "350.00",
+            "occurred_on": "2026-05-10",
+            "note": "LAWSON OSAKA",
+            "receipt_fingerprint": jpy_preview["fingerprint"],
+            "receipt_currency": "JPY",
+            "convert_to_account_currency": True,
+        },
+    )
+    assert confirm_converted.status_code == 201
+    saved = confirm_converted.json()
+    assert saved["amount"] == "18.20"
+    assert saved["currency"] == "HKD"
+    assert "JPY 350.00" in saved["note"]
+
+    # Confirm with convert_to_account_currency=False keeps raw entered amount
+    confirm_raw = client.post(
+        "/api/v1/receipts/confirm",
+        json={
+            "account_id": hkd_acc["id"],
+            "category_id": cat_id,
+            "amount": "18.20",
+            "occurred_on": "2026-05-11",
+            "note": "Manual HKD override",
+            "receipt_currency": "JPY",
+            "convert_to_account_currency": False,
+        },
+    )
+    assert confirm_raw.status_code == 201
+    assert confirm_raw.json()["amount"] == "18.20"
+    assert "JPY" not in confirm_raw.json()["note"]
+
+    # PWA scan renders FX banner and passes prefill_currency to group detail page
+    pwa_preview = client.post(
+        "/receipts/scan",
+        data={
+            "text": "FRESSNAPF GMBH\n04.12.2020\nSUMME EUR 34,09",
+        },
+    )
+    assert pwa_preview.status_code == 200
+    assert "約合 HK$ 286.36" in pwa_preview.text
+    assert "自動以匯率換算為帳戶幣別入帳" in pwa_preview.text
+    assert 'name="currency" value="EUR"' in pwa_preview.text
+
+    handoff = client.get(
+        "/receipts/to-group",
+        params={
+            "group_id": str(group_id),
+            "currency": "EUR",
+            "amount": "34.09",
+            "note": "FRESSNAPF GMBH",
+            "occurred_on": "2020-12-04",
+        },
+        follow_redirects=True,
+    )
+    assert handoff.status_code == 200
+    assert 'value="34.09"' in handoff.text
+    assert 'value="FRESSNAPF GMBH"' in handoff.text
+    assert '<option value="EUR" selected' in handoff.text

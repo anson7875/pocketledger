@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, field_serializer, field_validator
 
+from pocketledger.domain.fx import quantize_rate
 from pocketledger.domain.money import quantize_money
 
 
@@ -68,10 +69,17 @@ class ReceiptScanPreviewResponse(BaseModel):
     suggested_category_name: str | None
     matched_keyword: str | None
     duplicate_match: DuplicateMatchResponse | None
+    base_currency: str = "HKD"
+    fx_rate: Decimal | None = None
+    converted_base_amount: Decimal | None = None
 
-    @field_serializer("total_amount")
-    def serialize_total_amount(self, value: Decimal | None) -> str | None:
+    @field_serializer("total_amount", "converted_base_amount")
+    def serialize_monetary_amount(self, value: Decimal | None) -> str | None:
         return str(quantize_money(value)) if value is not None else None
+
+    @field_serializer("fx_rate")
+    def serialize_fx_rate(self, value: Decimal | None) -> str | None:
+        return str(quantize_rate(value)) if value is not None else None
 
 
 class ReceiptConfirmRequest(BaseModel):
@@ -83,6 +91,8 @@ class ReceiptConfirmRequest(BaseModel):
     occurred_on: date | None = None
     note: str = ""
     receipt_fingerprint: str | None = None
+    receipt_currency: str | None = None
+    convert_to_account_currency: bool = True
 
     @field_validator("amount", mode="before")
     @classmethod

@@ -76,6 +76,7 @@ async def scan_receipt_endpoint(
                 db,
                 raw_bytes,
                 currency=settings.default_currency,
+                base_currency=settings.default_currency,
                 ocr_engine=engine,
             )
         elif text is not None and text.strip():
@@ -83,6 +84,7 @@ async def scan_receipt_endpoint(
                 db,
                 text,
                 currency=settings.default_currency,
+                base_currency=settings.default_currency,
             )
         else:
             raise ValidationError("請上傳收據照片或貼上收據文字。")
@@ -99,9 +101,11 @@ async def scan_receipt_endpoint(
 )
 def confirm_receipt_endpoint(
     payload: ReceiptConfirmRequest,
+    request: Request,
     db: Annotated[Session, Depends(get_db)],
 ) -> TransactionResponse:
     """Save confirmed receipt Expense with optional Receipt Fingerprint."""
+    settings = _get_settings(request)
     try:
         created = receipt_service.confirm_receipt_expense(
             db,
@@ -111,6 +115,9 @@ def confirm_receipt_endpoint(
             occurred_on=payload.occurred_on,
             note=payload.note,
             receipt_fingerprint=payload.receipt_fingerprint,
+            receipt_currency=payload.receipt_currency,
+            convert_to_account_currency=payload.convert_to_account_currency,
+            base_currency=settings.default_currency,
         )
     except DomainError as exc:
         _raise_http_error(exc)

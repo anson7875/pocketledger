@@ -154,4 +154,54 @@ void main() {
     expect(duplicateScan.duplicateMatch, isNotNull);
     expect(duplicateScan.duplicateMatch!.transactionId, created.id);
   });
+
+  test('foreign JPY/EUR receipt scan resolves HKD FX preview and converts on confirm', () async {
+    final receiptsSvc = container.read(receiptsServiceProvider);
+    final accounts =
+        await container.read(accountsServiceProvider).listAccounts();
+    final cats = await container.read(categoriesServiceProvider).listCategories(
+          categoryType: CategoryType.expense,
+        );
+
+    final jpyPreview = await receiptsSvc.scanReceiptText(
+      [
+        'JR SHIKOKU',
+        '2010.-3.11',
+        '金额 ￥ 210（消费税等）',
+      ],
+      currency: 'HKD',
+      baseCurrency: 'HKD',
+    );
+    expect(jpyPreview.currency, 'JPY');
+    expect(formatMoneyString(jpyPreview.totalAmount!), '210.00');
+    expect(jpyPreview.fxRate, Decimal.parse('0.052'));
+    expect(formatMoneyString(jpyPreview.convertedBaseAmount!), '10.92');
+
+    final hkdAcc = accounts.firstWhere((a) => a.currency == 'HKD');
+    final convertedTx = await receiptsSvc.confirmReceiptExpense(
+      accountId: hkdAcc.id,
+      categoryId: cats.first.id,
+      amount: jpyPreview.totalAmount!,
+      occurredOn: jpyPreview.occurredOn,
+      note: 'JR 四國車票',
+      receiptFingerprint: jpyPreview.fingerprint,
+      receiptCurrency: 'JPY',
+      convertToAccountCurrency: true,
+    );
+    expect(convertedTx.currency, 'HKD');
+    expect(formatMoneyString(convertedTx.amount), '10.92');
+    expect(convertedTx.note, contains('JPY 210.00'));
+
+    final unConvertedTx = await receiptsSvc.confirmReceiptExpense(
+      accountId: hkdAcc.id,
+      categoryId: cats.first.id,
+      amount: Decimal.parse('15.00'),
+      occurredOn: DateTime(2026, 5, 11),
+      note: '手動調整港幣',
+      receiptCurrency: 'EUR',
+      convertToAccountCurrency: false,
+    );
+    expect(formatMoneyString(unConvertedTx.amount), '15.00');
+    expect(unConvertedTx.note, '手動調整港幣');
+  });
 }

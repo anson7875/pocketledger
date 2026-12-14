@@ -9,9 +9,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pocketledger.db.models import Account, Transaction, TransactionType
-from pocketledger.domain.errors import ValidationError
+from pocketledger.domain.errors import DomainError, ValidationError
+from pocketledger.domain.fx import ONE_RATE, convert_amount, normalize_currency
+from pocketledger.domain.money import format_money, quantize_money
 from pocketledger.domain.receipts import ReceiptLineItem, parse_receipt_text
 from pocketledger.ocr import OcrEngine, get_default_ocr_engine
+from pocketledger.services import fx as fx_service
 from pocketledger.services import transactions as tx_service
 from pocketledger.services.receipt_rules import suggest_category_for_receipt
 
@@ -46,6 +49,9 @@ class ReceiptScanPreview:
     suggested_category_name: str | None
     matched_keyword: str | None
     duplicate_match: DuplicateMatchView | None
+    base_currency: str = "HKD"
+    fx_rate: Decimal | None = None
+    converted_base_amount: Decimal | None = None
 
 
 def _find_duplicate_match(db: Session, fingerprint: str | None) -> DuplicateMatchView | None:
@@ -78,18 +84,52 @@ def scan_receipt_text(
     raw_text: str | Sequence[str],
     *,
     currency: str = "HKD",
+    base_currency: str = "HKD",
 ) -> ReceiptScanPreview:
     """Parse pasted text or OCR lines into a reviewable ReceiptScanPreview."""
     parsed = parse_receipt_text(raw_text, currency=currency)
     if not parsed.masked_text.strip():
         raise ValidationError("收據內容不可為空。")
 
+    norm_base = normalize_currency(base_currency)
+    resolved_date = parsed.occurred_on or date.today()
+
+    fx_rate: Decimal | None
+    if parsed.currency == norm_base:
+        fx_rate = ONE_RATE
+    else:
+        try:
+            fx_service.seed_default_exchange_rates(db, base_currency=norm_base)
+            fx_rate = fx_service.resolve_rate(
+                db,
+                from_currency=parsed.currency,
+                to_currency=norm_base,
+                as_of_date=resolved_date,
+            )
+        except DomainError:
+            fx_rate = None
+
+    converted_base_amount = (
+        convert_amount(parsed.total_amount, fx_rate)
+        if parsed.total_amount is not None and fx_rate is not None
+        else None
+    )
+
     cat_id, cat_name, matched_kw = suggest_category_for_receipt(
         db,
         merchant=parsed.merchant,
         text=parsed.masked_text,
     )
-    default_account = (
+    matching_currency_account = (
+        db.execute(
+            select(Account)
+            .where(Account.is_archived.is_(False), Account.currency == parsed.currency)
+            .order_by(Account.is_default.desc(), Account.id.asc())
+        )
+        .scalars()
+        .first()
+    )
+    default_account = matching_currency_account or (
         db.execute(
             select(Account)
             .where(Account.is_archived.is_(False))
@@ -102,7 +142,7 @@ def scan_receipt_text(
 
     return ReceiptScanPreview(
         merchant=parsed.merchant,
-        occurred_on=parsed.occurred_on or date.today(),
+        occurred_on=resolved_date,
         total_amount=parsed.total_amount,
         currency=parsed.currency,
         items=parsed.items,
@@ -115,6 +155,9 @@ def scan_receipt_text(
         suggested_category_name=cat_name,
         matched_keyword=matched_kw,
         duplicate_match=duplicate,
+        base_currency=norm_base,
+        fx_rate=fx_rate,
+        converted_base_amount=converted_base_amount,
     )
 
 
@@ -123,6 +166,7 @@ def scan_receipt_image(
     image_bytes: bytes,
     *,
     currency: str = "HKD",
+    base_currency: str = "HKD",
     ocr_engine: OcrEngine | None = None,
 ) -> ReceiptScanPreview:
     """Run in-memory offline OCR on image_bytes (zero disk retention) and return scan preview."""
@@ -130,7 +174,7 @@ def scan_receipt_image(
     lines = engine.extract_text_lines(image_bytes)
     if not lines:
         raise ValidationError("未能從圖片辨識出清晰文字，請重新拍攝或改用貼上文字模式。")
-    return scan_receipt_text(db, lines, currency=currency)
+    return scan_receipt_text(db, lines, currency=currency, base_currency=base_currency)
 
 
 def confirm_receipt_expense(
@@ -142,19 +186,48 @@ def confirm_receipt_expense(
     occurred_on: date | None = None,
     note: str = "",
     receipt_fingerprint: str | None = None,
+    receipt_currency: str | None = None,
+    convert_to_account_currency: bool = True,
+    base_currency: str = "HKD",
 ) -> tx_service.TransactionView:
     """Confirm and save a scanned receipt as a personal Expense Transaction."""
     cleaned_fp = receipt_fingerprint.strip() if receipt_fingerprint else None
     if cleaned_fp is not None and len(cleaned_fp) > 64:
         raise ValidationError("收據指紋格式無效。")
 
+    norm_base = normalize_currency(base_currency)
+    q_amount = quantize_money(amount)
+    final_amount = q_amount
+    final_note = note.strip()
+
+    if receipt_currency and receipt_currency.strip() and convert_to_account_currency:
+        norm_rec_cur = normalize_currency(receipt_currency)
+        account = db.get(Account, account_id)
+        if account is not None and norm_rec_cur != account.currency:
+            fx_service.seed_default_exchange_rates(db, base_currency=norm_base)
+            rate = fx_service.resolve_rate(
+                db,
+                from_currency=norm_rec_cur,
+                to_currency=account.currency,
+                as_of_date=occurred_on or date.today(),
+            )
+            final_amount = convert_amount(q_amount, rate)
+            if norm_rec_cur not in final_note.upper():
+                suffix = f" ({format_money(q_amount, norm_rec_cur)})"
+                if final_note:
+                    max_base_len = max(0, 200 - len(suffix))
+                    final_note = f"{final_note[:max_base_len].rstrip()}{suffix}"
+                else:
+                    final_note = suffix.lstrip()[:200]
+
     return tx_service.create_transaction(
         db,
         transaction_type=TransactionType.EXPENSE,
         account_id=account_id,
         category_id=category_id,
-        amount=amount,
+        amount=final_amount,
         occurred_on=occurred_on,
-        note=note,
+        note=final_note,
         receipt_fingerprint=cleaned_fp,
+        base_currency=norm_base,
     )

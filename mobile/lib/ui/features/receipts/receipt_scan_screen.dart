@@ -6,12 +6,15 @@ import '../../../data/db/converters.dart';
 import '../../../data/db/database.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/errors.dart';
+import '../../../domain/fx.dart';
 import '../../../domain/money.dart';
 import '../../../providers/app_providers.dart';
 import '../../../services/accounts_service.dart';
+import '../../../services/groups_service.dart';
 import '../../../services/receipts_service.dart';
 import '../../theme/bento_theme.dart';
 import '../../widgets/bento_shared.dart';
+import '../groups/group_detail_screen.dart';
 
 class ReceiptScanScreen extends ConsumerStatefulWidget {
   const ReceiptScanScreen({super.key, this.embedded = false});
@@ -33,8 +36,13 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
 
   ReceiptScanPreview? _preview;
   Set<int> _selectedItems = <int>{};
+  String _selectedCurrency = 'HKD';
+  bool _convertToAccountCurrency = true;
+  Decimal? _baseFxRate;
+  Decimal? _accountFxRate;
   int? _accountId;
   int? _categoryId;
+  int? _selectedGroupId;
   DateTime _occurredOn = DateTime.now();
 
   @override
@@ -56,10 +64,14 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
       if (boxes == null) {
         return;
       }
-      final currency = ref.read(defaultCurrencyProvider);
+      final baseCurrency = ref.read(defaultCurrencyProvider);
       final preview = await ref
           .read(receiptsServiceProvider)
-          .scanReceiptBoxes(boxes, currency: currency);
+          .scanReceiptBoxes(
+            boxes,
+            currency: baseCurrency,
+            baseCurrency: baseCurrency,
+          );
       _applyPreview(preview);
     } on DomainError catch (exc) {
       if (mounted) {
@@ -87,10 +99,14 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
       if (boxes == null) {
         return;
       }
-      final currency = ref.read(defaultCurrencyProvider);
+      final baseCurrency = ref.read(defaultCurrencyProvider);
       final preview = await ref
           .read(receiptsServiceProvider)
-          .scanReceiptBoxes(boxes, currency: currency);
+          .scanReceiptBoxes(
+            boxes,
+            currency: baseCurrency,
+            baseCurrency: baseCurrency,
+          );
       _applyPreview(preview);
     } on DomainError catch (exc) {
       if (mounted) {
@@ -113,10 +129,14 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
     }
     setState(() => _scanning = true);
     try {
-      final currency = ref.read(defaultCurrencyProvider);
+      final baseCurrency = ref.read(defaultCurrencyProvider);
       final preview = await ref
           .read(receiptsServiceProvider)
-          .scanReceiptText(_pasteController.text, currency: currency);
+          .scanReceiptText(
+            _pasteController.text,
+            currency: baseCurrency,
+            baseCurrency: baseCurrency,
+          );
       _applyPreview(preview);
     } on DomainError catch (exc) {
       if (mounted) {
@@ -138,6 +158,12 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
       _selectedItems = {
         for (var i = 0; i < preview.items.length; i++) i,
       };
+      _selectedCurrency = supportedCurrencyCodes.contains(preview.currency)
+          ? preview.currency
+          : preview.baseCurrency;
+      _convertToAccountCurrency = true;
+      _baseFxRate = preview.fxRate;
+      _accountFxRate = null;
       _amountController.text = preview.totalAmount != null
           ? formatMoneyString(preview.totalAmount!)
           : '';
@@ -146,6 +172,85 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
       _categoryId = preview.suggestedCategoryId;
       _occurredOn = preview.occurredOn;
     });
+    Future.microtask(_refreshLiveFxRates);
+  }
+
+  Future<void> _refreshLiveFxRates() async {
+    final targetCur = _selectedCurrency;
+    final baseCur = ref.read(defaultCurrencyProvider);
+    final fxSvc = ref.read(fxServiceProvider);
+    final accounts = ref.read(activeAccountsProvider).valueOrNull ?? const [];
+    final selectedAcc = accounts.where((a) => a.id == _accountId).firstOrNull ??
+        accounts.firstOrNull;
+    final accCur = selectedAcc?.currency ?? baseCur;
+
+    Decimal? nextBaseRate;
+    Decimal? nextAccRate;
+    try {
+      await fxSvc.seedDefaultExchangeRates(baseCurrency: baseCur);
+      nextBaseRate = targetCur == baseCur
+          ? oneRate
+          : await fxSvc.resolveRate(
+              fromCurrency: targetCur,
+              toCurrency: baseCur,
+              asOfDate: _occurredOn,
+            );
+      nextAccRate = targetCur == accCur
+          ? oneRate
+          : await fxSvc.resolveRate(
+              fromCurrency: targetCur,
+              toCurrency: accCur,
+              asOfDate: _occurredOn,
+            );
+    } on DomainError {
+      nextBaseRate = targetCur == baseCur ? oneRate : null;
+      nextAccRate = targetCur == accCur ? oneRate : null;
+    }
+
+    if (!mounted || _selectedCurrency != targetCur) {
+      return;
+    }
+    setState(() {
+      _baseFxRate = nextBaseRate;
+      _accountFxRate = nextAccRate;
+    });
+  }
+
+  Decimal? _tryParseEnteredAmount() {
+    try {
+      final q = quantizeMoney(_amountController.text);
+      return q > zeroMoney ? q : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _handoffToGroup(int groupId) async {
+    try {
+      final detail = await ref.read(groupsServiceProvider).getGroup(groupId);
+      if (!mounted) {
+        return;
+      }
+      if (detail.members.isEmpty) {
+        showAppSnackBar(context, '該群組尚無成員，請先至群組新增成員後再分帳。', isError: true);
+        return;
+      }
+      await showGroupExpenseSheet(
+        context,
+        detail: detail,
+        prefillDescription: _noteController.text.trim(),
+        prefillAmount: _tryParseEnteredAmount(),
+        prefillCurrency: _selectedCurrency,
+        prefillOccurredOn: _occurredOn,
+      );
+      if (mounted) {
+        ref.invalidate(groupsProvider);
+      }
+    } on DomainError catch (exc) {
+      if (mounted) {
+        showAppSnackBar(context, exc.message, isError: true);
+      }
+    }
   }
 
   void _syncAmountFromSelectedItems() {
@@ -205,6 +310,8 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
                 occurredOn: _occurredOn,
                 note: _noteController.text,
                 receiptFingerprint: preview.fingerprint,
+                receiptCurrency: _selectedCurrency,
+                convertToAccountCurrency: _convertToAccountCurrency,
                 baseCurrency: ref.read(defaultCurrencyProvider),
               );
       bumpLedgerRevision(ref);
@@ -215,6 +322,10 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
         setState(() {
           _preview = null;
           _selectedItems = <int>{};
+          _selectedCurrency = ref.read(defaultCurrencyProvider);
+          _convertToAccountCurrency = true;
+          _baseFxRate = null;
+          _accountFxRate = null;
           _amountController.clear();
           _noteController.clear();
           _pasteController.clear();
@@ -396,13 +507,27 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final dup = preview.duplicateMatch;
 
-    final effectiveAccountId = accounts.any((a) => a.id == _accountId)
-        ? _accountId
-        : (accounts.isNotEmpty ? accounts.first.id : null);
+    final effectiveAccount = accounts.where((a) => a.id == _accountId).firstOrNull ??
+        accounts.firstOrNull;
+    final effectiveAccountId = effectiveAccount?.id;
     final effectiveCategoryId =
         expenseCategories.any((c) => c.id == _categoryId)
             ? _categoryId
             : (expenseCategories.isNotEmpty ? expenseCategories.first.id : null);
+    final baseCurrency = ref.watch(defaultCurrencyProvider);
+    final groups = ref.watch(groupsProvider).valueOrNull ?? const <SplitGroupSummary>[];
+    final effectiveGroupId = groups.any((g) => g.id == _selectedGroupId)
+        ? _selectedGroupId
+        : (groups.isNotEmpty ? groups.first.id : null);
+    final enteredAmount = _tryParseEnteredAmount();
+    final convertedBasePreview = (enteredAmount != null && _baseFxRate != null)
+        ? convertAmount(enteredAmount, _baseFxRate!)
+        : null;
+    final convertedAccountPreview = (enteredAmount != null &&
+            _accountFxRate != null &&
+            effectiveAccount != null)
+        ? convertAmount(enteredAmount, _accountFxRate!)
+        : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -584,15 +709,103 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _amountController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(
-                    labelText: '實付總金額 (${preview.currency})',
-                    hintText: '0.00',
-                  ),
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 112,
+                      child: DropdownButtonFormField<String>(
+                        key: ValueKey('rec_cur_$_selectedCurrency'),
+                        initialValue:
+                            supportedCurrencyCodes.contains(_selectedCurrency)
+                                ? _selectedCurrency
+                                : baseCurrency,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: '收據幣別'),
+                        items: [
+                          for (final (code, _) in supportedCurrencies)
+                            DropdownMenuItem(
+                              value: code,
+                              child: Text(
+                                code,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
+                            ),
+                        ],
+                        onChanged: (val) {
+                          if (val == null || val == _selectedCurrency) {
+                            return;
+                          }
+                          setState(() {
+                            _selectedCurrency = val;
+                            _baseFxRate = val == baseCurrency ? oneRate : null;
+                            _accountFxRate = null;
+                          });
+                          _refreshLiveFxRates();
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _amountController,
+                        onChanged: (_) => setState(() {}),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: '實付總金額 ($_selectedCurrency)',
+                          hintText: '0.00',
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+                if (_selectedCurrency != baseCurrency) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colorScheme.secondaryContainer
+                          .withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: BentoColors.cardBorderColor(brightness),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          convertedBasePreview != null
+                              ? '約合 ${formatMoney(convertedBasePreview, currency: baseCurrency)}'
+                              : '外幣自動匯率換算',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: colorScheme.onSecondaryContainer,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        if (_baseFxRate != null)
+                          Text(
+                            '1 $_selectedCurrency = ${_baseFxRate!} $baseCurrency',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: colorScheme.onSecondaryContainer
+                                  .withValues(alpha: 0.8),
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 DropdownButtonFormField<int>(
                   key: ValueKey('rec_acc_$effectiveAccountId'),
@@ -610,7 +823,13 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
                         ),
                       ),
                   ],
-                  onChanged: (val) => setState(() => _accountId = val),
+                  onChanged: (val) {
+                    setState(() {
+                      _accountId = val;
+                      _accountFxRate = null;
+                    });
+                    _refreshLiveFxRates();
+                  },
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<int>(
@@ -642,6 +861,7 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
                     );
                     if (picked != null && mounted) {
                       setState(() => _occurredOn = picked);
+                      await _refreshLiveFxRates();
                     }
                   },
                   icon: const Icon(Icons.calendar_today_outlined, size: 16),
@@ -652,6 +872,24 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
                   controller: _noteController,
                   decoration: const InputDecoration(labelText: '交易備註'),
                 ),
+                if (effectiveAccount != null &&
+                    _selectedCurrency != effectiveAccount.currency) ...[
+                  const SizedBox(height: 8),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(
+                      '自動換算為帳戶幣別 (${effectiveAccount.currency}) 入帳',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    value: _convertToAccountCurrency,
+                    onChanged: (val) =>
+                        setState(() => _convertToAccountCurrency = val),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 FilledButton(
                   onPressed: _saving
@@ -663,12 +901,78 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  child: Text(_saving ? '入帳中...' : '確認入帳'),
+                  child: Text(
+                    _saving
+                        ? '入帳中...'
+                        : (_convertToAccountCurrency &&
+                                effectiveAccount != null &&
+                                _selectedCurrency != effectiveAccount.currency &&
+                                convertedAccountPreview != null)
+                            ? '確認換算並入帳 (${formatMoney(convertedAccountPreview, currency: effectiveAccount.currency)})'
+                            : '確認入帳',
+                  ),
                 ),
               ],
             ),
           ),
         ),
+        if (groups.isNotEmpty && effectiveGroupId != null) ...[
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    '帶入分帳群組',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '直接把此張收據的外幣金額與日期帶入旅行／日常分帳群組',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<int>(
+                          key: ValueKey('rec_grp_$effectiveGroupId'),
+                          initialValue: effectiveGroupId,
+                          isExpanded: true,
+                          decoration: const InputDecoration(labelText: '選擇群組'),
+                          items: [
+                            for (final grp in groups)
+                              DropdownMenuItem(
+                                value: grp.id,
+                                child: Text(
+                                  '${grp.name} (${grp.currency})',
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
+                                ),
+                              ),
+                          ],
+                          onChanged: (val) =>
+                              setState(() => _selectedGroupId = val),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      FilledButton.tonalIcon(
+                        onPressed: () => _handoffToGroup(effectiveGroupId),
+                        icon: const Icon(Icons.group_add_outlined, size: 18),
+                        label: const Text('帶入群組分帳 →'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
 
         // Masked Text Preview

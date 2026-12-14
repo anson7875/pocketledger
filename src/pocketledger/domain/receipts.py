@@ -36,6 +36,10 @@ _NET_TOTAL_KEYWORDS: tuple[str, ...] = (
     "TOTAL DUE",
     "AMOUNT DUE",
     "AMOUNT PAYABLE",
+    "BALANCE DUE",
+    "TO PAY",
+    "TOTAL TO PAY",
+    "CARD TOTAL",
     "PAYABLE",
     "實際應付金額",
     "实际应付金额",
@@ -58,10 +62,22 @@ _NET_TOTAL_KEYWORDS: tuple[str, ...] = (
     "净额",
     "付金額",
     "付金额",
+    "ご請求額",
+    "お買上合計",
+    "お会計",
+    "税込合計",
+    "ZU ZAHLEN",
+    "GESAMTBETRAG",
+    "NET A PAYER",
+    "TOTAL TTC",
+    "IMPORTE TOTAL",
+    "결제금액",
+    "총결제금액",
 )
 
 _GROSS_TOTAL_KEYWORDS: tuple[str, ...] = (
     "TOTAL AMOUNT",
+    "TOTAL-EFT",
     "TOTAL",
     "總金額",
     "总金额",
@@ -71,8 +87,16 @@ _GROSS_TOTAL_KEYWORDS: tuple[str, ...] = (
     "总计",
     "合計",
     "合计",
+    "合 計",
     "合共",
+    "SUMME",
+    "GESAMT",
+    "MONTANT TOTAL",
+    "お買上金額",
+    "합계",
 )
+
+_FALLBACK_AMOUNT_KEYWORDS: tuple[str, ...] = ("金額", "金额")
 
 _TOTAL_KEYWORDS: tuple[str, ...] = (*_NET_TOTAL_KEYWORDS, *_GROSS_TOTAL_KEYWORDS)
 
@@ -98,7 +122,30 @@ _SUMMARY_ONLY_KEYWORDS: tuple[str, ...] = (
     "四舍五入",
 )
 
+_TAX_ONLY_KEYWORDS: tuple[str, ...] = (
+    "TAX",
+    "VAT",
+    "V.A.T",
+    "GST",
+    "MWST",
+    "UST",
+    "TVA",
+    "IVA",
+    "消費税",
+    "消費稅",
+    "内消費税",
+    "内消費稅",
+    "内税",
+    "外税",
+    "營業稅",
+    "営業税",
+    "稅額",
+    "부가세",
+    "면세",
+)
+
 _NON_TOTAL_EXCLUSIONS: tuple[str, ...] = (
+    "CHANGE DUE",
     "CHANGE",
     "找續",
     "找续",
@@ -128,6 +175,8 @@ _NON_TOTAL_EXCLUSIONS: tuple[str, ...] = (
     "FPS",
     "轉數快",
     "转数快",
+    "TENDERED",
+    "TENDER",
     "SAVED",
     "DISCOUNT",
     "節省",
@@ -161,6 +210,21 @@ _NON_TOTAL_EXCLUSIONS: tuple[str, ...] = (
     "ROUNDING",
     "預付",
     "预付",
+    "お預り",
+    "お預かり",
+    "お釣り",
+    "おつり",
+    "釣銭",
+    "ポイント",
+    "残高",
+    "悠遊卡",
+    "一卡通",
+    "點數",
+    "RUCKGELD",
+    "RÜCKGELD",
+    "GEGEBEN",
+    "RENDU",
+    "거스름돈",
 )
 
 _HEADER_SKIP_KEYWORDS: tuple[str, ...] = (
@@ -226,24 +290,41 @@ _REF_NO_RE = re.compile(
 
 _DATE_CJK_RE = re.compile(r"(20\d{2})\s*年\s*(0?[1-9]|1[0-2])\s*月\s*(0?[1-9]|[12]\d|3[01])\s*日")
 _DATE_YMD_RE = re.compile(
-    r"(?<!\d)(20\d{2})[-/.](0?[1-9]|1[0-2])[-/.]([12]\d|3[01]|0?[1-9])(?:(?=\d{2}:\d{2})|(?!\d))"
+    r"(?<!\d)(20\d{2})[-/.]+(0?[1-9]|1[0-2])[-/.]+([12]\d|3[01]|0?[1-9])(?:(?=\d{2}:\d{2}|T\d{2}:\d{2})|(?!\d))"
 )
 _DATE_DMY4_RE = re.compile(
-    r"(?<!\d)(0?[1-9]|[12]\d|3[01])[-/.](0?[1-9]|1[0-2])[-/.](20\d{2})(?!\d)"
+    r"(?<!\d)(0?[1-9]|[12]\d|3[01])[-/.](0?[1-9]|[12]\d|3[01])[-/.](20\d{2})(?:(?=\d{2}:\d{2})|(?!\d))"
 )
 _DATE_DMY2_RE = re.compile(r"(?<!\d)(0?[1-9]|[12]\d|3[01])[-/.](0?[1-9]|1[0-2])[-/.](\d{2})(?!\d)")
 _DATE_DMY_COMPACT_RE = re.compile(
     r"(?<!\d)(0[1-9]|[12]\d|3[01])(0[1-9]|1[0-2])(20\d{2})(?=[/\sT]|$)"
 )
 
-_STRICT_PRICE_RE = re.compile(
-    r"(?:(?:HK\$|HKD|\$)\s*(-?\d{1,6}(?:,\d{3})*(?:\.\d{1,2})?)|(-?\d{1,6}(?:,\d{3})*\.\d{1,2}))\s*$"
+_CURRENCY_PREFIX_PATTERN = (
+    r"(?:HK\$|US\$|NT\$|S\$|SG\$|A\$|AU\$|C\$|CA\$|JP¥|CN¥|"
+    r"HKD|USD|JPY|CNY|RMB|TWD|NTD|GBP|EUR|SGD|AUD|CAD|KRW|[$¥€£₩])"
 )
-_LOOSE_TOTAL_PRICE_RE = re.compile(r"(?:HK\$|HKD|\$)?\s*(-?\d{1,5}(?:,\d{3})*(?:\.\d{1,2})?)\s*$")
+_CURRENCY_SUFFIX_PATTERN = r"(?:円|元|원|€|EUR|USD|JPY|HKD|GBP|KRW|TWD|CNY|RMB|SGD|AUD|CAD)"
+_NUM_WITH_FRAC_RE = r"-?\d{1,7}(?:[,.]\d{3})*(?:\.\d{1,2}|,\s?\d{2})"
+_NUM_ANY_RE = r"-?\d{1,7}(?:[,.]\d{3})*(?:\.\d{1,2}|,\s?\d{1,2})?"
+
+_STRICT_PRICE_RE = re.compile(
+    rf"(?:{_CURRENCY_PREFIX_PATTERN}[·•\s]*({_NUM_ANY_RE})|({_NUM_WITH_FRAC_RE})|({_NUM_ANY_RE})\s*{_CURRENCY_SUFFIX_PATTERN})\s*(?:{_CURRENCY_SUFFIX_PATTERN})?\s*$"
+)
+_LOOSE_TOTAL_PRICE_RE = re.compile(
+    rf"(?:{_CURRENCY_PREFIX_PATTERN}[·•\s]*)?({_NUM_ANY_RE})(?:\s*{_CURRENCY_SUFFIX_PATTERN})?\s*$"
+)
+_TRAILING_TAX_NOTE_RE = re.compile(
+    r"(?:\s*\((?:[^)]*(?:消費税|消費稅|消费税|税込|税抜|TAX|VAT|GST|INCL)[^)]*)\)|"
+    r"(?<=\d)\s*[A-DT]|(?<=[0-9])\s+[A-DT])\s*$",
+    re.IGNORECASE,
+)
 _QTY_PREFIX_RE = re.compile(r"^\s*(?:(\d{1,2})\s*[xX×*]\s+|[xX×](\d{1,2})\s+)")
 _QTY_SUFFIX_RE = re.compile(r"(?:\s+[xX×]\s*|\s*×\s*)(\d{1,2})\s*$")
 _QTY_COLUMN_RE = re.compile(r"\s{2,}(\d{1,2})\s*$")
-_UNIT_PRICE_SUFFIX_RE = re.compile(r"\s*@\s*(?:HK\$|HKD|\$)?\d{1,6}(?:,\d{3})*(?:\.\d{1,2})?\s*$")
+_UNIT_PRICE_SUFFIX_RE = re.compile(
+    rf"\s*@\s*(?:{_CURRENCY_PREFIX_PATTERN})?\s*\d{{1,7}}(?:,\d{{3}})*(?:[.,]\d{{1,2}})?\s*$"
+)
 _STANDALONE_QTY_RE = re.compile(r"^(?:(\d{1,2})|[xX×*]\s*(\d{1,2})|(\d{1,2})\s*[xX×*])$")
 _PURE_NUMBER_OR_PUNCT_RE = re.compile(r"^[\d\s\-/:.#*()+=]+$")
 _ADDRESS_LINE_RE = re.compile(
@@ -395,10 +476,19 @@ def _extract_date(lines: Sequence[str]) -> date | None:
             except ValueError:
                 continue
         for match in _DATE_DMY4_RE.finditer(line):
-            try:
-                return date(int(match.group(3)), int(match.group(2)), int(match.group(1)))
-            except ValueError:
-                continue
+            first = int(match.group(1))
+            second = int(match.group(2))
+            year = int(match.group(3))
+            if second <= 12:
+                try:
+                    return date(year, second, first)
+                except ValueError:
+                    pass
+            if first <= 12:
+                try:
+                    return date(year, first, second)
+                except ValueError:
+                    pass
         for match in _DATE_DMY2_RE.finditer(line):
             try:
                 return date(2000 + int(match.group(3)), int(match.group(2)), int(match.group(1)))
@@ -422,31 +512,180 @@ def _extract_reference_no(lines: Sequence[str]) -> str | None:
     return None
 
 
+_EU_DECIMAL_COMMA_RE = re.compile(r"^-?\d{1,3}(?:\.\d{3})*,\d{1,2}$|^-?\d+,\d{1,2}$")
+
+
+def _normalize_decimal_token(raw_num: str) -> str:
+    compact = re.sub(r"\s+", "", raw_num)
+    if _EU_DECIMAL_COMMA_RE.match(compact):
+        return compact.replace(".", "").replace(",", ".")
+    return compact.replace(",", "")
+
+
+def _strip_trailing_tax_noise(line: str) -> str:
+    return _TRAILING_TAX_NOTE_RE.sub("", line).strip()
+
+
 def _parse_trailing_amount(line: str, *, allow_loose_integer: bool) -> tuple[Decimal, str] | None:
+    cleaned = _strip_trailing_tax_noise(line)
     pattern = _LOOSE_TOTAL_PRICE_RE if allow_loose_integer else _STRICT_PRICE_RE
-    match = pattern.search(line)
+    match = pattern.search(cleaned)
     if match is None:
         return None
     raw_num = next((grp for grp in match.groups() if grp is not None), None)
     if raw_num is None:
         return None
     try:
-        dec = quantize_money(Decimal(raw_num.replace(",", "")))
+        dec = quantize_money(Decimal(_normalize_decimal_token(raw_num)))
     except (InvalidOperation, ValueError):
         return None
-    prefix = line[: match.start()].strip()
+    prefix = cleaned[: match.start()].strip()
     return dec, prefix
 
 
 _CJK_SIMP_TO_TRAD_TABLE = str.maketrans(
-    "总额计实应净销优节续现达余银联宝转数积权电话据发预缴舍",
-    "總額計實應淨銷優節續現達餘銀聯寶轉數積權電話據發預繳捨",
+    "总额计实应净销优节续现达余银联宝转数积权电话据发预缴舍统机湾圆领书税购买币韩",
+    "總額計實應淨銷優節續現達餘銀聯寶轉數積權電話據發預繳捨統機灣圓領書稅購買幣韓",
 )
 
 
 def _contains_any(upper_line: str, keywords: Sequence[str]) -> bool:
     normalized = upper_line.translate(_CJK_SIMP_TO_TRAD_TABLE)
     return any(kw in normalized or kw in upper_line for kw in keywords)
+
+
+_EU_EUR_CUES: tuple[str, ...] = (
+    "MWST",
+    "SUMME",
+    "GESAMTBETRAG",
+    "RUCKGELD",
+    "RÜCKGELD",
+    "KASSENBON",
+    "ZAHLUNG",
+    "NETTO",
+    "BRUTTO",
+    "TVA",
+    "TOTAL TTC",
+    "NET A PAYER",
+    "EURO",
+    "REPUBLIC OF IRELAND",
+    "DUBLIN",
+    "WIEN",
+    "BERLIN",
+    "PARIS",
+    "AMSTERDAM",
+    "ROTTERDAM",
+)
+_JP_CUES: tuple[str, ...] = (
+    "円",
+    "税込",
+    "消費税",
+    "消費稅",
+    "内税",
+    "外税",
+    "お預り",
+    "お預かり",
+    "お釣り",
+    "おつり",
+    "釣銭",
+    "領収書",
+    "領収年月日",
+    "レシート",
+    "株式会社",
+)
+_TW_CUES: tuple[str, ...] = (
+    "統一發票",
+    "統一超商",
+    "電子發票證明聯",
+    "新台幣",
+    "新臺幣",
+    "載具",
+    "悠遊卡",
+    "一卡通",
+    "台北市",
+    "臺北市",
+    "新北市",
+)
+_CN_CUES: tuple[str, ...] = (
+    "人民幣",
+    "微信支付",
+    "電子發票",
+    "發票代碼",
+    "實付金額",
+)
+_HK_CUES: tuple[str, ...] = (
+    "八達通",
+    "OCTOPUS",
+    "轉數快",
+    "PAYME",
+    "香港",
+    "HONG KONG",
+    "九龍",
+    "新界",
+)
+_KR_CUES: tuple[str, ...] = ("원", "합계", "결제금액", "부가세")
+_US_CUES: tuple[str, ...] = ("SALES TAX", "STATE TAX", "US MCDONALD", "UNITED STATES", "TRADER JOE")
+
+
+def detect_receipt_currency(lines: Sequence[str], *, default_currency: str = "HKD") -> str:
+    """Infer ISO 4217 currency code from receipt OCR lines, falling back to `default_currency`."""
+    fallback = default_currency.strip().upper() or "HKD"
+    if not lines:
+        return fallback
+
+    joined = "\n".join(lines)
+    upper = joined.upper()
+
+    # 1. Explicit ISO codes & unambiguous prefixed currency symbols
+    explicit_checks: tuple[tuple[str, str], ...] = (
+        ("HKD", r"HK\$|\bHKD\b"),
+        ("USD", r"US\$|USD\$|\bUSD\b"),
+        ("TWD", r"NT\$|\bTWD\b|\bNTD\b"),
+        ("SGD", r"SG?\$|\bSGD\b"),
+        ("AUD", r"AU?\$|\bAUD\b"),
+        ("CAD", r"CA?\$|\bCAD\b"),
+        ("EUR", r"€|\bEUR\b"),
+        ("GBP", r"£|\bGBP\b"),
+        ("KRW", r"₩|\bKRW\b"),
+        ("JPY", r"JP¥|\bJPY\b"),
+        ("CNY", r"CN¥|\bCNY\b|\bRMB\b"),
+    )
+    for code, pat in explicit_checks:
+        if re.search(pat, upper):
+            return code
+
+    # 2. Disambiguate ¥ (JPY vs CNY) and strong regional cues
+    has_jp = _contains_any(upper, _JP_CUES)
+    has_cn = _contains_any(upper, _CN_CUES)
+    if "¥" in joined:
+        if has_jp:
+            return "JPY"
+        if has_cn:
+            return "CNY"
+        if re.search(r"¥\s*\d+(?:,\d{3})*(?:\s|$|[（(])", joined):
+            return "JPY"
+        return "CNY"
+
+    if has_jp:
+        return "JPY"
+    if _contains_any(upper, _TW_CUES):
+        return "TWD"
+    if _contains_any(upper, _KR_CUES):
+        return "KRW"
+    if _contains_any(upper, _EU_EUR_CUES):
+        return "EUR"
+    if re.search(r"\bVAT\b", upper) and any(
+        kw in upper
+        for kw in ("UNITED KINGDOM", "LONDON", "POUND", "TESCO", "SAINSBURY", "WAITROSE")
+    ):
+        return "GBP"
+    if _contains_any(upper, _HK_CUES):
+        return "HKD"
+    if any(kw in upper for kw in _US_CUES):
+        return "USD"
+    if has_cn:
+        return "CNY"
+    return fallback
 
 
 def _is_payment_footer_line(line: str) -> bool:
@@ -479,11 +718,16 @@ def _extract_payment_amount(lines: Sequence[str], payment_idx: int | None) -> De
     return None
 
 
+def _has_total_keyword(upper_line: str) -> bool:
+    return _contains_any(upper_line, _TOTAL_KEYWORDS)
+
+
 def _find_total_by_keywords(
     lines: Sequence[str],
     keywords: Sequence[str],
     *,
     exclude_subtotals: bool,
+    allow_tax_note: bool = False,
 ) -> tuple[Decimal, int] | None:
     """Scan bottom-up for an amount associated with any keyword in `keywords`."""
     for idx in range(len(lines) - 1, -1, -1):
@@ -494,6 +738,12 @@ def _find_total_by_keywords(
             continue
         if _contains_any(upper, _NON_TOTAL_EXCLUSIONS):
             continue
+        if (
+            not allow_tax_note
+            and _contains_any(upper, _TAX_ONLY_KEYWORDS)
+            and not _has_total_keyword(upper)
+        ):
+            continue
 
         parsed = _parse_trailing_amount(lines[idx], allow_loose_integer=True)
         if parsed is not None and parsed[0] > ZERO:
@@ -502,7 +752,9 @@ def _find_total_by_keywords(
         # Handle OCR splitting keyword and amount across adjacent lines
         if idx + 1 < len(lines):
             next_upper = lines[idx + 1].upper()
-            if not _contains_any(next_upper, _NON_TOTAL_EXCLUSIONS):
+            if not _contains_any(next_upper, _NON_TOTAL_EXCLUSIONS) and not (
+                _contains_any(next_upper, _TAX_ONLY_KEYWORDS) and not _has_total_keyword(next_upper)
+            ):
                 next_parsed = _parse_trailing_amount(lines[idx + 1], allow_loose_integer=False)
                 if next_parsed is not None and next_parsed[0] > ZERO and not next_parsed[1]:
                     return next_parsed[0], idx
@@ -517,6 +769,7 @@ def _resolve_summary_boundary(lines: Sequence[str], total_idx: int) -> int:
         *_TOTAL_KEYWORDS,
         *_SUBTOTAL_KEYWORDS,
         *_SUMMARY_ONLY_KEYWORDS,
+        *_TAX_ONLY_KEYWORDS,
         *_NON_TOTAL_EXCLUSIONS,
     )
     for idx in range(total_idx - 1, min_idx - 1, -1):
@@ -562,6 +815,15 @@ def _extract_total_and_boundary(
     sub_match = _find_total_by_keywords(lines, _SUBTOTAL_KEYWORDS, exclude_subtotals=False)
     if sub_match is not None:
         return sub_match[0], _resolve_summary_boundary(lines, sub_match[1])
+
+    fallback_amt_match = _find_total_by_keywords(
+        lines,
+        _FALLBACK_AMOUNT_KEYWORDS,
+        exclude_subtotals=True,
+        allow_tax_note=True,
+    )
+    if fallback_amt_match is not None:
+        return fallback_amt_match[0], _resolve_summary_boundary(lines, fallback_amt_match[1])
 
     first_payment_idx = _find_first_payment_idx(lines)
     search_end = first_payment_idx if first_payment_idx is not None else len(lines)
@@ -672,6 +934,7 @@ def _extract_items(
     pending_desc_parts: list[str] = []
     excluded_keywords = (
         *_NON_TOTAL_EXCLUSIONS,
+        *_TAX_ONLY_KEYWORDS,
         *_TOTAL_KEYWORDS,
         *_SUBTOTAL_KEYWORDS,
         *_SUMMARY_ONLY_KEYWORDS,
@@ -775,6 +1038,7 @@ def parse_receipt_text(
             suggested_note="掃描收據支出",
         )
 
+    detected_currency = detect_receipt_currency(lines, default_currency=cleaned_currency)
     merchant, merchant_line_idx = _detect_merchant_with_index(lines)
     occurred_on = _extract_date(lines)
     reference_no = _extract_reference_no(lines)
@@ -808,7 +1072,7 @@ def parse_receipt_text(
         merchant=merchant,
         occurred_on=occurred_on,
         total_amount=total_amount,
-        currency=cleaned_currency,
+        currency=detected_currency,
         items=items,
         reference_no=reference_no,
         masked_text=masked_text,

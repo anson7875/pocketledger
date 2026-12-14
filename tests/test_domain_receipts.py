@@ -383,3 +383,81 @@ def test_parse_dividerless_garbled_total_reconciles_with_payment_footer() -> Non
     assert parsed.total_amount == Decimal("118.00")
     assert len(parsed.items) == 2
     assert [it.description for it in parsed.items] == ["京都肉排飯", "美極野菌雞飯"]
+
+
+def test_parse_foreign_receipts_currency_dates_and_formats() -> None:
+    jr = parse_receipt_text(
+        [
+            "JR SHIKOKU",
+            "領収書",
+            "2010.-3.11",
+            "金额 ￥ 210（消费税等）",
+        ]
+    )
+    assert jr.currency == "JPY"
+    assert str(jr.occurred_on) == "2010-03-11"
+    assert jr.total_amount == Decimal("210.00")
+
+    tw = parse_receipt_text(
+        [
+            "統一發票",
+            "2026-04-10",
+            "大冰美式  NT$45",
+            "總計  45",
+        ]
+    )
+    assert tw.currency == "TWD"
+    assert tw.total_amount == Decimal("45.00")
+
+    de = parse_receipt_text(
+        [
+            "FRESSNAPF GMBH",
+            "04.12.2020",
+            "Katzenspielzeug  14,99A",
+            "Leckerli  19,10A",
+            "SUMME EUR  34,09",
+        ]
+    )
+    assert de.currency == "EUR"
+    assert str(de.occurred_on) == "2020-12-04"
+    assert de.total_amount == Decimal("34.09")
+    assert len(de.items) == 2
+
+    us = parse_receipt_text(
+        [
+            "TRADER JOE'S",
+            "03/13/2019",
+            "BANANAS  $1.99",
+            "SALES TAX  $0.81",
+            "TOTAL  $2.80",
+        ]
+    )
+    assert us.currency == "USD"
+    assert str(us.occurred_on) == "2019-03-13"
+    assert us.total_amount == Decimal("2.80")
+    assert len(us.items) == 1
+    assert us.items[0].description == "BANANAS"
+
+    gb = parse_receipt_text(
+        [
+            "PRET LONDON",
+            "15/08/2026",
+            "Flat White  £3.60",
+            "VAT  £0.60",
+            "TOTAL  £3.60",
+        ]
+    )
+    assert gb.currency == "GBP"
+    assert gb.total_amount == Decimal("3.60")
+    assert len(gb.items) == 1
+
+    kr = parse_receipt_text(
+        [
+            "GS25 SEOUL",
+            "2026-09-12",
+            "바나나우유  ₩1700",
+            "합계  1,700원",
+        ]
+    )
+    assert kr.currency == "KRW"
+    assert kr.total_amount == Decimal("1700.00")

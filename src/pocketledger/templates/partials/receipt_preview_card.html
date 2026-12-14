@@ -96,11 +96,27 @@
     class="space-y-2.5 border-t border-slate-100 pt-3 dark:border-[#1F2937]"
   >
     <input type="hidden" name="receipt_fingerprint" value="{{ preview.fingerprint or '' }}" />
+    <input type="hidden" name="convert_mode_submitted" value="1" />
 
-    <div class="grid grid-cols-2 gap-2">
+    <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <div>
+        <label class="mb-1 block text-[11px] font-semibold text-[#4B5563] dark:text-slate-300">收據幣別</label>
+        <select
+          id="receipt-currency-select"
+          name="receipt_currency"
+          class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
+        >
+          {% for code, label in supported_currencies %}
+          <option value="{{ code }}" {{ 'selected' if preview.currency == code else '' }}>
+            {{ label }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
       <div>
         <label class="mb-1 block text-[11px] font-semibold text-[#4B5563] dark:text-slate-300">總金額</label>
         <input
+          id="receipt-amount-input"
           type="text"
           inputmode="decimal"
           name="amount"
@@ -113,6 +129,7 @@
       <div>
         <label class="mb-1 block text-[11px] font-semibold text-[#4B5563] dark:text-slate-300">消費日期</label>
         <input
+          id="receipt-date-input"
           type="date"
           name="occurred_on"
           value="{{ preview.occurred_on.isoformat() }}"
@@ -121,16 +138,38 @@
       </div>
     </div>
 
+    <div
+      id="receipt-fx-banner"
+      data-fx-config="{{ {'baseCurrency': default_currency, 'rates': fx_rates_to_base, 'accountCurrencies': account_currencies} | tojson }}"
+      class="{{ '' if preview.currency != default_currency else 'hidden ' }}rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-500/25 dark:bg-emerald-950/35 dark:text-emerald-200"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span id="receipt-fx-summary" class="font-semibold tabular-nums">
+          {% if preview.converted_base_amount is not none %}
+          約合 {{ format_money(preview.converted_base_amount, preview.base_currency) }}
+          {% else %}
+          外幣自動匯率換算
+          {% endif %}
+        </span>
+        <span id="receipt-fx-rate-label" class="text-[11px] opacity-80 tabular-nums">
+          {% if preview.fx_rate is not none %}
+          1 {{ preview.currency }} = {{ preview.fx_rate }} {{ preview.base_currency }}
+          {% endif %}
+        </span>
+      </div>
+    </div>
+
     <div class="grid grid-cols-2 gap-2">
       <div>
         <label class="mb-1 block text-[11px] font-semibold text-[#4B5563] dark:text-slate-300">支出帳戶</label>
         <select
+          id="receipt-account-select"
           name="account_id"
           class="w-full rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
         >
           {% for acc in active_accounts %}
           <option value="{{ acc.id }}" {{ 'selected' if preview.suggested_account_id == acc.id else '' }}>
-            {{ acc.name }}
+            {{ acc.name }} ({{ acc.currency }})
           </option>
           {% endfor %}
         </select>
@@ -153,6 +192,7 @@
     <div>
       <label class="mb-1 block text-[11px] font-semibold text-[#4B5563] dark:text-slate-300">交易備註（已遮罩敏感資料）</label>
       <input
+        id="receipt-note-input"
         type="text"
         name="note"
         value="{{ preview.suggested_note }}"
@@ -161,7 +201,20 @@
       />
     </div>
 
+    <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-[#D1D9E6]/60 bg-[#F4F6FB]/80 px-3 py-2 text-[11px] font-medium text-[#131B2E] dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-200">
+      <input
+        id="receipt-convert-checkbox"
+        type="checkbox"
+        name="convert_to_account_currency"
+        value="true"
+        checked
+        class="h-4 w-4 rounded border-slate-300 text-[#00685F] focus:ring-[#00685F]"
+      />
+      <span>若收據與帳戶幣別不同，自動以匯率換算為帳戶幣別入帳</span>
+    </label>
+
     <button
+      id="receipt-confirm-submit"
       type="submit"
       class="w-full rounded-xl bg-gradient-to-r from-[#1E1B4B] to-[#065F46] py-2.5 text-xs font-semibold text-white shadow-sm transition hover:opacity-95 active:scale-[0.99] dark:from-emerald-500 dark:to-teal-500 dark:text-[#0B0F14]"
     >
@@ -171,7 +224,8 @@
   {% endif %}
 
   {% if split_groups %}
-  <form method="get" action="/receipts/to-group" class="flex items-center gap-2 border-t border-slate-100 pt-3 dark:border-[#1F2937]">
+  <form id="receipt-to-group-form" method="get" action="/receipts/to-group" class="flex items-center gap-2 border-t border-slate-100 pt-3 dark:border-[#1F2937]">
+    <input type="hidden" name="currency" value="{{ preview.currency }}" />
     <input type="hidden" name="amount" value="{{ preview.total_amount if preview.total_amount is not none else '' }}" />
     <input type="hidden" name="note" value="{{ preview.suggested_note }}" />
     <input type="hidden" name="occurred_on" value="{{ preview.occurred_on.isoformat() }}" />
@@ -180,7 +234,7 @@
       class="min-w-0 flex-1 rounded-xl border border-[#D1D9E6]/80 bg-[#F4F6FB] px-3 py-2 text-xs text-[#131B2E] focus:border-[#00685F] focus:bg-white focus:outline-none dark:border-[#1F2937] dark:bg-[#0F141C] dark:text-slate-50 dark:focus:border-emerald-500 dark:focus:bg-[#131922]"
     >
       {% for grp in split_groups %}
-      <option value="{{ grp.id }}">{{ grp.name }}</option>
+      <option value="{{ grp.id }}">{{ grp.name }} ({{ grp.currency }})</option>
       {% endfor %}
     </select>
     <button
@@ -191,6 +245,121 @@
     </button>
   </form>
   {% endif %}
+
+  <script>
+    (function () {
+      var banner = document.getElementById('receipt-fx-banner');
+      if (!banner) return;
+      var cfg = {};
+      try {
+        cfg = JSON.parse(banner.dataset.fxConfig || '{}');
+      } catch (_err) {
+        return;
+      }
+      var rates = cfg.rates || {};
+      var baseCur = cfg.baseCurrency || 'HKD';
+      var accountCurrencies = cfg.accountCurrencies || {};
+
+      var curEl = document.getElementById('receipt-currency-select');
+      var amtEl = document.getElementById('receipt-amount-input');
+      var dateEl = document.getElementById('receipt-date-input');
+      var noteEl = document.getElementById('receipt-note-input');
+      var accEl = document.getElementById('receipt-account-select');
+      var convertEl = document.getElementById('receipt-convert-checkbox');
+      var submitEl = document.getElementById('receipt-confirm-submit');
+      var summaryEl = document.getElementById('receipt-fx-summary');
+      var rateLabelEl = document.getElementById('receipt-fx-rate-label');
+      var groupForm = document.getElementById('receipt-to-group-form');
+
+      function parseMicroUnits(raw, scale) {
+        var s = String(raw || '').trim().replace(/,/g, '');
+        if (!/^\d+(?:\.\d+)?$/.test(s)) return null;
+        var parts = s.split('.');
+        var whole = BigInt(parts[0] || '0');
+        var fracStr = ((parts[1] || '') + '0000000').slice(0, scale);
+        var factor = 10n ** BigInt(scale);
+        return whole * factor + BigInt(fracStr || '0');
+      }
+
+      function formatCents(cents) {
+        var whole = cents / 100n;
+        var frac = cents % 100n;
+        return whole.toString() + '.' + frac.toString().padStart(2, '0');
+      }
+
+      function moneyLabel(cents, cur) {
+        var prefix = cur === 'HKD' ? 'HK$' : cur;
+        return prefix + ' ' + formatCents(cents);
+      }
+
+      function convertBigCents(cents, fromCur, toCur) {
+        if (cents === null) return null;
+        if (fromCur === toCur) return cents;
+        var fromRate = parseMicroUnits(rates[fromCur], 6);
+        var toRate = parseMicroUnits(rates[toCur], 6);
+        if (!fromRate || !toRate) return null;
+        var baseMicro = (cents * fromRate + 500000n) / 1000000n;
+        return (baseMicro * 1000000n + toRate / 2n) / toRate;
+      }
+
+      function syncGroupForm() {
+        if (!groupForm) return;
+        var setHidden = function (name, val) {
+          var el = groupForm.querySelector('input[name="' + name + '"]');
+          if (el) el.value = val;
+        };
+        if (curEl) setHidden('currency', curEl.value);
+        if (amtEl) setHidden('amount', amtEl.value);
+        if (noteEl) setHidden('note', noteEl.value);
+        if (dateEl) setHidden('occurred_on', dateEl.value);
+      }
+
+      function refreshFx() {
+        syncGroupForm();
+        if (!curEl || !amtEl) return;
+        var recCur = curEl.value || baseCur;
+        var cents = parseMicroUnits(amtEl.value, 2);
+        var accCur = accEl ? (accountCurrencies[accEl.value] || baseCur) : baseCur;
+
+        if (recCur !== baseCur && rates[recCur]) {
+          banner.classList.remove('hidden');
+          if (rateLabelEl) {
+            rateLabelEl.textContent = '1 ' + recCur + ' = ' + rates[recCur] + ' ' + baseCur;
+          }
+          var baseCents = convertBigCents(cents, recCur, baseCur);
+          if (summaryEl) {
+            summaryEl.textContent = baseCents !== null
+              ? '約合 ' + moneyLabel(baseCents, baseCur)
+              : '外幣自動匯率換算';
+          }
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        if (submitEl) {
+          var shouldConvert = convertEl ? convertEl.checked : true;
+          if (shouldConvert && recCur !== accCur && cents !== null) {
+            var convertedAcc = convertBigCents(cents, recCur, accCur);
+            submitEl.textContent = convertedAcc !== null
+              ? '確認換算並儲存支出（' + moneyLabel(convertedAcc, accCur) + '）'
+              : '確認儲存個人支出';
+          } else {
+            submitEl.textContent = '確認儲存個人支出';
+          }
+        }
+      }
+
+      [curEl, amtEl, dateEl, noteEl, accEl, convertEl].forEach(function (el) {
+        if (!el) return;
+        el.addEventListener('input', refreshFx);
+        el.addEventListener('change', refreshFx);
+      });
+      if (groupForm) {
+        groupForm.addEventListener('submit', syncGroupForm);
+      }
+      refreshFx();
+    })();
+  </script>
 
   <details class="border-t border-slate-100 pt-2 dark:border-[#1F2937]">
     <summary class="cursor-pointer text-[11px] font-medium text-[#4B5563] hover:text-[#131B2E] dark:text-slate-400 dark:hover:text-slate-200">

@@ -220,6 +220,232 @@
       ]
     },
     {
+      "name": "japan_jr_and_tax_note",
+      "raw": [
+        "JR SHIKOKU",
+        "領収書",
+        "2010.-3.11",
+        "金额 ￥ 210（消费税等）"
+      ],
+      "merchant": "JR SHIKOKU",
+      "occurred_on": "2010-03-11",
+      "total_amount": "210.00",
+      "currency": "JPY",
+      "reference_no": null,
+      "masked_text": "JR SHIKOKU\n領収書\n2010.-3.11\n金额 ¥ 210(消费税等)",
+      "fingerprint": "30e65d3d10464a47b968b35ab82b30d3e77775498920bc747b018245bc325cc3",
+      "suggested_note": "JR SHIKOKU",
+      "items": []
+    },
+    {
+      "name": "japan_konbini_yen_and_total",
+      "raw": [
+        "セブン-イレブン 渋谷店",
+        "2026/05/03",
+        "おにぎり 鮭  ¥160",
+        "緑茶 500ml  ¥140",
+        "小計  ¥300",
+        "合計  ¥300"
+      ],
+      "merchant": "セブン-イレブン 渋谷店",
+      "occurred_on": "2026-05-03",
+      "total_amount": "300.00",
+      "currency": "JPY",
+      "reference_no": null,
+      "masked_text": "セブン-イレブン 渋谷店\n2026/05/03\nおにぎり 鮭  ¥160\n緑茶 500ml  ¥140\n小計  ¥300\n合計  ¥300",
+      "fingerprint": "c217ba4d5c34a2ee84311572e1266e0328c361dc79f1c18ed4d3ed97564736b5",
+      "suggested_note": "セブン-イレブン 渋谷店 - おにぎり 鮭、緑茶 500ml",
+      "items": [
+        {
+          "description": "おにぎり 鮭",
+          "amount": "160.00",
+          "quantity": 1
+        },
+        {
+          "description": "緑茶 500ml",
+          "amount": "140.00",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "name": "taiwan_uniform_invoice",
+      "raw": [
+        "統一發票 7-ELEVEN",
+        "2026-04-10",
+        "大冰美式  NT$45",
+        "茶葉蛋  NT$13",
+        "總計  58"
+      ],
+      "merchant": "7-Eleven",
+      "occurred_on": "2026-04-10",
+      "total_amount": "58.00",
+      "currency": "TWD",
+      "reference_no": null,
+      "masked_text": "統一發票 7-ELEVEN\n2026-04-10\n大冰美式  NT$45\n茶葉蛋  NT$13\n總計  58",
+      "fingerprint": "aaab57f9244d5dcfe0c48bd855031114fa1ee6d166836c440e75249148090fc1",
+      "suggested_note": "7-Eleven - 大冰美式、茶葉蛋",
+      "items": [
+        {
+          "description": "大冰美式",
+          "amount": "45.00",
+          "quantity": 1
+        },
+        {
+          "description": "茶葉蛋",
+          "amount": "13.00",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "name": "mainland_cny_receipt",
+      "raw": [
+        "喜茶 HEYTEA",
+        "2026-06-01",
+        "多肉葡萄  RMB 29.00",
+        "实付  ¥29.00"
+      ],
+      "merchant": "喜茶 HEYTEA",
+      "occurred_on": "2026-06-01",
+      "total_amount": "29.00",
+      "currency": "CNY",
+      "reference_no": null,
+      "masked_text": "喜茶 HEYTEA\n2026-06-01\n多肉葡萄  RMB 29.00\n实付  ¥29.00",
+      "fingerprint": "535971799144e3721207de4a5216262c182224824cad85dd9488b63fcfd68b9b",
+      "suggested_note": "喜茶 HEYTEA - 多肉葡萄",
+      "items": [
+        {
+          "description": "多肉葡萄",
+          "amount": "29.00",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "name": "usa_usd_sales_tax",
+      "raw": [
+        "TRADER JOE'S",
+        "03/13/2019",
+        "BANANAS  $1.99",
+        "ORANGE JUICE  $4.49",
+        "SUBTOTAL  $6.48",
+        "SALES TAX  $0.81",
+        "TOTAL  $7.29"
+      ],
+      "merchant": "TRADER JOE'S",
+      "occurred_on": "2019-03-13",
+      "total_amount": "7.29",
+      "currency": "USD",
+      "reference_no": null,
+      "masked_text": "TRADER JOE'S\n03/13/2019\nBANANAS  $1.99\nORANGE JUICE  $4.49\nSUBTOTAL  $6.48\nSALES TAX  $0.81\nTOTAL  $7.29",
+      "fingerprint": "5002bac4d583192fb26d8bf99fc6f2ab41cd1a1571e9af04c47770703f4022c1",
+      "suggested_note": "TRADER JOE'S - BANANAS、ORANGE JUICE",
+      "items": [
+        {
+          "description": "BANANAS",
+          "amount": "1.99",
+          "quantity": 1
+        },
+        {
+          "description": "ORANGE JUICE",
+          "amount": "4.49",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "name": "germany_eur_comma_decimal",
+      "raw": [
+        "FRESSNAPF GMBH",
+        "04.12.2020",
+        "Katzenspielzeug  14,99",
+        "Leckerli  19,10A",
+        "SUMME EUR  34,09"
+      ],
+      "merchant": "FRESSNAPF GMBH",
+      "occurred_on": "2020-12-04",
+      "total_amount": "34.09",
+      "currency": "EUR",
+      "reference_no": null,
+      "masked_text": "FRESSNAPF GMBH\n04.12.2020\nKatzenspielzeug  14,99\nLeckerli  19,10A\nSUMME EUR  34,09",
+      "fingerprint": "22fa1c0766de5ed45041b12c978e38b0d36b1159e4c9924d69f27bcfe415b664",
+      "suggested_note": "FRESSNAPF GMBH - Katzenspielzeug、Leckerli",
+      "items": [
+        {
+          "description": "Katzenspielzeug",
+          "amount": "14.99",
+          "quantity": 1
+        },
+        {
+          "description": "Leckerli",
+          "amount": "19.10",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "name": "uk_gbp_vat_receipt",
+      "raw": [
+        "PRET A MANGER LONDON",
+        "15/08/2026",
+        "Flat White  £3.60",
+        "Croissant  £2.40",
+        "VAT 20%  £1.00",
+        "TOTAL DUE  £6.00"
+      ],
+      "merchant": "PRET A MANGER LONDON",
+      "occurred_on": "2026-08-15",
+      "total_amount": "6.00",
+      "currency": "GBP",
+      "reference_no": null,
+      "masked_text": "PRET A MANGER LONDON\n15/08/2026\nFlat White  £3.60\nCroissant  £2.40\nVAT 20%  £1.00\nTOTAL DUE  £6.00",
+      "fingerprint": "0e33ee37231b4e379912d542a6be95afee64b87fb38d345a44c7b28c0f115590",
+      "suggested_note": "PRET A MANGER LONDON - Flat White、Croissant",
+      "items": [
+        {
+          "description": "Flat White",
+          "amount": "3.60",
+          "quantity": 1
+        },
+        {
+          "description": "Croissant",
+          "amount": "2.40",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "name": "korea_krw_won_receipt",
+      "raw": [
+        "GS25 SEOUL",
+        "2026-09-12",
+        "바나나우유  ₩1700",
+        "삼각김밥  ₩1500",
+        "합계  3,200원"
+      ],
+      "merchant": "GS25 SEOUL",
+      "occurred_on": "2026-09-12",
+      "total_amount": "3200.00",
+      "currency": "KRW",
+      "reference_no": null,
+      "masked_text": "GS25 SEOUL\n2026-09-12\n바나나우유  ₩1700\n삼각김밥  ₩1500\n합계  3,200원",
+      "fingerprint": "9d2e9f5165d559b4630357c5fbb405d7146dea4fb32f53b90d69e7e8294d4002",
+      "suggested_note": "GS25 SEOUL - 바나나우유、삼각김밥",
+      "items": [
+        {
+          "description": "바나나우유",
+          "amount": "1700.00",
+          "quantity": 1
+        },
+        {
+          "description": "삼각김밥",
+          "amount": "1500.00",
+          "quantity": 1
+        }
+      ]
+    },
+    {
       "name": "empty_text",
       "raw": "   \n  ",
       "merchant": null,

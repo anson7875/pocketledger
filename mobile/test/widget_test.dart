@@ -1391,4 +1391,67 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('exp_cur_JPY')), findsOneWidget);
   });
+
+  testWidgets(
+      'Receipt scan shows foreign FX HKD banner and hands off currency to group sheet',
+      (WidgetTester tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        fxFetcherProvider.overrideWithValue(_TestFxFetcher()),
+        offlineOcrScannerProvider.overrideWithValue(_FakeOfflineOcrScanner()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await bootstrapPocketLedger(container);
+    await container.read(groupsServiceProvider).createGroup(
+          name: '大阪旅行團',
+          memberNames: ['Ken'],
+          currency: 'HKD',
+        );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const PocketLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Navigate to 掃描收據 and paste foreign JPY receipt
+    await tester.ensureVisible(find.text('掃描收據'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('掃描收據'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('貼上收據文字'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('貼上收據文字'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, '收據文字內容'),
+      'LAWSON OSAKA\n2026-05-10\nおにぎり ¥1000\n合計 ¥1000',
+    );
+    await tester.ensureVisible(find.text('解析收據文字'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('解析收據文字'));
+    await tester.pumpAndSettle();
+
+    // Verify JPY detected + HKD conversion banner + handoff to group expense sheet
+    expect(find.byKey(const ValueKey('rec_cur_JPY')), findsOneWidget);
+    expect(find.text(r'約合 HK$ 52.00'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('帶入群組分帳 →'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('帶入群組分帳 →'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('新增群組消費'), findsOneWidget);
+    expect(find.byKey(const ValueKey('exp_cur_JPY')), findsOneWidget);
+    expect(find.widgetWithText(TextField, '總金額 (JPY)'), findsOneWidget);
+    expect(find.text('1000.00'), findsWidgets);
+  });
 }

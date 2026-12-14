@@ -137,14 +137,10 @@ class GroupDetailScreen extends ConsumerWidget {
     SplitGroupDetail detail, {
     GroupExpenseView? existing,
   }) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => _GroupExpenseSheet(
-        detail: detail,
-        existingExpense: existing,
-      ),
+    await showGroupExpenseSheet(
+      context,
+      detail: detail,
+      existingExpense: existing,
     );
   }
 
@@ -909,14 +905,46 @@ class _SettlementRecordsCard extends ConsumerWidget {
   }
 }
 
+Future<void> showGroupExpenseSheet(
+  BuildContext context, {
+  required SplitGroupDetail detail,
+  GroupExpenseView? existingExpense,
+  String? prefillDescription,
+  Decimal? prefillAmount,
+  String? prefillCurrency,
+  DateTime? prefillOccurredOn,
+}) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => _GroupExpenseSheet(
+      detail: detail,
+      existingExpense: existingExpense,
+      prefillDescription: prefillDescription,
+      prefillAmount: prefillAmount,
+      prefillCurrency: prefillCurrency,
+      prefillOccurredOn: prefillOccurredOn,
+    ),
+  );
+}
+
 class _GroupExpenseSheet extends ConsumerStatefulWidget {
   const _GroupExpenseSheet({
     required this.detail,
     this.existingExpense,
+    this.prefillDescription,
+    this.prefillAmount,
+    this.prefillCurrency,
+    this.prefillOccurredOn,
   });
 
   final SplitGroupDetail detail;
   final GroupExpenseView? existingExpense;
+  final String? prefillDescription;
+  final Decimal? prefillAmount;
+  final String? prefillCurrency;
+  final DateTime? prefillOccurredOn;
 
   @override
   ConsumerState<_GroupExpenseSheet> createState() => _GroupExpenseSheetState();
@@ -983,14 +1011,34 @@ class _GroupExpenseSheetState extends ConsumerState<_GroupExpenseSheet> {
             TextEditingController(text: initialVal);
       }
     } else {
+      if (widget.prefillDescription != null &&
+          widget.prefillDescription!.trim().isNotEmpty) {
+        _descController.text = widget.prefillDescription!.trim();
+      }
+      if (widget.prefillAmount != null) {
+        _amountController.text = formatMoneyString(widget.prefillAmount!);
+      }
       _payerMemberId = members.first.id;
-      _currency = widget.detail.expenses.isNotEmpty
-          ? widget.detail.expenses.first.currency
-          : widget.detail.currency;
+      final prefillCur = widget.prefillCurrency?.trim().toUpperCase();
+      _currency = (prefillCur != null &&
+              supportedCurrencyCodes.contains(prefillCur))
+          ? prefillCur
+          : (widget.detail.expenses.isNotEmpty
+              ? widget.detail.expenses.first.currency
+              : widget.detail.currency);
       _splitMode = SplitMode.equal;
       _roundingMode = RoundingMode.integer;
-      final now = DateTime.now();
-      _occurredOn = DateTime(now.year, now.month, now.day);
+      final prefillDate = widget.prefillOccurredOn;
+      if (prefillDate != null) {
+        _occurredOn = DateTime(
+          prefillDate.year,
+          prefillDate.month,
+          prefillDate.day,
+        );
+      } else {
+        final now = DateTime.now();
+        _occurredOn = DateTime(now.year, now.month, now.day);
+      }
       _selectedMemberIds = {for (final m in members) m.id};
       _syncPersonalShare = false;
       for (final m in members) {

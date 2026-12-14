@@ -95,6 +95,7 @@ final receiptsServiceProvider = Provider<ReceiptsService>((ref) {
     ref.watch(databaseProvider),
     ref.watch(merchantRulesServiceProvider),
     ref.watch(transactionsServiceProvider),
+    ref.watch(fxServiceProvider),
   );
 });
 

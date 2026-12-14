@@ -481,6 +481,88 @@ def build_receipts_vectors() -> dict[str, object]:
                 "八達通餘額:  18.5",
             ],
         ),
+        (
+            "japan_jr_and_tax_note",
+            [
+                "JR SHIKOKU",
+                "領収書",
+                "2010.-3.11",
+                "金额 ￥ 210（消费税等）",
+            ],
+        ),
+        (
+            "japan_konbini_yen_and_total",
+            [
+                "セブン-イレブン 渋谷店",
+                "2026/05/03",
+                "おにぎり 鮭  ¥160",
+                "緑茶 500ml  ¥140",
+                "小計  ¥300",
+                "合計  ¥300",
+            ],
+        ),
+        (
+            "taiwan_uniform_invoice",
+            [
+                "統一發票 7-ELEVEN",
+                "2026-04-10",
+                "大冰美式  NT$45",
+                "茶葉蛋  NT$13",
+                "總計  58",
+            ],
+        ),
+        (
+            "mainland_cny_receipt",
+            [
+                "喜茶 HEYTEA",
+                "2026-06-01",
+                "多肉葡萄  RMB 29.00",
+                "实付  ¥29.00",
+            ],
+        ),
+        (
+            "usa_usd_sales_tax",
+            [
+                "TRADER JOE'S",
+                "03/13/2019",
+                "BANANAS  $1.99",
+                "ORANGE JUICE  $4.49",
+                "SUBTOTAL  $6.48",
+                "SALES TAX  $0.81",
+                "TOTAL  $7.29",
+            ],
+        ),
+        (
+            "germany_eur_comma_decimal",
+            [
+                "FRESSNAPF GMBH",
+                "04.12.2020",
+                "Katzenspielzeug  14,99",
+                "Leckerli  19,10A",
+                "SUMME EUR  34,09",
+            ],
+        ),
+        (
+            "uk_gbp_vat_receipt",
+            [
+                "PRET A MANGER LONDON",
+                "15/08/2026",
+                "Flat White  £3.60",
+                "Croissant  £2.40",
+                "VAT 20%  £1.00",
+                "TOTAL DUE  £6.00",
+            ],
+        ),
+        (
+            "korea_krw_won_receipt",
+            [
+                "GS25 SEOUL",
+                "2026-09-12",
+                "바나나우유  ₩1700",
+                "삼각김밥  ₩1500",
+                "합계  3,200원",
+            ],
+        ),
         ("empty_text", "   \n  "),
     ]
 

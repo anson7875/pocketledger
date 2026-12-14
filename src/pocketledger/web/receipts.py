@@ -23,10 +23,12 @@ from pocketledger.config import Settings
 from pocketledger.db.models import CategoryType
 from pocketledger.db.session import get_db
 from pocketledger.domain.errors import DomainError
+from pocketledger.domain.fx import SUPPORTED_CURRENCIES
 from pocketledger.domain.money import format_money, quantize_money
 from pocketledger.ocr import MAX_RECEIPT_IMAGE_BYTES, OcrEngine, get_default_ocr_engine
 from pocketledger.services import accounts as account_service
 from pocketledger.services import categories as category_service
+from pocketledger.services import fx as fx_service
 from pocketledger.services import groups as group_service
 from pocketledger.services import receipts as receipt_service
 
@@ -54,6 +56,22 @@ def _parse_optional_date(raw: str | None) -> date | None:
     return date.fromisoformat(raw.strip())
 
 
+def _build_fx_rates_to_base(db: Session, *, base_currency: str) -> dict[str, str]:
+    fx_service.seed_default_exchange_rates(db, base_currency=base_currency)
+    rates: dict[str, str] = {}
+    for code, _ in SUPPORTED_CURRENCIES:
+        try:
+            rate = fx_service.resolve_rate(
+                db,
+                from_currency=code,
+                to_currency=base_currency,
+            )
+            rates[code] = str(rate)
+        except DomainError:
+            continue
+    return rates
+
+
 def _preview_context(
     db: Session,
     settings: Settings,
@@ -67,8 +85,16 @@ def _preview_context(
         db, category_type=CategoryType.EXPENSE, include_archived=False
     )
     split_groups = group_service.list_groups(db)
+    fx_rates_to_base = _build_fx_rates_to_base(
+        db,
+        base_currency=settings.default_currency,
+    )
+    account_currencies = {str(acc.id): acc.currency for acc in active_accounts}
     return {
         "default_currency": settings.default_currency,
+        "supported_currencies": SUPPORTED_CURRENCIES,
+        "fx_rates_to_base": fx_rates_to_base,
+        "account_currencies": account_currencies,
         "format_money": format_money,
         "today_iso": date.today().isoformat(),
         "active_accounts": active_accounts,
@@ -116,6 +142,7 @@ async def scan_receipt_action(
                 db,
                 raw_bytes,
                 currency=settings.default_currency,
+                base_currency=settings.default_currency,
                 ocr_engine=_get_ocr_engine(request),
             )
         elif text is not None and text.strip():
@@ -123,6 +150,7 @@ async def scan_receipt_action(
                 db,
                 text,
                 currency=settings.default_currency,
+                base_currency=settings.default_currency,
             )
         else:
             raise DomainError("請先拍照／選擇收據圖片，或貼上收據文字內容。")
@@ -150,9 +178,13 @@ def confirm_receipt_action(
     occurred_on: Annotated[str | None, Form()] = None,
     note: Annotated[str, Form()] = "",
     receipt_fingerprint: Annotated[str | None, Form()] = None,
+    receipt_currency: Annotated[str | None, Form()] = None,
+    convert_to_account_currency: Annotated[bool, Form()] = False,
+    convert_mode_submitted: Annotated[str | None, Form()] = None,
 ) -> HTMLResponse:
     """Save a reviewed Receipt Scan as a personal Expense Transaction."""
     settings = _get_settings(request)
+    should_convert = convert_to_account_currency if convert_mode_submitted else True
     try:
         parsed_amount = quantize_money(amount)
         parsed_date = _parse_optional_date(occurred_on)
@@ -164,6 +196,9 @@ def confirm_receipt_action(
             occurred_on=parsed_date,
             note=note,
             receipt_fingerprint=receipt_fingerprint,
+            receipt_currency=receipt_currency,
+            convert_to_account_currency=should_convert,
+            base_currency=settings.default_currency,
         )
     except (DomainError, ValueError, TypeError) as exc:
         return templates.TemplateResponse(
@@ -185,15 +220,17 @@ def receipt_to_group_redirect(
     amount: Annotated[str, Query()] = "",
     note: Annotated[str, Query()] = "",
     occurred_on: Annotated[str, Query()] = "",
+    currency: Annotated[str, Query()] = "",
 ) -> RedirectResponse:
     """Redirect scanned receipt details to pre-fill a Split Group Expense form."""
-    query = urlencode(
-        {
-            "prefill_desc": note.strip()[:200],
-            "prefill_amount": amount.strip(),
-            "prefill_date": occurred_on.strip(),
-        }
-    )
+    params: dict[str, str] = {
+        "prefill_desc": note.strip()[:200],
+        "prefill_amount": amount.strip(),
+        "prefill_date": occurred_on.strip(),
+    }
+    if currency.strip():
+        params["prefill_currency"] = currency.strip().upper()[:3]
+    query = urlencode(params)
     return RedirectResponse(
         url=f"/groups/{group_id}?{query}",
         status_code=status.HTTP_303_SEE_OTHER,

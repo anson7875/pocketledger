@@ -35,6 +35,10 @@ const List<String> _netTotalKeywords = [
   'TOTAL DUE',
   'AMOUNT DUE',
   'AMOUNT PAYABLE',
+  'BALANCE DUE',
+  'TO PAY',
+  'TOTAL TO PAY',
+  'CARD TOTAL',
   'PAYABLE',
   '實際應付金額',
   '实际应付金额',
@@ -57,10 +61,22 @@ const List<String> _netTotalKeywords = [
   '净额',
   '付金額',
   '付金额',
+  'ご請求額',
+  'お買上合計',
+  'お会計',
+  '税込合計',
+  'ZU ZAHLEN',
+  'GESAMTBETRAG',
+  'NET A PAYER',
+  'TOTAL TTC',
+  'IMPORTE TOTAL',
+  '결제금액',
+  '총결제금액',
 ];
 
 const List<String> _grossTotalKeywords = [
   'TOTAL AMOUNT',
+  'TOTAL-EFT',
   'TOTAL',
   '總金額',
   '总金额',
@@ -70,8 +86,16 @@ const List<String> _grossTotalKeywords = [
   '总计',
   '合計',
   '合计',
+  '合 計',
   '合共',
+  'SUMME',
+  'GESAMT',
+  'MONTANT TOTAL',
+  'お買上金額',
+  '합계',
 ];
+
+const List<String> _fallbackAmountKeywords = ['金額', '金额'];
 
 const List<String> _totalKeywords = [
   ..._netTotalKeywords,
@@ -106,7 +130,30 @@ const List<String> _summaryOnlyKeywords = [
   '四舍五入',
 ];
 
+const List<String> _taxOnlyKeywords = [
+  'TAX',
+  'VAT',
+  'V.A.T',
+  'GST',
+  'MWST',
+  'UST',
+  'TVA',
+  'IVA',
+  '消費税',
+  '消費稅',
+  '内消費税',
+  '内消費稅',
+  '内税',
+  '外税',
+  '營業稅',
+  '営業税',
+  '稅額',
+  '부가세',
+  '면세',
+];
+
 const List<String> _nonTotalExclusions = [
+  'CHANGE DUE',
   'CHANGE',
   '找續',
   '找续',
@@ -136,6 +183,8 @@ const List<String> _nonTotalExclusions = [
   'FPS',
   '轉數快',
   '转数快',
+  'TENDERED',
+  'TENDER',
   'SAVED',
   'DISCOUNT',
   '節省',
@@ -169,6 +218,21 @@ const List<String> _nonTotalExclusions = [
   'ROUNDING',
   '預付',
   '预付',
+  'お預り',
+  'お預かり',
+  'お釣り',
+  'おつり',
+  '釣銭',
+  'ポイント',
+  '残高',
+  '悠遊卡',
+  '一卡通',
+  '點數',
+  'RUCKGELD',
+  'RÜCKGELD',
+  'GEGEBEN',
+  'RENDU',
+  '거스름돈',
 ];
 
 const List<String> _headerSkipKeywords = [
@@ -262,10 +326,10 @@ final RegExp _dateCjkRe = RegExp(
   r'(20\d{2})\s*年\s*(0?[1-9]|1[0-2])\s*月\s*(0?[1-9]|[12]\d|3[01])\s*日',
 );
 final RegExp _dateYmdRe = RegExp(
-  r'(?<!\d)(20\d{2})[-/.](0?[1-9]|1[0-2])[-/.]([12]\d|3[01]|0?[1-9])(?:(?=\d{2}:\d{2})|(?!\d))',
+  r'(?<!\d)(20\d{2})[-/.]+(0?[1-9]|1[0-2])[-/.]+([12]\d|3[01]|0?[1-9])(?:(?=\d{2}:\d{2}|T\d{2}:\d{2})|(?!\d))',
 );
 final RegExp _dateDmy4Re = RegExp(
-  r'(?<!\d)(0?[1-9]|[12]\d|3[01])[-/.](0?[1-9]|1[0-2])[-/.](20\d{2})(?!\d)',
+  r'(?<!\d)(0?[1-9]|[12]\d|3[01])[-/.](0?[1-9]|[12]\d|3[01])[-/.](20\d{2})(?:(?=\d{2}:\d{2})|(?!\d))',
 );
 final RegExp _dateDmy2Re = RegExp(
   r'(?<!\d)(0?[1-9]|[12]\d|3[01])[-/.](0?[1-9]|1[0-2])[-/.](\d{2})(?!\d)',
@@ -274,11 +338,23 @@ final RegExp _dateDmyCompactRe = RegExp(
   r'(?<!\d)(0[1-9]|[12]\d|3[01])(0[1-9]|1[0-2])(20\d{2})(?=[/\sT]|$)',
 );
 
+const String _currencyPrefixPattern =
+    r'(?:HK\$|US\$|NT\$|S\$|SG\$|A\$|AU\$|C\$|CA\$|JP¥|CN¥|'
+    r'HKD|USD|JPY|CNY|RMB|TWD|NTD|GBP|EUR|SGD|AUD|CAD|KRW|[$¥€£₩])';
+const String _currencySuffixPattern =
+    r'(?:円|元|원|€|EUR|USD|JPY|HKD|GBP|KRW|TWD|CNY|RMB|SGD|AUD|CAD)';
+const String _numWithFracRe = r'-?\d{1,7}(?:[,.]\d{3})*(?:\.\d{1,2}|,\s?\d{2})';
+const String _numAnyRe = r'-?\d{1,7}(?:[,.]\d{3})*(?:\.\d{1,2}|,\s?\d{1,2})?';
+
 final RegExp _strictPriceRe = RegExp(
-  r'(?:(?:HK\$|HKD|\$)\s*(-?\d{1,6}(?:,\d{3})*(?:\.\d{1,2})?)|(-?\d{1,6}(?:,\d{3})*\.\d{1,2}))\s*$',
+  '(?:$_currencyPrefixPattern[·•\\s]*($_numAnyRe)|($_numWithFracRe)|($_numAnyRe)\\s*$_currencySuffixPattern)\\s*(?:$_currencySuffixPattern)?\\s*\$',
 );
 final RegExp _looseTotalPriceRe = RegExp(
-  r'(?:HK\$|HKD|\$)?\s*(-?\d{1,5}(?:,\d{3})*(?:\.\d{1,2})?)\s*$',
+  '(?:$_currencyPrefixPattern[·•\\s]*)?($_numAnyRe)(?:\\s*$_currencySuffixPattern)?\\s*\$',
+);
+final RegExp _trailingTaxNoteRe = RegExp(
+  r'(?:\s*\((?:[^)]*(?:消費税|消費稅|消费税|税込|税抜|TAX|VAT|GST|INCL)[^)]*)\)|(?<=\d)\s*[A-DT]|(?<=[0-9])\s+[A-DT])\s*$',
+  caseSensitive: false,
 );
 final RegExp _qtyPrefixRe = RegExp(
   r'^\s*(?:(\d{1,2})\s*[xX×*]\s+|[xX×](\d{1,2})\s+)',
@@ -286,7 +362,7 @@ final RegExp _qtyPrefixRe = RegExp(
 final RegExp _qtySuffixRe = RegExp(r'(?:\s+[xX×]\s*|\s*×\s*)(\d{1,2})\s*$');
 final RegExp _qtyColumnRe = RegExp(r'\s{2,}(\d{1,2})\s*$');
 final RegExp _unitPriceSuffixRe = RegExp(
-  r'\s*@\s*(?:HK\$|HKD|\$)?\d{1,6}(?:,\d{3})*(?:\.\d{1,2})?\s*$',
+  '\\s*@\\s*(?:$_currencyPrefixPattern)?\\s*\\d{1,7}(?:,\\d{3})*(?:[.,]\\d{1,2})?\\s*\$',
 );
 final RegExp _standaloneQtyRe = RegExp(
   r'^(?:(\d{1,2})|[xX×*]\s*(\d{1,2})|(\d{1,2})\s*[xX×*])$',
@@ -344,6 +420,17 @@ const Map<String, String> _cjkSimpToTradMap = {
   '预': '預',
   '缴': '繳',
   '舍': '捨',
+  '统': '統',
+  '机': '機',
+  '湾': '灣',
+  '圆': '圓',
+  '领': '領',
+  '书': '書',
+  '税': '稅',
+  '购': '購',
+  '买': '買',
+  '币': '幣',
+  '韩': '韓',
 };
 
 class ReceiptLineItem {
@@ -571,13 +658,20 @@ DateTime? _extractDate(List<String> lines) {
       }
     }
     for (final m in _dateDmy4Re.allMatches(line)) {
-      final d = _tryDate(
-        int.parse(m.group(3)!),
-        int.parse(m.group(2)!),
-        int.parse(m.group(1)!),
-      );
-      if (d != null) {
-        return d;
+      final first = int.parse(m.group(1)!);
+      final second = int.parse(m.group(2)!);
+      final year = int.parse(m.group(3)!);
+      if (second <= 12) {
+        final d = _tryDate(year, second, first);
+        if (d != null) {
+          return d;
+        }
+      }
+      if (first <= 12) {
+        final d = _tryDate(year, first, second);
+        if (d != null) {
+          return d;
+        }
       }
     }
     for (final m in _dateDmy2Re.allMatches(line)) {
@@ -617,12 +711,29 @@ String? _extractReferenceNo(List<String> lines) {
   return null;
 }
 
+final RegExp _euDecimalCommaRe = RegExp(
+  r'^-?\d{1,3}(?:\.\d{3})*,\d{1,2}$|^-?\d+,\d{1,2}$',
+);
+
+String _normalizeDecimalToken(String rawNum) {
+  final compact = rawNum.replaceAll(RegExp(r'\s+'), '');
+  if (_euDecimalCommaRe.hasMatch(compact)) {
+    return compact.replaceAll('.', '').replaceAll(',', '.');
+  }
+  return compact.replaceAll(',', '');
+}
+
+String _stripTrailingTaxNoise(String line) {
+  return line.replaceFirst(_trailingTaxNoteRe, '').trim();
+}
+
 (Decimal, String)? _parseTrailingAmount(
   String line, {
   required bool allowLooseInteger,
 }) {
+  final cleaned = _stripTrailingTaxNoise(line);
   final pattern = allowLooseInteger ? _looseTotalPriceRe : _strictPriceRe;
-  final match = pattern.firstMatch(line);
+  final match = pattern.firstMatch(cleaned);
   if (match == null) {
     return null;
   }
@@ -639,11 +750,11 @@ String? _extractReferenceNo(List<String> lines) {
   }
   final Decimal dec;
   try {
-    dec = quantizeMoney(rawNum.replaceAll(',', ''));
+    dec = quantizeMoney(_normalizeDecimalToken(rawNum));
   } on Object {
     return null;
   }
-  final prefix = line.substring(0, match.start).trim();
+  final prefix = cleaned.substring(0, match.start).trim();
   return (dec, prefix);
 }
 
@@ -661,6 +772,166 @@ bool _containsAny(String upperLine, List<String> keywords) {
   return keywords.any(
     (kw) => normalized.contains(kw) || upperLine.contains(kw),
   );
+}
+
+const List<String> _euEurCues = [
+  'MWST',
+  'SUMME',
+  'GESAMTBETRAG',
+  'RUCKGELD',
+  'RÜCKGELD',
+  'KASSENBON',
+  'ZAHLUNG',
+  'NETTO',
+  'BRUTTO',
+  'TVA',
+  'TOTAL TTC',
+  'NET A PAYER',
+  'EURO',
+  'REPUBLIC OF IRELAND',
+  'DUBLIN',
+  'WIEN',
+  'BERLIN',
+  'PARIS',
+  'AMSTERDAM',
+  'ROTTERDAM',
+];
+const List<String> _jpCues = [
+  '円',
+  '税込',
+  '消費税',
+  '消費稅',
+  '内税',
+  '外税',
+  'お預り',
+  'お預かり',
+  'お釣り',
+  'おつり',
+  '釣銭',
+  '領収書',
+  '領収年月日',
+  'レシート',
+  '株式会社',
+];
+const List<String> _twCues = [
+  '統一發票',
+  '統一超商',
+  '電子發票證明聯',
+  '新台幣',
+  '新臺幣',
+  '載具',
+  '悠遊卡',
+  '一卡通',
+  '台北市',
+  '臺北市',
+  '新北市',
+];
+const List<String> _cnCues = [
+  '人民幣',
+  '微信支付',
+  '電子發票',
+  '發票代碼',
+  '實付金額',
+];
+const List<String> _hkCues = [
+  '八達通',
+  'OCTOPUS',
+  '轉數快',
+  'PAYME',
+  '香港',
+  'HONG KONG',
+  '九龍',
+  '新界',
+];
+const List<String> _krCues = ['원', '합계', '결제금액', '부가세'];
+const List<String> _usCues = [
+  'SALES TAX',
+  'STATE TAX',
+  'US MCDONALD',
+  'UNITED STATES',
+  'TRADER JOE',
+];
+
+String detectReceiptCurrency(
+  List<String> lines, {
+  String defaultCurrency = 'HKD',
+}) {
+  final trimmedFallback = defaultCurrency.trim().toUpperCase();
+  final fallback = trimmedFallback.isEmpty ? 'HKD' : trimmedFallback;
+  if (lines.isEmpty) {
+    return fallback;
+  }
+
+  final joined = lines.join('\n');
+  final upper = joined.toUpperCase();
+
+  final explicitChecks = <(String, String)>[
+    ('HKD', r'HK\$|\bHKD\b'),
+    ('USD', r'US\$|USD\$|\bUSD\b'),
+    ('TWD', r'NT\$|\bTWD\b|\bNTD\b'),
+    ('SGD', r'SG?\$|\bSGD\b'),
+    ('AUD', r'AU?\$|\bAUD\b'),
+    ('CAD', r'CA?\$|\bCAD\b'),
+    ('EUR', r'€|\bEUR\b'),
+    ('GBP', r'£|\bGBP\b'),
+    ('KRW', r'₩|\bKRW\b'),
+    ('JPY', r'JP¥|\bJPY\b'),
+    ('CNY', r'CN¥|\bCNY\b|\bRMB\b'),
+  ];
+  for (final (code, pat) in explicitChecks) {
+    if (RegExp(pat).hasMatch(upper)) {
+      return code;
+    }
+  }
+
+  final hasJp = _containsAny(upper, _jpCues);
+  final hasCn = _containsAny(upper, _cnCues);
+  if (joined.contains('¥')) {
+    if (hasJp) {
+      return 'JPY';
+    }
+    if (hasCn) {
+      return 'CNY';
+    }
+    if (RegExp(r'¥\s*\d+(?:,\d{3})*(?:\s|$|[（(])').hasMatch(joined)) {
+      return 'JPY';
+    }
+    return 'CNY';
+  }
+
+  if (hasJp) {
+    return 'JPY';
+  }
+  if (_containsAny(upper, _twCues)) {
+    return 'TWD';
+  }
+  if (_containsAny(upper, _krCues)) {
+    return 'KRW';
+  }
+  if (_containsAny(upper, _euEurCues)) {
+    return 'EUR';
+  }
+  if (RegExp(r'\bVAT\b').hasMatch(upper) &&
+      const [
+        'UNITED KINGDOM',
+        'LONDON',
+        'POUND',
+        'TESCO',
+        'SAINSBURY',
+        'WAITROSE',
+      ].any((kw) => upper.contains(kw))) {
+    return 'GBP';
+  }
+  if (_containsAny(upper, _hkCues)) {
+    return 'HKD';
+  }
+  if (_usCues.any((kw) => upper.contains(kw))) {
+    return 'USD';
+  }
+  if (hasCn) {
+    return 'CNY';
+  }
+  return fallback;
 }
 
 bool _isPaymentFooterLine(String line) {
@@ -708,10 +979,14 @@ Decimal? _extractPaymentAmount(List<String> lines, int? paymentIdx) {
   return null;
 }
 
+bool _hasTotalKeyword(String upperLine) =>
+    _containsAny(upperLine, _totalKeywords);
+
 (Decimal, int)? _findTotalByKeywords(
   List<String> lines,
   List<String> keywords, {
   required bool excludeSubtotals,
+  bool allowTaxNote = false,
 }) {
   for (var idx = lines.length - 1; idx >= 0; idx--) {
     final upper = lines[idx].toUpperCase();
@@ -724,6 +999,11 @@ Decimal? _extractPaymentAmount(List<String> lines, int? paymentIdx) {
     if (_containsAny(upper, _nonTotalExclusions)) {
       continue;
     }
+    if (!allowTaxNote &&
+        _containsAny(upper, _taxOnlyKeywords) &&
+        !_hasTotalKeyword(upper)) {
+      continue;
+    }
 
     final parsed = _parseTrailingAmount(lines[idx], allowLooseInteger: true);
     if (parsed != null && parsed.$1 > zeroMoney) {
@@ -732,7 +1012,9 @@ Decimal? _extractPaymentAmount(List<String> lines, int? paymentIdx) {
 
     if (idx + 1 < lines.length) {
       final nextUpper = lines[idx + 1].toUpperCase();
-      if (!_containsAny(nextUpper, _nonTotalExclusions)) {
+      if (!_containsAny(nextUpper, _nonTotalExclusions) &&
+          !(_containsAny(nextUpper, _taxOnlyKeywords) &&
+              !_hasTotalKeyword(nextUpper))) {
         final nextParsed = _parseTrailingAmount(
           lines[idx + 1],
           allowLooseInteger: false,
@@ -755,6 +1037,7 @@ int _resolveSummaryBoundary(List<String> lines, int totalIdx) {
     ..._totalKeywords,
     ..._subtotalKeywords,
     ..._summaryOnlyKeywords,
+    ..._taxOnlyKeywords,
     ..._nonTotalExclusions,
   ];
 
@@ -823,6 +1106,19 @@ int _resolveSummaryBoundary(List<String> lines, int totalIdx) {
   );
   if (subMatch != null) {
     return (subMatch.$1, _resolveSummaryBoundary(lines, subMatch.$2));
+  }
+
+  final fallbackAmtMatch = _findTotalByKeywords(
+    lines,
+    _fallbackAmountKeywords,
+    excludeSubtotals: true,
+    allowTaxNote: true,
+  );
+  if (fallbackAmtMatch != null) {
+    return (
+      fallbackAmtMatch.$1,
+      _resolveSummaryBoundary(lines, fallbackAmtMatch.$2),
+    );
   }
 
   final firstPaymentIdx = _findFirstPaymentIdx(lines);
@@ -978,6 +1274,7 @@ List<ReceiptLineItem> _extractItems(
   var pendingDescParts = <String>[];
   const excludedKeywords = [
     ..._nonTotalExclusions,
+    ..._taxOnlyKeywords,
     ..._totalKeywords,
     ..._subtotalKeywords,
     ..._summaryOnlyKeywords,
@@ -1121,6 +1418,10 @@ ParsedReceipt parseReceiptText(
     );
   }
 
+  final detectedCurrency = detectReceiptCurrency(
+    lines,
+    defaultCurrency: cleanedCurrency,
+  );
   final (merchant, merchantLineIdx) = _detectMerchantWithIndex(lines);
   final occurredOn = _extractDate(lines);
   final referenceNo = _extractReferenceNo(lines);
@@ -1168,7 +1469,7 @@ ParsedReceipt parseReceiptText(
     merchant: merchant,
     occurredOn: occurredOn,
     totalAmount: totalAmount,
-    currency: cleanedCurrency,
+    currency: detectedCurrency,
     items: items,
     referenceNo: referenceNo,
     maskedText: maskedText,

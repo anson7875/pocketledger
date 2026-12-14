@@ -120,6 +120,7 @@ def _group_detail_context(
     prefill_desc: str = "",
     prefill_amount: str = "",
     prefill_date: str | None = None,
+    prefill_currency: str | None = None,
 ) -> dict[str, object]:
     detail = group_service.get_group(db, group_id)
     settlements = settlement_service.get_group_settlements(db, group_id)
@@ -133,6 +134,11 @@ def _group_detail_context(
         base_currency=settings.default_currency,
     )
     last_used_currency = detail.expenses[0].currency if detail.expenses else detail.currency
+    if prefill_currency and prefill_currency.strip():
+        try:
+            last_used_currency = normalize_currency(prefill_currency)
+        except DomainError:
+            pass
     return {
         "default_currency": settings.default_currency,
         "supported_currencies": SUPPORTED_CURRENCIES,
@@ -261,6 +267,7 @@ def group_detail_page(
     prefill_desc: str = "",
     prefill_amount: str = "",
     prefill_date: str | None = None,
+    prefill_currency: str | None = None,
 ) -> HTMLResponse:
     """Render a Split Group detail view with members and Group Expenses."""
     settings = _get_settings(request)
@@ -272,6 +279,7 @@ def group_detail_page(
             prefill_desc=prefill_desc,
             prefill_amount=prefill_amount,
             prefill_date=prefill_date,
+            prefill_currency=prefill_currency,
         )
     except NotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
