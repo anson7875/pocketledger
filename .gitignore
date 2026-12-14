@@ -58,6 +58,8 @@ mobile/.flutter-plugins-dependencies
 mobile/.packages
 mobile/build/
 mobile/android/.gradle/
+mobile/android/.cxx/
+mobile/android/captures/
 mobile/android/local.properties
 mobile/android/key.properties
 mobile/android/**/GeneratedPluginRegistrant.*
@@ -70,6 +72,8 @@ mobile/ios/Runner/GeneratedPluginRegistrant.*
 *.aab
 *.ipa
 .wrangler/
+share_worker/dist/
+share_worker/coverage/
 .dev.vars
 .dev.vars.*
 !.dev.vars.example
@@ -98,4 +102,7 @@ pocketledger-export*.json
 pocketledger-export*.csv
 pocketledger-annual*.csv
 local_receipts/
+receipt_samples/
+test_receipts/
+local_samples/
 *.heic
