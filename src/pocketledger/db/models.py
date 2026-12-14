@@ -185,6 +185,13 @@ class GroupExpense(Base):
     description: Mapped[str] = mapped_column(String(200), nullable=False)
     total_amount: Mapped[Decimal] = mapped_column(DecimalString(), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="HKD")
+    fx_rate: Mapped[Decimal] = mapped_column(
+        RateDecimalString(),
+        nullable=False,
+        default=ONE_RATE,
+        server_default="1.000000",
+    )
+    group_amount: Mapped[Decimal | None] = mapped_column(DecimalString(), nullable=True)
     split_mode: Mapped[str] = mapped_column(String(20), nullable=False)
     rounding_mode: Mapped[str] = mapped_column(
         String(20), nullable=False, default=RoundingMode.INTEGER.value
@@ -215,6 +222,7 @@ class ExpenseSplit(Base):
     )
     share_amount: Mapped[Decimal] = mapped_column(DecimalString(), nullable=False)
     share_weight: Mapped[Decimal | None] = mapped_column(DecimalString(), nullable=True)
+    original_share_amount: Mapped[Decimal | None] = mapped_column(DecimalString(), nullable=True)
 
 
 class SettlementRecord(Base):

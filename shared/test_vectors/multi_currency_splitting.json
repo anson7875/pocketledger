@@ -1,0 +1,381 @@
+{
+  "schema_version": 1,
+  "valid_cases": [
+    {
+      "name": "same_currency_fast_path",
+      "total": "300.00",
+      "expense_currency": "HKD",
+      "group_currency": "HKD",
+      "fx_rate": null,
+      "group_amount": null,
+      "payer_id": 1,
+      "split_mode": "equal",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        }
+      ],
+      "expected": {
+        "expense_currency": "HKD",
+        "group_currency": "HKD",
+        "total_amount": "300.00",
+        "fx_rate": "1.000000",
+        "group_amount": "300.00",
+        "group_splits": {
+          "1": "100.00",
+          "2": "100.00",
+          "3": "100.00"
+        },
+        "original_splits": null
+      }
+    },
+    {
+      "name": "jpy_to_hkd_equal_integer_clean",
+      "total": "12000.00",
+      "expense_currency": "JPY",
+      "group_currency": "HKD",
+      "fx_rate": "0.052000",
+      "group_amount": null,
+      "payer_id": 1,
+      "split_mode": "equal",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        }
+      ],
+      "expected": {
+        "expense_currency": "JPY",
+        "group_currency": "HKD",
+        "total_amount": "12000.00",
+        "fx_rate": "0.052000",
+        "group_amount": "624.00",
+        "group_splits": {
+          "1": "208.00",
+          "2": "208.00",
+          "3": "208.00"
+        },
+        "original_splits": {
+          "1": "4000.00",
+          "2": "4000.00",
+          "3": "4000.00"
+        }
+      }
+    },
+    {
+      "name": "jpy_to_hkd_equal_integer_payer_absorbs",
+      "total": "10000.00",
+      "expense_currency": "JPY",
+      "group_currency": "HKD",
+      "fx_rate": "0.052000",
+      "group_amount": null,
+      "payer_id": 1,
+      "split_mode": "equal",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        }
+      ],
+      "expected": {
+        "expense_currency": "JPY",
+        "group_currency": "HKD",
+        "total_amount": "10000.00",
+        "fx_rate": "0.052000",
+        "group_amount": "520.00",
+        "group_splits": {
+          "1": "172.00",
+          "2": "174.00",
+          "3": "174.00"
+        },
+        "original_splits": {
+          "1": "3332.00",
+          "2": "3334.00",
+          "3": "3334.00"
+        }
+      }
+    },
+    {
+      "name": "usd_to_hkd_equal_exact_cent",
+      "total": "100.00",
+      "expense_currency": "USD",
+      "group_currency": "HKD",
+      "fx_rate": "7.780000",
+      "group_amount": null,
+      "payer_id": 2,
+      "split_mode": "equal",
+      "rounding_mode": "exact_cent",
+      "participants": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        }
+      ],
+      "expected": {
+        "expense_currency": "USD",
+        "group_currency": "HKD",
+        "total_amount": "100.00",
+        "fx_rate": "7.780000",
+        "group_amount": "778.00",
+        "group_splits": {
+          "1": "259.33",
+          "2": "259.34",
+          "3": "259.33"
+        },
+        "original_splits": {
+          "1": "33.33",
+          "2": "33.34",
+          "3": "33.33"
+        }
+      }
+    },
+    {
+      "name": "jpy_to_hkd_exact_with_zero_share",
+      "total": "12000.00",
+      "expense_currency": "JPY",
+      "group_currency": "HKD",
+      "fx_rate": "0.052123",
+      "group_amount": null,
+      "payer_id": 1,
+      "split_mode": "exact",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1,
+          "exact": "7000.00"
+        },
+        {
+          "id": 2,
+          "exact": "5000.00"
+        },
+        {
+          "id": 3,
+          "exact": "0.00"
+        }
+      ],
+      "expected": {
+        "expense_currency": "JPY",
+        "group_currency": "HKD",
+        "total_amount": "12000.00",
+        "fx_rate": "0.052123",
+        "group_amount": "625.48",
+        "group_splits": {
+          "1": "364.48",
+          "2": "261.00",
+          "3": "0.00"
+        },
+        "original_splits": {
+          "1": "7000.00",
+          "2": "5000.00",
+          "3": "0.00"
+        }
+      }
+    },
+    {
+      "name": "jpy_to_hkd_exact_cent_group_amount_override",
+      "total": "12000.00",
+      "expense_currency": "JPY",
+      "group_currency": "HKD",
+      "fx_rate": "0.052000",
+      "group_amount": "625.40",
+      "payer_id": 1,
+      "split_mode": "exact",
+      "rounding_mode": "exact_cent",
+      "participants": [
+        {
+          "id": 1,
+          "exact": "4500.00"
+        },
+        {
+          "id": 2,
+          "exact": "7500.00"
+        }
+      ],
+      "expected": {
+        "expense_currency": "JPY",
+        "group_currency": "HKD",
+        "total_amount": "12000.00",
+        "fx_rate": "0.052117",
+        "group_amount": "625.40",
+        "group_splits": {
+          "1": "234.53",
+          "2": "390.87"
+        },
+        "original_splits": {
+          "1": "4500.00",
+          "2": "7500.00"
+        }
+      }
+    },
+    {
+      "name": "eur_to_hkd_shares_integer_payer_outside",
+      "total": "95.50",
+      "expense_currency": "EUR",
+      "group_currency": "HKD",
+      "fx_rate": "8.400000",
+      "group_amount": null,
+      "payer_id": 99,
+      "split_mode": "shares",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1,
+          "shares": "2"
+        },
+        {
+          "id": 2,
+          "shares": "1"
+        },
+        {
+          "id": 3,
+          "shares": "1"
+        }
+      ],
+      "expected": {
+        "expense_currency": "EUR",
+        "group_currency": "HKD",
+        "total_amount": "95.50",
+        "fx_rate": "8.400000",
+        "group_amount": "802.20",
+        "group_splits": {
+          "1": "401.20",
+          "2": "201.00",
+          "3": "200.00"
+        },
+        "original_splits": {
+          "1": "47.50",
+          "2": "24.00",
+          "3": "24.00"
+        }
+      }
+    }
+  ],
+  "invalid_cases": [
+    {
+      "name": "same_currency_non_unit_fx_rate",
+      "total": "100.00",
+      "expense_currency": "HKD",
+      "group_currency": "HKD",
+      "fx_rate": "1.200000",
+      "group_amount": null,
+      "payer_id": 1,
+      "split_mode": "equal",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        }
+      ],
+      "error": "相同貨幣分帳的匯率必須為 1.000000。"
+    },
+    {
+      "name": "same_currency_mismatched_group_amount",
+      "total": "100.00",
+      "expense_currency": "HKD",
+      "group_currency": "HKD",
+      "fx_rate": null,
+      "group_amount": "105.00",
+      "payer_id": 1,
+      "split_mode": "equal",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        }
+      ],
+      "error": "相同貨幣分帳的群組結算金額必須與原始消費金額一致。"
+    },
+    {
+      "name": "cross_currency_missing_rate_and_group_amount",
+      "total": "100.00",
+      "expense_currency": "USD",
+      "group_currency": "HKD",
+      "fx_rate": null,
+      "group_amount": null,
+      "payer_id": 1,
+      "split_mode": "equal",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        }
+      ],
+      "error": "跨幣別分帳必須提供匯率或群組結算金額。"
+    },
+    {
+      "name": "cross_currency_non_positive_group_amount",
+      "total": "100.00",
+      "expense_currency": "USD",
+      "group_currency": "HKD",
+      "fx_rate": null,
+      "group_amount": "0.00",
+      "payer_id": 1,
+      "split_mode": "equal",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        }
+      ],
+      "error": "群組結算金額必須大於 0。"
+    },
+    {
+      "name": "cross_currency_exact_sum_mismatch_in_original",
+      "total": "12000.00",
+      "expense_currency": "JPY",
+      "group_currency": "HKD",
+      "fx_rate": "0.052000",
+      "group_amount": null,
+      "payer_id": 1,
+      "split_mode": "exact",
+      "rounding_mode": "integer",
+      "participants": [
+        {
+          "id": 1,
+          "exact": "5000.00"
+        },
+        {
+          "id": 2,
+          "exact": "6000.00"
+        }
+      ],
+      "error": "指定金額加總必須等於分帳總金額。"
+    }
+  ]
+}

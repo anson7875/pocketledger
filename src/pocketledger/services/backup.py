@@ -205,6 +205,10 @@ def export_backup_payload(db: Session, *, currency: str = "HKD") -> dict[str, ob
                 "description": e.description,
                 "total_amount": str(quantize_money(e.total_amount)),
                 "currency": e.currency,
+                "fx_rate": str(quantize_rate(e.fx_rate)),
+                "group_amount": str(
+                    quantize_money(e.group_amount if e.group_amount is not None else e.total_amount)
+                ),
                 "split_mode": e.split_mode,
                 "rounding_mode": e.rounding_mode,
                 "occurred_on": e.occurred_on.isoformat(),
@@ -218,6 +222,11 @@ def export_backup_payload(db: Session, *, currency: str = "HKD") -> dict[str, ob
                 "share_amount": str(quantize_money(s.share_amount)),
                 "share_weight": (
                     str(quantize_money(s.share_weight)) if s.share_weight is not None else None
+                ),
+                "original_share_amount": (
+                    str(quantize_money(s.original_share_amount))
+                    if s.original_share_amount is not None
+                    else None
                 ),
             }
             for s in splits
@@ -390,14 +399,25 @@ def _validate_and_parse_payload(
         rounding = RoundingMode(
             _parse_str(item.get("rounding_mode"), "group_expenses.rounding_mode")
         )
+        total_amt = _parse_strict_decimal(item.get("total_amount"), "group_expenses.total_amount")
+        raw_fx = item.get("fx_rate")
+        parsed_fx = (
+            _parse_strict_rate(raw_fx, "group_expenses.fx_rate") if raw_fx is not None else ONE_RATE
+        )
+        raw_group_amt = item.get("group_amount")
+        parsed_group_amt = (
+            _parse_strict_decimal(raw_group_amt, "group_expenses.group_amount")
+            if raw_group_amt is not None
+            else total_amt
+        )
         row_exp = GroupExpense(
             group_id=0,
             payer_member_id=0,
             description=_parse_str(item.get("description"), "group_expenses.description"),
-            total_amount=_parse_strict_decimal(
-                item.get("total_amount"), "group_expenses.total_amount"
-            ),
+            total_amount=total_amt,
             currency=_parse_str(item.get("currency"), "group_expenses.currency"),
+            fx_rate=parsed_fx,
+            group_amount=parsed_group_amt,
             split_mode=split_mode.value,
             rounding_mode=rounding.value,
             occurred_on=_parse_date(item.get("occurred_on"), "group_expenses.occurred_on"),
@@ -419,6 +439,9 @@ def _validate_and_parse_payload(
             ),
             share_weight=_parse_optional_decimal(
                 item.get("share_weight"), "expense_splits.share_weight"
+            ),
+            original_share_amount=_parse_optional_decimal(
+                item.get("original_share_amount"), "expense_splits.original_share_amount"
             ),
         )
         splits.append((old_eid, old_mid, row_sp))

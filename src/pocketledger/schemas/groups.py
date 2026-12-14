@@ -6,6 +6,7 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
 
 from pocketledger.db.models import RoundingMode, SplitMode
+from pocketledger.domain.fx import quantize_rate
 from pocketledger.domain.money import quantize_money
 
 
@@ -17,6 +18,14 @@ def _parse_decimal_input(value: object) -> Decimal:
     if not isinstance(value, Decimal | str | int):
         raise ValueError("Invalid monetary value type.")
     return quantize_money(value)
+
+
+def _parse_rate_input(value: object) -> Decimal:
+    if isinstance(value, float) or isinstance(value, bool):
+        raise ValueError("Exchange rates must use Decimal, string, or integer; float is forbidden.")
+    if not isinstance(value, Decimal | str | int):
+        raise ValueError("Invalid exchange rate type.")
+    return quantize_rate(value)
 
 
 class SplitGroupCreate(BaseModel):
@@ -67,6 +76,9 @@ class GroupExpenseCreate(BaseModel):
     payer_member_id: int
     description: str
     total_amount: Decimal
+    currency: str | None = Field(default=None, min_length=3, max_length=3)
+    fx_rate: Decimal | None = Field(default=None, gt=0)
+    group_amount: Decimal | None = Field(default=None, gt=0)
     split_mode: SplitMode = SplitMode.EQUAL
     rounding_mode: RoundingMode = RoundingMode.INTEGER
     occurred_on: date | None = None
@@ -75,10 +87,19 @@ class GroupExpenseCreate(BaseModel):
     personal_account_id: int | None = None
     personal_category_id: int | None = None
 
-    @field_validator("total_amount", mode="before")
+    @field_validator("total_amount", "group_amount", mode="before")
     @classmethod
-    def validate_total_amount(cls, value: object) -> Decimal:
+    def validate_total_amount(cls, value: object) -> Decimal | None:
+        if value is None:
+            return None
         return _parse_decimal_input(value)
+
+    @field_validator("fx_rate", mode="before")
+    @classmethod
+    def validate_fx_rate(cls, value: object) -> Decimal | None:
+        if value is None:
+            return None
+        return _parse_rate_input(value)
 
 
 class GroupExpenseUpdate(BaseModel):
@@ -87,6 +108,9 @@ class GroupExpenseUpdate(BaseModel):
     payer_member_id: int | None = None
     description: str | None = None
     total_amount: Decimal | None = None
+    currency: str | None = Field(default=None, min_length=3, max_length=3)
+    fx_rate: Decimal | None = Field(default=None, gt=0)
+    group_amount: Decimal | None = Field(default=None, gt=0)
     split_mode: SplitMode | None = None
     rounding_mode: RoundingMode | None = None
     occurred_on: date | None = None
@@ -95,12 +119,19 @@ class GroupExpenseUpdate(BaseModel):
     personal_account_id: int | None = None
     personal_category_id: int | None = None
 
-    @field_validator("total_amount", mode="before")
+    @field_validator("total_amount", "group_amount", mode="before")
     @classmethod
     def validate_total_amount(cls, value: object) -> Decimal | None:
         if value is None:
             return None
         return _parse_decimal_input(value)
+
+    @field_validator("fx_rate", mode="before")
+    @classmethod
+    def validate_fx_rate(cls, value: object) -> Decimal | None:
+        if value is None:
+            return None
+        return _parse_rate_input(value)
 
 
 class GroupMemberResponse(BaseModel):
@@ -126,13 +157,14 @@ class ExpenseSplitResponse(BaseModel):
     is_self: bool
     share_amount: Decimal
     share_weight: Decimal | None
+    original_share_amount: Decimal | None = None
 
     @field_serializer("share_amount")
     def serialize_share_amount(self, value: Decimal) -> str:
         return str(quantize_money(value))
 
-    @field_serializer("share_weight")
-    def serialize_share_weight(self, value: Decimal | None) -> str | None:
+    @field_serializer("share_weight", "original_share_amount")
+    def serialize_optional_money(self, value: Decimal | None) -> str | None:
         return str(quantize_money(value)) if value is not None else None
 
 
@@ -148,6 +180,9 @@ class GroupExpenseResponse(BaseModel):
     description: str
     total_amount: Decimal
     currency: str
+    fx_rate: Decimal
+    group_amount: Decimal
+    group_currency: str
     split_mode: SplitMode
     rounding_mode: RoundingMode
     occurred_on: date
@@ -158,9 +193,13 @@ class GroupExpenseResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    @field_serializer("total_amount")
-    def serialize_total_amount(self, value: Decimal) -> str:
+    @field_serializer("total_amount", "group_amount")
+    def serialize_money_fields(self, value: Decimal) -> str:
         return str(quantize_money(value))
+
+    @field_serializer("fx_rate")
+    def serialize_fx_rate(self, value: Decimal) -> str:
+        return str(quantize_rate(value))
 
 
 class SplitGroupSummaryResponse(BaseModel):

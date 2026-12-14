@@ -35,6 +35,7 @@ class ExpenseSplitView {
     required this.isSelf,
     required this.shareAmount,
     required this.shareWeight,
+    this.originalShareAmount,
   });
 
   final int memberId;
@@ -42,6 +43,7 @@ class ExpenseSplitView {
   final bool isSelf;
   final Decimal shareAmount;
   final Decimal? shareWeight;
+  final Decimal? originalShareAmount;
 }
 
 class GroupExpenseView {
@@ -54,6 +56,9 @@ class GroupExpenseView {
     required this.description,
     required this.totalAmount,
     required this.currency,
+    required this.fxRate,
+    required this.groupAmount,
+    required this.groupCurrency,
     required this.splitMode,
     required this.roundingMode,
     required this.occurredOn,
@@ -73,6 +78,9 @@ class GroupExpenseView {
   final String description;
   final Decimal totalAmount;
   final String currency;
+  final Decimal fxRate;
+  final Decimal groupAmount;
+  final String groupCurrency;
   final SplitMode splitMode;
   final RoundingMode roundingMode;
   final DateTime occurredOn;
@@ -154,7 +162,7 @@ class GroupsService {
     for (final exp in expenseRows) {
       expenseCounts[exp.groupId] = (expenseCounts[exp.groupId] ?? 0) + 1;
       totalsByGroup[exp.groupId] =
-          (totalsByGroup[exp.groupId] ?? zeroMoney) + quantizeMoney(exp.totalAmount);
+          (totalsByGroup[exp.groupId] ?? zeroMoney) + _effectiveGroupAmount(exp);
     }
 
     return [
@@ -193,7 +201,7 @@ class GroupsService {
 
     var totalSpent = zeroMoney;
     for (final exp in expenses) {
-      totalSpent += quantizeMoney(exp.totalAmount);
+      totalSpent += _effectiveGroupAmount(exp);
     }
     totalSpent = quantizeMoney(totalSpent);
 
@@ -202,7 +210,11 @@ class GroupsService {
       name: group.name,
       currency: group.currency,
       members: [for (final m in members) _toMemberView(m)],
-      expenses: await _hydrateExpenses(expenses, membersById),
+      expenses: await _hydrateExpenses(
+        expenses,
+        membersById,
+        groupCurrency: group.currency,
+      ),
       totalSpent: totalSpent,
       createdAt: group.createdAt,
       updatedAt: group.updatedAt,
@@ -397,6 +409,9 @@ class GroupsService {
     RoundingMode roundingMode = RoundingMode.integer,
     required List<SplitInput> splits,
     DateTime? occurredOn,
+    String? currency,
+    Decimal? fxRate,
+    Decimal? groupAmount,
     bool syncPersonalShare = false,
     int? personalAccountId,
     int? personalCategoryId,
@@ -409,18 +424,36 @@ class GroupsService {
       payerMemberId,
       splits,
     );
-    final computed = calculateExpenseSplits(
-      totalAmount: totalAmount,
-      payerMemberId: payerMemberId,
-      splitMode: splitMode,
-      roundingMode: roundingMode,
-      participants: splits,
-    );
 
+    final targetCurrency =
+        currency != null ? normalizeCurrency(currency) : group.currency;
     final now = DateTime.now();
     final txDate = occurredOn != null
         ? DateTime(occurredOn.year, occurredOn.month, occurredOn.day)
         : DateTime(now.year, now.month, now.day);
+
+    Decimal? effectiveFxRate = fxRate;
+    if (targetCurrency != group.currency &&
+        effectiveFxRate == null &&
+        groupAmount == null) {
+      effectiveFxRate = await _fxService.resolveRate(
+        fromCurrency: targetCurrency,
+        toCurrency: group.currency,
+        asOfDate: txDate,
+      );
+    }
+
+    final result = calculateMultiCurrencyExpenseSplits(
+      totalAmount: totalAmount,
+      expenseCurrency: targetCurrency,
+      groupCurrency: group.currency,
+      payerMemberId: payerMemberId,
+      splitMode: splitMode,
+      roundingMode: roundingMode,
+      participants: splits,
+      fxRate: effectiveFxRate,
+      groupAmount: groupAmount,
+    );
 
     final expense = await _db.transaction(() async {
       final inserted = await _db.into(_db.groupExpenses).insertReturning(
@@ -428,8 +461,10 @@ class GroupsService {
               groupId: group.id,
               payerMemberId: payerMemberId,
               description: cleanedDesc,
-              totalAmount: quantizeMoney(totalAmount),
-              currency: drift.Value(group.currency),
+              totalAmount: result.totalAmount,
+              currency: drift.Value(result.expenseCurrency),
+              fxRate: drift.Value(result.fxRate),
+              groupAmount: drift.Value(result.groupAmount),
               splitMode: splitMode.value,
               roundingMode: drift.Value(roundingMode.value),
               occurredOn: txDate,
@@ -442,11 +477,14 @@ class GroupsService {
               ExpenseSplitsCompanion.insert(
                 groupExpenseId: inserted.id,
                 memberId: p.memberId,
-                shareAmount: computed[p.memberId]!,
+                shareAmount: result.groupSplits[p.memberId]!,
                 shareWeight: drift.Value(
                   splitMode == SplitMode.shares && p.shares != null
                       ? quantizeMoney(p.shares!)
                       : null,
+                ),
+                originalShareAmount: drift.Value(
+                  result.originalSplits?[p.memberId],
                 ),
               ),
             );
@@ -454,8 +492,9 @@ class GroupsService {
 
       await _syncPersonalShareTransaction(
         expense: inserted,
+        groupCurrency: group.currency,
         membersById: membersById,
-        computedAmounts: computed,
+        computedAmounts: result.groupSplits,
         syncPersonalShare: syncPersonalShare,
         personalAccountId: personalAccountId,
         personalCategoryId: personalCategoryId,
@@ -465,7 +504,11 @@ class GroupsService {
       return inserted;
     });
 
-    final hydrated = await _hydrateExpenses([expense], membersById);
+    final hydrated = await _hydrateExpenses(
+      [expense],
+      membersById,
+      groupCurrency: group.currency,
+    );
     return hydrated.first;
   }
 
@@ -479,11 +522,15 @@ class GroupsService {
     RoundingMode? roundingMode,
     List<SplitInput>? splits,
     DateTime? occurredOn,
+    String? currency,
+    Decimal? fxRate,
+    Decimal? groupAmount,
     bool? syncPersonalShare,
     int? personalAccountId,
     int? personalCategoryId,
     String baseCurrency = 'HKD',
   }) async {
+    final group = await _getGroupRow(groupId);
     final existing = await _getExpenseRow(groupId, expenseId);
     final targetPayer = payerMemberId ?? existing.payerMemberId;
     final targetDesc = description != null
@@ -491,6 +538,8 @@ class GroupsService {
         : existing.description;
     final targetTotal =
         totalAmount != null ? quantizeMoney(totalAmount) : existing.totalAmount;
+    final targetCurrency =
+        currency != null ? normalizeCurrency(currency) : existing.currency;
     final targetMode = splitMode ?? SplitMode.fromValue(existing.splitMode);
     final targetRounding =
         roundingMode ?? RoundingMode.fromValue(existing.roundingMode);
@@ -508,7 +557,7 @@ class GroupsService {
         for (final row in existingSplits)
           SplitInput(
             memberId: row.memberId,
-            exactAmount: row.shareAmount,
+            exactAmount: row.originalShareAmount ?? row.shareAmount,
             shares: row.shareWeight,
           ),
       ];
@@ -521,12 +570,46 @@ class GroupsService {
       targetPayer,
       targetParticipants,
     );
-    final computed = calculateExpenseSplits(
+
+    final Decimal? effectiveFxRate;
+    final Decimal? effectiveGroupAmount;
+    if (targetCurrency == group.currency) {
+      effectiveFxRate = fxRate;
+      effectiveGroupAmount = groupAmount;
+    } else if (groupAmount != null) {
+      effectiveFxRate = null;
+      effectiveGroupAmount = groupAmount;
+    } else if (fxRate != null) {
+      effectiveFxRate = fxRate;
+      effectiveGroupAmount = null;
+    } else if (targetCurrency == existing.currency) {
+      if (targetTotal == quantizeMoney(existing.totalAmount) &&
+          existing.groupAmount != null) {
+        effectiveFxRate = null;
+        effectiveGroupAmount = existing.groupAmount;
+      } else {
+        effectiveFxRate = existing.fxRate;
+        effectiveGroupAmount = null;
+      }
+    } else {
+      effectiveFxRate = await _fxService.resolveRate(
+        fromCurrency: targetCurrency,
+        toCurrency: group.currency,
+        asOfDate: targetDate,
+      );
+      effectiveGroupAmount = null;
+    }
+
+    final result = calculateMultiCurrencyExpenseSplits(
       totalAmount: targetTotal,
+      expenseCurrency: targetCurrency,
+      groupCurrency: group.currency,
       payerMemberId: targetPayer,
       splitMode: targetMode,
       roundingMode: targetRounding,
       participants: targetParticipants,
+      fxRate: effectiveFxRate,
+      groupAmount: effectiveGroupAmount,
     );
 
     final refreshed = await _db.transaction(() async {
@@ -536,7 +619,10 @@ class GroupsService {
         GroupExpensesCompanion(
           payerMemberId: drift.Value(targetPayer),
           description: drift.Value(targetDesc),
-          totalAmount: drift.Value(targetTotal),
+          totalAmount: drift.Value(result.totalAmount),
+          currency: drift.Value(result.expenseCurrency),
+          fxRate: drift.Value(result.fxRate),
+          groupAmount: drift.Value(result.groupAmount),
           splitMode: drift.Value(targetMode.value),
           roundingMode: drift.Value(targetRounding.value),
           occurredOn: drift.Value(targetDate),
@@ -553,11 +639,14 @@ class GroupsService {
               ExpenseSplitsCompanion.insert(
                 groupExpenseId: existing.id,
                 memberId: p.memberId,
-                shareAmount: computed[p.memberId]!,
+                shareAmount: result.groupSplits[p.memberId]!,
                 shareWeight: drift.Value(
                   targetMode == SplitMode.shares && p.shares != null
                       ? quantizeMoney(p.shares!)
                       : null,
+                ),
+                originalShareAmount: drift.Value(
+                  result.originalSplits?[p.memberId],
                 ),
               ),
             );
@@ -566,8 +655,9 @@ class GroupsService {
       final updatedRow = await _getExpenseRow(groupId, existing.id);
       await _syncPersonalShareTransaction(
         expense: updatedRow,
+        groupCurrency: group.currency,
         membersById: membersById,
-        computedAmounts: computed,
+        computedAmounts: result.groupSplits,
         syncPersonalShare: syncPersonalShare,
         personalAccountId: personalAccountId,
         personalCategoryId: personalCategoryId,
@@ -576,7 +666,11 @@ class GroupsService {
       return updatedRow;
     });
 
-    final hydrated = await _hydrateExpenses([refreshed], membersById);
+    final hydrated = await _hydrateExpenses(
+      [refreshed],
+      membersById,
+      groupCurrency: group.currency,
+    );
     return hydrated.first;
   }
 
@@ -645,10 +739,14 @@ class GroupsService {
     return membersById;
   }
 
+  Decimal _effectiveGroupAmount(GroupExpense exp) =>
+      quantizeMoney(exp.groupAmount ?? exp.totalAmount);
+
   Future<List<GroupExpenseView>> _hydrateExpenses(
     List<GroupExpense> expenses,
-    Map<int, GroupMember> membersById,
-  ) async {
+    Map<int, GroupMember> membersById, {
+    required String groupCurrency,
+  }) async {
     if (expenses.isEmpty) {
       return const [];
     }
@@ -667,6 +765,7 @@ class GroupsService {
               isSelf: member?.isSelf ?? false,
               shareAmount: split.shareAmount,
               shareWeight: split.shareWeight,
+              originalShareAmount: split.originalShareAmount,
             ),
           );
     }
@@ -693,6 +792,9 @@ class GroupsService {
             description: exp.description,
             totalAmount: exp.totalAmount,
             currency: exp.currency,
+            fxRate: quantizeRate(exp.fxRate),
+            groupAmount: _effectiveGroupAmount(exp),
+            groupCurrency: groupCurrency,
             splitMode: SplitMode.fromValue(exp.splitMode),
             roundingMode: RoundingMode.fromValue(exp.roundingMode),
             occurredOn: exp.occurredOn,
@@ -709,6 +811,7 @@ class GroupsService {
 
   Future<void> _syncPersonalShareTransaction({
     required GroupExpense expense,
+    required String groupCurrency,
     required Map<int, GroupMember> membersById,
     required Map<int, Decimal> computedAmounts,
     required bool? syncPersonalShare,
@@ -747,16 +850,16 @@ class GroupsService {
     final rawNote = '[分帳] ${expense.description}';
     final noteText = rawNote.length > 200 ? rawNote.substring(0, 200) : rawNote;
 
-    final normExpCur = normalizeCurrency(expense.currency);
+    final normGroupCur = normalizeCurrency(groupCurrency);
     final normBase = normalizeCurrency(baseCurrency);
     final Decimal fxRate;
     final Decimal baseAmount;
-    if (normExpCur == normBase) {
+    if (normGroupCur == normBase) {
       fxRate = oneRate;
       baseAmount = selfShare;
     } else {
       fxRate = await _fxService.resolveRate(
-        fromCurrency: normExpCur,
+        fromCurrency: normGroupCur,
         toCurrency: normBase,
         asOfDate: expense.occurredOn,
       );
@@ -771,7 +874,7 @@ class GroupsService {
               toAccountId: const drift.Value(null),
               categoryId: drift.Value(category.id),
               amount: selfShare,
-              currency: drift.Value(expense.currency),
+              currency: drift.Value(normGroupCur),
               fxRate: drift.Value(fxRate),
               baseAmount: drift.Value(baseAmount),
               occurredOn: expense.occurredOn,
@@ -789,7 +892,7 @@ class GroupsService {
           toAccountId: const drift.Value(null),
           categoryId: drift.Value(category.id),
           amount: drift.Value(selfShare),
-          currency: drift.Value(expense.currency),
+          currency: drift.Value(normGroupCur),
           fxRate: drift.Value(fxRate),
           baseAmount: drift.Value(baseAmount),
           occurredOn: drift.Value(expense.occurredOn),

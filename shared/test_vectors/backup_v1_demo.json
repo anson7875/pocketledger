@@ -169,6 +169,8 @@
       "description": "海鮮晚餐",
       "total_amount": "900.00",
       "currency": "HKD",
+      "fx_rate": "1.000000",
+      "group_amount": "900.00",
       "split_mode": "equal",
       "rounding_mode": "integer",
       "occurred_on": "2026-12-08"
@@ -180,6 +182,8 @@
       "description": "的士車資",
       "total_amount": "180.00",
       "currency": "HKD",
+      "fx_rate": "1.000000",
+      "group_amount": "180.00",
       "split_mode": "equal",
       "rounding_mode": "integer",
       "occurred_on": "2026-12-08"
@@ -191,6 +195,8 @@
       "description": "飲品與甜品",
       "total_amount": "240.00",
       "currency": "HKD",
+      "fx_rate": "1.000000",
+      "group_amount": "240.00",
       "split_mode": "shares",
       "rounding_mode": "integer",
       "occurred_on": "2026-12-08"
@@ -201,55 +207,64 @@
       "group_expense_id": 1,
       "member_id": 1,
       "share_amount": "300.00",
-      "share_weight": null
+      "share_weight": null,
+      "original_share_amount": null
     },
     {
       "group_expense_id": 1,
       "member_id": 2,
       "share_amount": "300.00",
-      "share_weight": null
+      "share_weight": null,
+      "original_share_amount": null
     },
     {
       "group_expense_id": 1,
       "member_id": 3,
       "share_amount": "300.00",
-      "share_weight": null
+      "share_weight": null,
+      "original_share_amount": null
     },
     {
       "group_expense_id": 2,
       "member_id": 1,
       "share_amount": "60.00",
-      "share_weight": null
+      "share_weight": null,
+      "original_share_amount": null
     },
     {
       "group_expense_id": 2,
       "member_id": 2,
       "share_amount": "60.00",
-      "share_weight": null
+      "share_weight": null,
+      "original_share_amount": null
     },
     {
       "group_expense_id": 2,
       "member_id": 3,
       "share_amount": "60.00",
-      "share_weight": null
+      "share_weight": null,
+      "original_share_amount": null
     },
     {
       "group_expense_id": 3,
       "member_id": 1,
       "share_amount": "60.00",
-      "share_weight": "1.00"
+      "share_weight": "1.00",
+      "original_share_amount": null
     },
     {
       "group_expense_id": 3,
       "member_id": 2,
       "share_amount": "60.00",
-      "share_weight": "1.00"
+      "share_weight": "1.00",
+      "original_share_amount": null
     },
     {
       "group_expense_id": 3,
       "member_id": 3,
       "share_amount": "120.00",
-      "share_weight": "2.00"
+      "share_weight": "2.00",
+      "original_share_amount": null
     }
   ],
   "settlement_records": [
@@ -486,70 +501,70 @@
       "from_currency": "USD",
       "to_currency": "HKD",
       "rate": "7.780000",
-      "as_of_date": "2026-12-08",
+      "as_of_date": "2026-12-14",
       "source": "seed"
     },
     {
       "from_currency": "JPY",
       "to_currency": "HKD",
       "rate": "0.052000",
-      "as_of_date": "2026-12-08",
+      "as_of_date": "2026-12-14",
       "source": "seed"
     },
     {
       "from_currency": "CNY",
       "to_currency": "HKD",
       "rate": "1.080000",
-      "as_of_date": "2026-12-08",
+      "as_of_date": "2026-12-14",
       "source": "seed"
     },
     {
       "from_currency": "TWD",
       "to_currency": "HKD",
       "rate": "0.240000",
-      "as_of_date": "2026-12-08",
+      "as_of_date": "2026-12-14",
       "source": "seed"
     },
     {
       "from_currency": "GBP",
       "to_currency": "HKD",
       "rate": "9.850000",
-      "as_of_date": "2026-12-08",
+      "as_of_date": "2026-12-14",
       "source": "seed"
     },
     {
       "from_currency": "EUR",
       "to_currency": "HKD",
       "rate": "8.400000",
-      "as_of_date": "2026-12-08",
+      "as_of_date": "2026-12-14",
       "source": "seed"
     },
     {
       "from_currency": "SGD",
       "to_currency": "HKD",
       "rate": "5.800000",
-      "as_of_date": "2026-12-08",
+      "as_of_date": "2026-12-14",
       "source": "seed"
     },
     {
       "from_currency": "AUD",
       "to_currency": "HKD",
       "rate": "5.050000",
-      "as_of_date": "2026-12-08",
+      "as_of_date": "2026-12-14",
       "source": "seed"
     },
     {
       "from_currency": "CAD",
       "to_currency": "HKD",
       "rate": "5.550000",
-      "as_of_date": "2026-12-08",
+      "as_of_date": "2026-12-14",
       "source": "seed"
     },
     {
       "from_currency": "KRW",
       "to_currency": "HKD",
       "rate": "0.005600",
-      "as_of_date": "2026-12-08",
+      "as_of_date": "2026-12-14",
       "source": "seed"
     }
   ],
@@ -674,7 +689,7 @@
       "amount": "300.00",
       "currency": "HKD",
       "fx_rate": "1.000000",
-      "base_amount": null,
+      "base_amount": "300.00",
       "to_amount": null,
       "occurred_on": "2026-12-08",
       "note": "[分帳] 海鮮晚餐",
@@ -690,7 +705,7 @@
       "amount": "60.00",
       "currency": "HKD",
       "fx_rate": "1.000000",
-      "base_amount": null,
+      "base_amount": "60.00",
       "to_amount": null,
       "occurred_on": "2026-12-08",
       "note": "[分帳] 的士車資",

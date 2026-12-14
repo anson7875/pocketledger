@@ -5,8 +5,11 @@ import 'package:decimal/decimal.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketledger_mobile/data/db/database.dart';
+import 'package:pocketledger_mobile/domain/enums.dart';
 import 'package:pocketledger_mobile/domain/errors.dart';
+import 'package:pocketledger_mobile/domain/fx.dart';
 import 'package:pocketledger_mobile/domain/money.dart';
+import 'package:pocketledger_mobile/domain/splitting.dart';
 import 'package:pocketledger_mobile/services/accounts_service.dart';
 import 'package:pocketledger_mobile/services/analytics_service.dart';
 import 'package:pocketledger_mobile/services/backup_service.dart';
@@ -203,5 +206,95 @@ void main() {
         reason: 'Table $key length mismatch between Python and Flutter backup',
       );
     }
+  });
+
+  test('multi-currency split v1 backup round-trip and legacy backfill', () async {
+    await categoriesService.seedDefaultCategories();
+    await fxService.seedDefaultExchangeRates();
+    await accountsService.seedStarterAccountIfEmpty();
+
+    final grp = await groupsService.createGroup(
+      name: '大阪旅行',
+      memberNames: ['小美'],
+      currency: 'HKD',
+    );
+    final selfId = grp.members.firstWhere((m) => m.isSelf).id;
+    final friendId = grp.members.firstWhere((m) => m.name == '小美').id;
+
+    final created = await groupsService.createGroupExpense(
+      grp.id,
+      payerMemberId: selfId,
+      description: '環球影城門票',
+      totalAmount: Decimal.parse('10000.00'),
+      currency: 'JPY',
+      fxRate: Decimal.parse('0.052500'),
+      splitMode: SplitMode.equal,
+      roundingMode: RoundingMode.integer,
+      splits: [
+        SplitInput(memberId: selfId),
+        SplitInput(memberId: friendId),
+      ],
+      occurredOn: DateTime(2026, 12, 10),
+    );
+
+    final payload = await backupService.exportBackupPayload(currency: 'HKD');
+    final exportedExps = payload['group_expenses'] as List<dynamic>;
+    final expMap = exportedExps.first as Map<String, dynamic>;
+    expect(expMap['currency'], 'JPY');
+    expect(expMap['fx_rate'], '0.052500');
+    expect(expMap['group_amount'], '525.00');
+
+    final exportedSplits = payload['expense_splits'] as List<dynamic>;
+    for (final sp in exportedSplits) {
+      expect((sp as Map<String, dynamic>)['original_share_amount'], '5000.00');
+    }
+
+    // Round-trip restore
+    final summary = await backupService.restoreBackupPayload(payload);
+    expect(summary.groupExpensesRestored, 1);
+    final restoredGroups = await groupsService.listGroups();
+    final restoredDetail = await groupsService.getGroup(restoredGroups.first.id);
+    expect(formatMoneyString(restoredDetail.totalSpent), '525.00');
+    final restoredExp = restoredDetail.expenses.first;
+    expect(restoredExp.currency, 'JPY');
+    expect(formatRateString(restoredExp.fxRate), '0.052500');
+    expect(formatMoneyString(restoredExp.groupAmount), '525.00');
+    expect(
+      restoredExp.splits
+          .every((s) => formatMoneyString(s.originalShareAmount!) == '5000.00'),
+      isTrue,
+    );
+
+    // Restore legacy v1 payload lacking fx_rate, group_amount, original_share_amount
+    final legacyPayload = Map<String, Object?>.from(payload);
+    final legacyExp = Map<String, Object?>.from(expMap)
+      ..remove('fx_rate')
+      ..remove('group_amount')
+      ..['currency'] = 'HKD'
+      ..['total_amount'] = formatMoneyString(created.groupAmount);
+    final legacySplits = [
+      for (final sp in exportedSplits)
+        Map<String, Object?>.from(sp as Map<String, Object?>)
+          ..remove('original_share_amount'),
+    ];
+    legacyPayload['group_expenses'] = [legacyExp];
+    legacyPayload['expense_splits'] = legacySplits;
+
+    await backupService.restoreBackupPayload(legacyPayload);
+    final legacyGroups = await groupsService.listGroups();
+    final legacyDetail = await groupsService.getGroup(legacyGroups.first.id);
+    expect(
+      formatRateString(legacyDetail.expenses.first.fxRate),
+      '1.000000',
+    );
+    expect(
+      formatMoneyString(legacyDetail.expenses.first.groupAmount),
+      '525.00',
+    );
+    expect(
+      legacyDetail.expenses.first.splits
+          .every((s) => s.originalShareAmount == null),
+      isTrue,
+    );
   });
 }

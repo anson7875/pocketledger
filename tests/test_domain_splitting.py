@@ -1,12 +1,18 @@
 """Unit tests for pure Group Expense splitting and integer-default rounding."""
 
+import json
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
 from pocketledger.db.models import RoundingMode, SplitMode
 from pocketledger.domain.errors import ValidationError
-from pocketledger.domain.splitting import SplitInput, calculate_expense_splits
+from pocketledger.domain.splitting import (
+    SplitInput,
+    calculate_expense_splits,
+    calculate_multi_currency_expense_splits,
+)
 
 
 def test_equal_integer_default_rounding_and_payer_absorption() -> None:
@@ -165,3 +171,74 @@ def test_exact_mode_validates_sum_and_non_negative() -> None:
                 SplitInput(2, exact_amount=Decimal("-10.00")),
             ],
         )
+
+
+def test_multi_currency_splitting_matches_golden_vectors() -> None:
+    vectors_path = (
+        Path(__file__).resolve().parents[1]
+        / "shared"
+        / "test_vectors"
+        / "multi_currency_splitting.json"
+    )
+    vectors = json.loads(vectors_path.read_text(encoding="utf-8"))
+
+    for tc in vectors["valid_cases"]:
+        participants = [
+            SplitInput(
+                member_id=int(p["id"]),
+                exact_amount=Decimal(p["exact"]) if "exact" in p else None,
+                shares=Decimal(p["shares"]) if "shares" in p else None,
+            )
+            for p in tc["participants"]
+        ]
+        res = calculate_multi_currency_expense_splits(
+            total_amount=Decimal(tc["total"]),
+            expense_currency=tc["expense_currency"],
+            group_currency=tc["group_currency"],
+            payer_member_id=int(tc["payer_id"]),
+            split_mode=SplitMode(tc["split_mode"]),
+            rounding_mode=RoundingMode(tc["rounding_mode"]),
+            participants=participants,
+            fx_rate=Decimal(tc["fx_rate"]) if tc["fx_rate"] is not None else None,
+            group_amount=Decimal(tc["group_amount"]) if tc["group_amount"] is not None else None,
+        )
+        expected = tc["expected"]
+        assert res.expense_currency == expected["expense_currency"]
+        assert res.group_currency == expected["group_currency"]
+        assert str(res.total_amount) == expected["total_amount"]
+        assert str(res.fx_rate) == expected["fx_rate"]
+        assert str(res.group_amount) == expected["group_amount"]
+        assert {str(k): str(v) for k, v in res.group_splits.items()} == expected["group_splits"]
+        assert sum(res.group_splits.values()) == res.group_amount
+        if expected["original_splits"] is None:
+            assert res.original_splits is None
+        else:
+            assert res.original_splits is not None
+            assert {str(k): str(v) for k, v in res.original_splits.items()} == expected[
+                "original_splits"
+            ]
+            assert sum(res.original_splits.values()) == res.total_amount
+
+    for tc in vectors["invalid_cases"]:
+        participants = [
+            SplitInput(
+                member_id=int(p["id"]),
+                exact_amount=Decimal(p["exact"]) if "exact" in p else None,
+                shares=Decimal(p["shares"]) if "shares" in p else None,
+            )
+            for p in tc["participants"]
+        ]
+        with pytest.raises(ValidationError):
+            calculate_multi_currency_expense_splits(
+                total_amount=Decimal(tc["total"]),
+                expense_currency=tc["expense_currency"],
+                group_currency=tc["group_currency"],
+                payer_member_id=int(tc["payer_id"]),
+                split_mode=SplitMode(tc["split_mode"]),
+                rounding_mode=RoundingMode(tc["rounding_mode"]),
+                participants=participants,
+                fx_rate=Decimal(tc["fx_rate"]) if tc["fx_rate"] is not None else None,
+                group_amount=(
+                    Decimal(tc["group_amount"]) if tc["group_amount"] is not None else None
+                ),
+            )

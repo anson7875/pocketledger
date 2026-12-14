@@ -212,6 +212,9 @@ def create_group_expense_endpoint(
             payer_member_id=payload.payer_member_id,
             description=payload.description,
             total_amount=payload.total_amount,
+            currency=payload.currency,
+            fx_rate=payload.fx_rate,
+            group_amount=payload.group_amount,
             split_mode=payload.split_mode,
             rounding_mode=payload.rounding_mode,
             splits=[
@@ -252,6 +255,9 @@ def update_group_expense_endpoint(
             payer_member_id=payload.payer_member_id,
             description=payload.description,
             total_amount=payload.total_amount,
+            currency=payload.currency,
+            fx_rate=payload.fx_rate,
+            group_amount=payload.group_amount,
             split_mode=payload.split_mode,
             rounding_mode=payload.rounding_mode,
             splits=(

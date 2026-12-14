@@ -28,8 +28,10 @@ from pocketledger.domain.errors import (
     ResourceInUseError,
     ValidationError,
 )
+from pocketledger.domain.fx import ONE_RATE, normalize_currency, quantize_rate
 from pocketledger.domain.money import ZERO, quantize_money
-from pocketledger.domain.splitting import SplitInput, calculate_expense_splits
+from pocketledger.domain.splitting import SplitInput, calculate_multi_currency_expense_splits
+from pocketledger.services import fx as fx_service
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +55,7 @@ class ExpenseSplitView:
     is_self: bool
     share_amount: Decimal
     share_weight: Decimal | None
+    original_share_amount: Decimal | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +69,9 @@ class GroupExpenseView:
     description: str
     total_amount: Decimal
     currency: str
+    fx_rate: Decimal
+    group_amount: Decimal
+    group_currency: str
     split_mode: SplitMode
     rounding_mode: RoundingMode
     occurred_on: date
@@ -181,10 +187,16 @@ def _to_member_view(member: GroupMember) -> GroupMemberView:
     )
 
 
+def _effective_group_amount(exp: GroupExpense) -> Decimal:
+    return quantize_money(exp.group_amount if exp.group_amount is not None else exp.total_amount)
+
+
 def _hydrate_expenses(
     db: Session,
     expenses: Sequence[GroupExpense],
     members_by_id: dict[int, GroupMember],
+    *,
+    group_currency: str,
 ) -> list[GroupExpenseView]:
     if not expenses:
         return []
@@ -209,6 +221,7 @@ def _hydrate_expenses(
                 is_self=member.is_self if member is not None else False,
                 share_amount=split.share_amount,
                 share_weight=split.share_weight,
+                original_share_amount=split.original_share_amount,
             )
         )
 
@@ -239,6 +252,9 @@ def _hydrate_expenses(
                 description=exp.description,
                 total_amount=exp.total_amount,
                 currency=exp.currency,
+                fx_rate=quantize_rate(exp.fx_rate),
+                group_amount=_effective_group_amount(exp),
+                group_currency=group_currency,
                 split_mode=SplitMode(exp.split_mode),
                 rounding_mode=RoundingMode(exp.rounding_mode),
                 occurred_on=exp.occurred_on,
@@ -262,12 +278,15 @@ def list_groups(db: Session) -> list[SplitGroupSummary]:
     member_counts = dict(
         db.execute(select(GroupMember.group_id, func.count()).group_by(GroupMember.group_id)).all()
     )
-    expense_rows = db.execute(select(GroupExpense.group_id, GroupExpense.total_amount)).all()
+    expense_rows = db.execute(
+        select(GroupExpense.group_id, GroupExpense.total_amount, GroupExpense.group_amount)
+    ).all()
     expense_counts: dict[int, int] = {}
     totals_by_group: dict[int, Decimal] = {}
-    for gid, amount in expense_rows:
+    for gid, total_amt, group_amt in expense_rows:
         expense_counts[gid] = expense_counts.get(gid, 0) + 1
-        totals_by_group[gid] = totals_by_group.get(gid, ZERO) + quantize_money(amount)
+        effective_amt = group_amt if group_amt is not None else total_amt
+        totals_by_group[gid] = totals_by_group.get(gid, ZERO) + quantize_money(effective_amt)
 
     return [
         SplitGroupSummary(
@@ -306,13 +325,15 @@ def get_group(db: Session, group_id: int) -> SplitGroupDetail:
         .scalars()
         .all()
     )
-    total_spent = quantize_money(sum((exp.total_amount for exp in expenses), start=ZERO))
+    total_spent = quantize_money(
+        sum((_effective_group_amount(exp) for exp in expenses), start=ZERO)
+    )
     return SplitGroupDetail(
         id=group.id,
         name=group.name,
         currency=group.currency,
         members=[_to_member_view(m) for m in members],
-        expenses=_hydrate_expenses(db, expenses, members_by_id),
+        expenses=_hydrate_expenses(db, expenses, members_by_id, group_currency=group.currency),
         total_spent=total_spent,
         created_at=group.created_at,
         updated_at=group.updated_at,
@@ -479,6 +500,7 @@ def _build_split_rows(
     split_mode: SplitMode,
     participants: Sequence[SplitInput],
     computed_amounts: dict[int, Decimal],
+    original_amounts: dict[int, Decimal] | None = None,
 ) -> list[ExpenseSplit]:
     weights_by_member = {p.member_id: p.shares for p in participants}
     rows: list[ExpenseSplit] = []
@@ -492,6 +514,9 @@ def _build_split_rows(
                 member_id=p.member_id,
                 share_amount=computed_amounts[p.member_id],
                 share_weight=weight,
+                original_share_amount=(
+                    original_amounts[p.member_id] if original_amounts is not None else None
+                ),
             )
         )
     return rows
@@ -568,11 +593,13 @@ def _sync_personal_share_transaction(
     db: Session,
     *,
     expense: GroupExpense,
+    group_currency: str,
     members_by_id: dict[int, GroupMember],
     computed_amounts: dict[int, Decimal],
     sync_personal_share: bool | None,
     personal_account_id: int | None,
     personal_category_id: int | None,
+    base_currency: str = "HKD",
 ) -> None:
     """Atomically upsert or delete the linked personal Expense Transaction for Self's share."""
     existing_tx = db.execute(
@@ -602,6 +629,22 @@ def _sync_personal_share_transaction(
     category = _resolve_sync_category(db, target_category_id)
     note_text = f"[分帳] {expense.description}"[:200]
 
+    norm_group = normalize_currency(group_currency)
+    norm_base = normalize_currency(base_currency)
+    if norm_group == norm_base:
+        tx_fx_rate = ONE_RATE
+        tx_base_amount = self_share
+    else:
+        from pocketledger.domain.fx import convert_amount
+
+        tx_fx_rate = fx_service.resolve_rate(
+            db,
+            from_currency=norm_group,
+            to_currency=norm_base,
+            as_of_date=expense.occurred_on,
+        )
+        tx_base_amount = convert_amount(self_share, tx_fx_rate)
+
     if existing_tx is None:
         db.add(
             Transaction(
@@ -610,7 +653,9 @@ def _sync_personal_share_transaction(
                 to_account_id=None,
                 category_id=category.id,
                 amount=self_share,
-                currency=expense.currency,
+                currency=norm_group,
+                fx_rate=tx_fx_rate,
+                base_amount=tx_base_amount,
                 occurred_on=expense.occurred_on,
                 note=note_text,
                 source_group_expense_id=expense.id,
@@ -622,7 +667,9 @@ def _sync_personal_share_transaction(
         existing_tx.to_account_id = None
         existing_tx.category_id = category.id
         existing_tx.amount = self_share
-        existing_tx.currency = expense.currency
+        existing_tx.currency = norm_group
+        existing_tx.fx_rate = tx_fx_rate
+        existing_tx.base_amount = tx_base_amount
         existing_tx.occurred_on = expense.occurred_on
         existing_tx.note = note_text
 
@@ -638,20 +685,40 @@ def create_group_expense(
     rounding_mode: RoundingMode = RoundingMode.INTEGER,
     splits: Sequence[SplitInput],
     occurred_on: date | None = None,
+    currency: str | None = None,
+    fx_rate: Decimal | None = None,
+    group_amount: Decimal | None = None,
     sync_personal_share: bool = False,
     personal_account_id: int | None = None,
     personal_category_id: int | None = None,
+    base_currency: str = "HKD",
 ) -> GroupExpenseView:
     """Create a Group Expense, Expense Splits, and optional Synced Personal Share."""
     group = _get_group_row(db, group_id)
     cleaned_desc = _normalize_description(description)
     members_by_id = _validate_group_participants(db, group_id, payer_member_id, splits)
-    computed = calculate_expense_splits(
+    target_currency = normalize_currency(currency) if currency is not None else group.currency
+    tx_date = occurred_on or date.today()
+
+    effective_fx_rate = fx_rate
+    if target_currency != group.currency and effective_fx_rate is None and group_amount is None:
+        effective_fx_rate = fx_service.resolve_rate(
+            db,
+            from_currency=target_currency,
+            to_currency=group.currency,
+            as_of_date=tx_date,
+        )
+
+    result = calculate_multi_currency_expense_splits(
         total_amount=total_amount,
+        expense_currency=target_currency,
+        group_currency=group.currency,
         payer_member_id=payer_member_id,
         split_mode=split_mode,
         rounding_mode=rounding_mode,
         participants=splits,
+        fx_rate=effective_fx_rate,
+        group_amount=group_amount,
     )
 
     try:
@@ -659,26 +726,36 @@ def create_group_expense(
             group_id=group.id,
             payer_member_id=payer_member_id,
             description=cleaned_desc,
-            total_amount=quantize_money(total_amount),
-            currency=group.currency,
+            total_amount=result.total_amount,
+            currency=result.expense_currency,
+            fx_rate=result.fx_rate,
+            group_amount=result.group_amount,
             split_mode=split_mode.value,
             rounding_mode=rounding_mode.value,
-            occurred_on=occurred_on or date.today(),
+            occurred_on=tx_date,
         )
         db.add(expense)
         db.flush()
 
-        for row in _build_split_rows(expense.id, split_mode, splits, computed):
+        for row in _build_split_rows(
+            expense.id,
+            split_mode,
+            splits,
+            result.group_splits,
+            result.original_splits,
+        ):
             db.add(row)
 
         _sync_personal_share_transaction(
             db,
             expense=expense,
+            group_currency=group.currency,
             members_by_id=members_by_id,
-            computed_amounts=computed,
+            computed_amounts=result.group_splits,
             sync_personal_share=sync_personal_share,
             personal_account_id=personal_account_id,
             personal_category_id=personal_category_id,
+            base_currency=base_currency,
         )
 
         db.commit()
@@ -687,7 +764,7 @@ def create_group_expense(
         raise
 
     db.refresh(expense)
-    return _hydrate_expenses(db, [expense], members_by_id)[0]
+    return _hydrate_expenses(db, [expense], members_by_id, group_currency=group.currency)[0]
 
 
 def update_group_expense(
@@ -702,11 +779,16 @@ def update_group_expense(
     rounding_mode: RoundingMode | None = None,
     splits: Sequence[SplitInput] | None = None,
     occurred_on: date | None = None,
+    currency: str | None = None,
+    fx_rate: Decimal | None = None,
+    group_amount: Decimal | None = None,
     sync_personal_share: bool | None = None,
     personal_account_id: int | None = None,
     personal_category_id: int | None = None,
+    base_currency: str = "HKD",
 ) -> GroupExpenseView:
     """Update a Group Expense and atomically sync splits and personal share."""
+    group = _get_group_row(db, group_id)
     expense = _get_expense_row(db, group_id, expense_id)
     target_payer = payer_member_id if payer_member_id is not None else expense.payer_member_id
     target_desc = (
@@ -715,10 +797,12 @@ def update_group_expense(
     target_total = (
         quantize_money(total_amount) if total_amount is not None else expense.total_amount
     )
+    target_currency = normalize_currency(currency) if currency is not None else expense.currency
     target_mode = split_mode if split_mode is not None else SplitMode(expense.split_mode)
     target_rounding = (
         rounding_mode if rounding_mode is not None else RoundingMode(expense.rounding_mode)
     )
+    target_date = occurred_on if occurred_on is not None else expense.occurred_on
 
     if splits is None:
         existing_rows = list(
@@ -733,7 +817,11 @@ def update_group_expense(
         target_participants = [
             SplitInput(
                 member_id=row.member_id,
-                exact_amount=row.share_amount,
+                exact_amount=(
+                    row.original_share_amount
+                    if row.original_share_amount is not None
+                    else row.share_amount
+                ),
                 shares=row.share_weight,
             )
             for row in existing_rows
@@ -742,18 +830,56 @@ def update_group_expense(
         target_participants = list(splits)
 
     members_by_id = _validate_group_participants(db, group_id, target_payer, target_participants)
-    computed = calculate_expense_splits(
+
+    effective_fx_rate: Decimal | None
+    effective_group_amount: Decimal | None
+    if target_currency == group.currency:
+        effective_fx_rate = fx_rate
+        effective_group_amount = group_amount
+    elif group_amount is not None:
+        effective_fx_rate = None
+        effective_group_amount = group_amount
+    elif fx_rate is not None:
+        effective_fx_rate = fx_rate
+        effective_group_amount = None
+    elif target_currency == expense.currency:
+        if (
+            target_total == quantize_money(expense.total_amount)
+            and expense.group_amount is not None
+        ):
+            effective_fx_rate = None
+            effective_group_amount = expense.group_amount
+        else:
+            effective_fx_rate = expense.fx_rate
+            effective_group_amount = None
+    else:
+        effective_fx_rate = fx_service.resolve_rate(
+            db,
+            from_currency=target_currency,
+            to_currency=group.currency,
+            as_of_date=target_date,
+        )
+        effective_group_amount = None
+
+    result = calculate_multi_currency_expense_splits(
         total_amount=target_total,
+        expense_currency=target_currency,
+        group_currency=group.currency,
         payer_member_id=target_payer,
         split_mode=target_mode,
         rounding_mode=target_rounding,
         participants=target_participants,
+        fx_rate=effective_fx_rate,
+        group_amount=effective_group_amount,
     )
 
     try:
         expense.payer_member_id = target_payer
         expense.description = target_desc
-        expense.total_amount = target_total
+        expense.total_amount = result.total_amount
+        expense.currency = result.expense_currency
+        expense.fx_rate = result.fx_rate
+        expense.group_amount = result.group_amount
         expense.split_mode = target_mode.value
         expense.rounding_mode = target_rounding.value
         if occurred_on is not None:
@@ -762,17 +888,25 @@ def update_group_expense(
         db.execute(delete(ExpenseSplit).where(ExpenseSplit.group_expense_id == expense.id))
         db.flush()
 
-        for row in _build_split_rows(expense.id, target_mode, target_participants, computed):
+        for row in _build_split_rows(
+            expense.id,
+            target_mode,
+            target_participants,
+            result.group_splits,
+            result.original_splits,
+        ):
             db.add(row)
 
         _sync_personal_share_transaction(
             db,
             expense=expense,
+            group_currency=group.currency,
             members_by_id=members_by_id,
-            computed_amounts=computed,
+            computed_amounts=result.group_splits,
             sync_personal_share=sync_personal_share,
             personal_account_id=personal_account_id,
             personal_category_id=personal_category_id,
+            base_currency=base_currency,
         )
 
         db.commit()
@@ -781,7 +915,7 @@ def update_group_expense(
         raise
 
     db.refresh(expense)
-    return _hydrate_expenses(db, [expense], members_by_id)[0]
+    return _hydrate_expenses(db, [expense], members_by_id, group_currency=group.currency)[0]
 
 
 def delete_group_expense(db: Session, group_id: int, expense_id: int) -> None:

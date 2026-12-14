@@ -34,7 +34,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -59,6 +59,18 @@ class AppDatabase extends _$AppDatabase {
                 );
               }
             }
+          }
+          if (from < 3) {
+            await m.addColumn(groupExpenses, groupExpenses.fxRate);
+            await m.addColumn(groupExpenses, groupExpenses.groupAmount);
+            await m.addColumn(
+              expenseSplits,
+              expenseSplits.originalShareAmount,
+            );
+            await customStatement(
+              'UPDATE group_expenses SET group_amount = total_amount '
+              'WHERE group_amount IS NULL',
+            );
           }
         },
         beforeOpen: (details) async {

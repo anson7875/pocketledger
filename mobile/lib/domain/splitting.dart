@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 
 import 'enums.dart';
 import 'errors.dart';
+import 'fx.dart';
 import 'money.dart';
 
 final Decimal _hundred = Decimal.fromInt(100);
@@ -237,5 +238,162 @@ Map<int, Decimal> calculateExpenseSplits({
     weights,
     payerMemberId,
     orderedIds,
+  );
+}
+
+class MultiCurrencySplitResult {
+  const MultiCurrencySplitResult({
+    required this.expenseCurrency,
+    required this.groupCurrency,
+    required this.totalAmount,
+    required this.fxRate,
+    required this.groupAmount,
+    required this.groupSplits,
+    required this.originalSplits,
+  });
+
+  final String expenseCurrency;
+  final String groupCurrency;
+  final Decimal totalAmount;
+  final Decimal fxRate;
+  final Decimal groupAmount;
+  final Map<int, Decimal> groupSplits;
+  final Map<int, Decimal>? originalSplits;
+}
+
+/// Compute frozen FX conversion and per-member splits preserving sum == groupAmount.
+MultiCurrencySplitResult calculateMultiCurrencyExpenseSplits({
+  required Decimal totalAmount,
+  required String expenseCurrency,
+  required String groupCurrency,
+  required int payerMemberId,
+  required SplitMode splitMode,
+  required RoundingMode roundingMode,
+  required List<SplitInput> participants,
+  Object? fxRate,
+  Decimal? groupAmount,
+}) {
+  final normExp = normalizeCurrency(expenseCurrency);
+  final normGroup = normalizeCurrency(groupCurrency);
+  final qTotal = quantizeMoney(totalAmount);
+  if (qTotal <= zeroMoney) {
+    throw const ValidationError('分帳總金額必須大於 0。');
+  }
+
+  if (normExp == normGroup) {
+    if (fxRate != null) {
+      final Decimal qRate;
+      try {
+        qRate = quantizeRate(fxRate);
+      } on Object {
+        throw const ValidationError('匯率必須為大於 0 的有效數值。');
+      }
+      if (qRate != oneRate) {
+        throw const ValidationError('相同貨幣分帳的匯率必須為 1.000000。');
+      }
+    }
+    if (groupAmount != null) {
+      final qGroup = quantizeMoney(groupAmount);
+      if (qGroup != qTotal) {
+        throw const ValidationError('相同貨幣分帳的群組結算金額必須與原始消費金額一致。');
+      }
+    }
+    final groupSplits = calculateExpenseSplits(
+      totalAmount: qTotal,
+      payerMemberId: payerMemberId,
+      splitMode: splitMode,
+      roundingMode: roundingMode,
+      participants: participants,
+    );
+    return MultiCurrencySplitResult(
+      expenseCurrency: normExp,
+      groupCurrency: normGroup,
+      totalAmount: qTotal,
+      fxRate: oneRate,
+      groupAmount: qTotal,
+      groupSplits: groupSplits,
+      originalSplits: null,
+    );
+  }
+
+  final originalSplits = calculateExpenseSplits(
+    totalAmount: qTotal,
+    payerMemberId: payerMemberId,
+    splitMode: splitMode,
+    roundingMode: roundingMode,
+    participants: participants,
+  );
+
+  final Decimal resolvedFxRate;
+  final Decimal resolvedGroupAmount;
+  if (groupAmount != null) {
+    resolvedGroupAmount = quantizeMoney(groupAmount);
+    if (resolvedGroupAmount <= zeroMoney) {
+      throw const ValidationError('群組結算金額必須大於 0。');
+    }
+    try {
+      final quotient = (resolvedGroupAmount / qTotal).toDecimal(
+        scaleOnInfinitePrecision: 12,
+      );
+      resolvedFxRate = quantizeRate(quotient);
+    } on Object {
+      throw const ValidationError('換算後的有效匯率過小，請檢查消費金額與結算金額。');
+    }
+  } else {
+    if (fxRate == null) {
+      throw const ValidationError('跨幣別分帳必須提供匯率或群組結算金額。');
+    }
+    try {
+      resolvedFxRate = quantizeRate(fxRate);
+    } on Object {
+      throw const ValidationError('匯率必須為大於 0 的有效數值。');
+    }
+    resolvedGroupAmount = convertAmount(qTotal, resolvedFxRate);
+    if (resolvedGroupAmount <= zeroMoney) {
+      throw const ValidationError('換算後的群組結算金額必須大於 0。');
+    }
+  }
+
+  final Map<int, Decimal> groupSplits;
+  if (splitMode == SplitMode.equal || splitMode == SplitMode.shares) {
+    groupSplits = calculateExpenseSplits(
+      totalAmount: resolvedGroupAmount,
+      payerMemberId: payerMemberId,
+      splitMode: splitMode,
+      roundingMode: roundingMode,
+      participants: participants,
+    );
+  } else {
+    final positiveInputs = [
+      for (final p in participants)
+        if (originalSplits[p.memberId]! > zeroMoney)
+          SplitInput(
+            memberId: p.memberId,
+            shares: originalSplits[p.memberId],
+          ),
+    ];
+    final positiveSplits = calculateExpenseSplits(
+      totalAmount: resolvedGroupAmount,
+      payerMemberId: payerMemberId,
+      splitMode: SplitMode.shares,
+      roundingMode: roundingMode,
+      participants: positiveInputs,
+    );
+    groupSplits = {
+      for (final p in participants)
+        p.memberId: originalSplits[p.memberId]! > zeroMoney
+            ? positiveSplits[p.memberId]!
+            : zeroMoney,
+    };
+  }
+
+  return MultiCurrencySplitResult(
+    expenseCurrency: normExp,
+    groupCurrency: normGroup,
+    totalAmount: qTotal,
+    fxRate: resolvedFxRate,
+    groupAmount: resolvedGroupAmount,
+    groupSplits: groupSplits,
+    originalSplits: originalSplits,
   );
 }

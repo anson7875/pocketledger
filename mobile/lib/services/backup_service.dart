@@ -82,11 +82,20 @@ class _ParsedBackup {
         String desc,
         Decimal total,
         String currency,
+        Decimal fxRate,
+        Decimal groupAmount,
         SplitMode splitMode,
         RoundingMode roundingMode,
         DateTime occurredOn,
       )> expenses;
-  final List<(int oldEid, int oldMid, Decimal amount, Decimal? weight)> splits;
+  final List<
+      (
+        int oldEid,
+        int oldMid,
+        Decimal amount,
+        Decimal? weight,
+        Decimal? originalShareAmount,
+      )> splits;
   final List<
       (
         int oldGid,
@@ -245,6 +254,8 @@ class BackupService {
             'description': e.description,
             'total_amount': formatMoneyString(e.totalAmount),
             'currency': e.currency,
+            'fx_rate': formatRateString(e.fxRate),
+            'group_amount': formatMoneyString(e.groupAmount ?? e.totalAmount),
             'split_mode': e.splitMode,
             'rounding_mode': e.roundingMode,
             'occurred_on': IsoDateTextConverter.formatIsoDate(e.occurredOn),
@@ -258,6 +269,9 @@ class BackupService {
             'share_amount': formatMoneyString(s.shareAmount),
             'share_weight': s.shareWeight != null
                 ? formatMoneyString(s.shareWeight!)
+                : null,
+            'original_share_amount': s.originalShareAmount != null
+                ? formatMoneyString(s.originalShareAmount!)
                 : null,
           },
       ],
@@ -409,6 +423,8 @@ class BackupService {
             desc,
             total,
             cur,
+            fxRate,
+            groupAmt,
             splitMode,
             roundingMode,
             occurredOn,
@@ -420,6 +436,8 @@ class BackupService {
                 description: desc,
                 totalAmount: total,
                 currency: drift.Value(cur),
+                fxRate: drift.Value(fxRate),
+                groupAmount: drift.Value(groupAmt),
                 splitMode: splitMode.value,
                 roundingMode: drift.Value(roundingMode.value),
                 occurredOn: occurredOn,
@@ -429,13 +447,14 @@ class BackupService {
         expMap[oldId] = inserted.id;
       }
 
-      for (final (oldEid, oldMid, amt, weight) in parsed.splits) {
+      for (final (oldEid, oldMid, amt, weight, origShare) in parsed.splits) {
         await _db.into(_db.expenseSplits).insert(
               ExpenseSplitsCompanion.insert(
                 groupExpenseId: expMap[oldEid]!,
                 memberId: memMap[oldMid]!,
                 shareAmount: amt,
                 shareWeight: drift.Value(weight),
+                originalShareAmount: drift.Value(origShare),
               ),
             );
       }
@@ -712,6 +731,8 @@ class BackupService {
       String,
       Decimal,
       String,
+      Decimal,
+      Decimal,
       SplitMode,
       RoundingMode,
       DateTime,
@@ -725,15 +746,27 @@ class BackupService {
       if (!groupIds.contains(oldGid) || !memberIds.contains(oldPayer)) {
         throw const ValidationError('備份群組支出參照了不存在的群組或成員 ID。');
       }
+      final totalAmt =
+          _parseStrictDecimal(item['total_amount'], 'group_expenses.total_amount');
+      final rawFx = item['fx_rate'];
+      final parsedFx = rawFx != null
+          ? _parseStrictRate(rawFx, 'group_expenses.fx_rate')
+          : oneRate;
+      final rawGroupAmt = item['group_amount'];
+      final parsedGroupAmt = rawGroupAmt != null
+          ? _parseStrictDecimal(rawGroupAmt, 'group_expenses.group_amount')
+          : totalAmt;
       expenses.add((
         oldId,
         oldGid,
         oldPayer,
         _parseStr(item['description'], 'group_expenses.description'),
-        _parseStrictDecimal(item['total_amount'], 'group_expenses.total_amount'),
+        totalAmt,
         normalizeCurrency(
           _parseStr(item['currency'], 'group_expenses.currency'),
         ),
+        parsedFx,
+        parsedGroupAmt,
         SplitMode.fromValue(
           _parseStr(item['split_mode'], 'group_expenses.split_mode'),
         ),
@@ -745,7 +778,7 @@ class BackupService {
       expenseIds.add(oldId);
     }
 
-    final splits = <(int, int, Decimal, Decimal?)>[];
+    final splits = <(int, int, Decimal, Decimal?, Decimal?)>[];
     for (final item in _asMapList(raw, 'expense_splits')) {
       final oldEid =
           _parseInt(item['group_expense_id'], 'expense_splits.group_expense_id');
@@ -760,6 +793,10 @@ class BackupService {
         _parseOptionalDecimal(
           item['share_weight'],
           'expense_splits.share_weight',
+        ),
+        _parseOptionalDecimal(
+          item['original_share_amount'],
+          'expense_splits.original_share_amount',
         ),
       ));
     }

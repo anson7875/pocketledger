@@ -6,6 +6,7 @@ from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 
 from pocketledger.db.models import RoundingMode, SplitMode
 from pocketledger.domain.errors import ValidationError
+from pocketledger.domain.fx import ONE_RATE, convert_amount, normalize_currency, quantize_rate
 from pocketledger.domain.money import CENT, ZERO, quantize_money
 
 HUNDRED = Decimal("100")
@@ -152,3 +153,132 @@ def calculate_expense_splits(
             return {member_id: splits[member_id] for member_id in ordered_ids}
 
     return _distribute_integer_largest_remainder(q_total, weights, payer_member_id, ordered_ids)
+
+
+@dataclass(frozen=True, slots=True)
+class MultiCurrencySplitResult:
+    """Resolved multi-currency split output denominated in both currencies."""
+
+    expense_currency: str
+    group_currency: str
+    total_amount: Decimal
+    fx_rate: Decimal
+    group_amount: Decimal
+    group_splits: dict[int, Decimal]
+    original_splits: dict[int, Decimal] | None
+
+
+def calculate_multi_currency_expense_splits(
+    *,
+    total_amount: Decimal,
+    expense_currency: str,
+    group_currency: str,
+    payer_member_id: int,
+    split_mode: SplitMode,
+    rounding_mode: RoundingMode,
+    participants: Sequence[SplitInput],
+    fx_rate: Decimal | None = None,
+    group_amount: Decimal | None = None,
+) -> MultiCurrencySplitResult:
+    """Compute frozen FX conversion and per-member splits summing to group_amount."""
+    norm_exp = normalize_currency(expense_currency)
+    norm_group = normalize_currency(group_currency)
+    q_total = quantize_money(total_amount)
+    if q_total <= ZERO:
+        raise ValidationError("分帳總金額必須大於 0。")
+
+    if norm_exp == norm_group:
+        if fx_rate is not None:
+            try:
+                q_rate = quantize_rate(fx_rate)
+            except (TypeError, ValueError) as exc:
+                raise ValidationError("匯率必須為大於 0 的有效數值。") from exc
+            if q_rate != ONE_RATE:
+                raise ValidationError("相同貨幣分帳的匯率必須為 1.000000。")
+        if group_amount is not None:
+            q_group = quantize_money(group_amount)
+            if q_group != q_total:
+                raise ValidationError("相同貨幣分帳的群組結算金額必須與原始消費金額一致。")
+        group_splits = calculate_expense_splits(
+            total_amount=q_total,
+            payer_member_id=payer_member_id,
+            split_mode=split_mode,
+            rounding_mode=rounding_mode,
+            participants=participants,
+        )
+        return MultiCurrencySplitResult(
+            expense_currency=norm_exp,
+            group_currency=norm_group,
+            total_amount=q_total,
+            fx_rate=ONE_RATE,
+            group_amount=q_total,
+            group_splits=group_splits,
+            original_splits=None,
+        )
+
+    original_splits = calculate_expense_splits(
+        total_amount=q_total,
+        payer_member_id=payer_member_id,
+        split_mode=split_mode,
+        rounding_mode=rounding_mode,
+        participants=participants,
+    )
+
+    resolved_fx_rate: Decimal
+    resolved_group_amount: Decimal
+    if group_amount is not None:
+        resolved_group_amount = quantize_money(group_amount)
+        if resolved_group_amount <= ZERO:
+            raise ValidationError("群組結算金額必須大於 0。")
+        try:
+            resolved_fx_rate = quantize_rate(resolved_group_amount / q_total)
+        except (ValueError, ZeroDivisionError) as exc:
+            raise ValidationError("換算後的有效匯率過小，請檢查消費金額與結算金額。") from exc
+    else:
+        if fx_rate is None:
+            raise ValidationError("跨幣別分帳必須提供匯率或群組結算金額。")
+        try:
+            resolved_fx_rate = quantize_rate(fx_rate)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError("匯率必須為大於 0 的有效數值。") from exc
+        resolved_group_amount = convert_amount(q_total, resolved_fx_rate)
+        if resolved_group_amount <= ZERO:
+            raise ValidationError("換算後的群組結算金額必須大於 0。")
+
+    if split_mode in (SplitMode.EQUAL, SplitMode.SHARES):
+        group_splits = calculate_expense_splits(
+            total_amount=resolved_group_amount,
+            payer_member_id=payer_member_id,
+            split_mode=split_mode,
+            rounding_mode=rounding_mode,
+            participants=participants,
+        )
+    else:
+        positive_inputs = [
+            SplitInput(member_id=p.member_id, shares=original_splits[p.member_id])
+            for p in participants
+            if original_splits[p.member_id] > ZERO
+        ]
+        positive_splits = calculate_expense_splits(
+            total_amount=resolved_group_amount,
+            payer_member_id=payer_member_id,
+            split_mode=SplitMode.SHARES,
+            rounding_mode=rounding_mode,
+            participants=positive_inputs,
+        )
+        group_splits = {
+            p.member_id: (
+                positive_splits[p.member_id] if original_splits[p.member_id] > ZERO else ZERO
+            )
+            for p in participants
+        }
+
+    return MultiCurrencySplitResult(
+        expense_currency=norm_exp,
+        group_currency=norm_group,
+        total_amount=q_total,
+        fx_rate=resolved_fx_rate,
+        group_amount=resolved_group_amount,
+        group_splits=group_splits,
+        original_splits=original_splits,
+    )

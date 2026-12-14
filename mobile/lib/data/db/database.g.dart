@@ -2342,6 +2342,25 @@ class $GroupExpensesTable extends GroupExpenses
     requiredDuringInsert: false,
     defaultValue: const Constant('HKD'),
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal, String> fxRate =
+      GeneratedColumn<String>(
+        'fx_rate',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('1.000000'),
+      ).withConverter<Decimal>($GroupExpensesTable.$converterfxRate);
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal?, String> groupAmount =
+      GeneratedColumn<String>(
+        'group_amount',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<Decimal?>($GroupExpensesTable.$convertergroupAmountn);
   static const VerificationMeta _splitModeMeta = const VerificationMeta(
     'splitMode',
   );
@@ -2427,6 +2446,8 @@ class $GroupExpensesTable extends GroupExpenses
     description,
     totalAmount,
     currency,
+    fxRate,
+    groupAmount,
     splitMode,
     roundingMode,
     occurredOn,
@@ -2555,6 +2576,18 @@ class $GroupExpensesTable extends GroupExpenses
         DriftSqlType.string,
         data['${effectivePrefix}currency'],
       )!,
+      fxRate: $GroupExpensesTable.$converterfxRate.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}fx_rate'],
+        )!,
+      ),
+      groupAmount: $GroupExpensesTable.$convertergroupAmountn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}group_amount'],
+        ),
+      ),
       splitMode: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}split_mode'],
@@ -2591,6 +2624,12 @@ class $GroupExpensesTable extends GroupExpenses
 
   static TypeConverter<Decimal, String> $convertertotalAmount =
       const MoneyTextConverter();
+  static TypeConverter<Decimal, String> $converterfxRate =
+      const RateTextConverter();
+  static TypeConverter<Decimal, String> $convertergroupAmount =
+      const MoneyTextConverter();
+  static TypeConverter<Decimal?, String?> $convertergroupAmountn =
+      NullAwareTypeConverter.wrap($convertergroupAmount);
   static TypeConverter<DateTime, String> $converteroccurredOn =
       const IsoDateTextConverter();
 }
@@ -2602,6 +2641,8 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
   final String description;
   final Decimal totalAmount;
   final String currency;
+  final Decimal fxRate;
+  final Decimal? groupAmount;
   final String splitMode;
   final String roundingMode;
   final DateTime occurredOn;
@@ -2615,6 +2656,8 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
     required this.description,
     required this.totalAmount,
     required this.currency,
+    required this.fxRate,
+    this.groupAmount,
     required this.splitMode,
     required this.roundingMode,
     required this.occurredOn,
@@ -2635,6 +2678,16 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
       );
     }
     map['currency'] = Variable<String>(currency);
+    {
+      map['fx_rate'] = Variable<String>(
+        $GroupExpensesTable.$converterfxRate.toSql(fxRate),
+      );
+    }
+    if (!nullToAbsent || groupAmount != null) {
+      map['group_amount'] = Variable<String>(
+        $GroupExpensesTable.$convertergroupAmountn.toSql(groupAmount),
+      );
+    }
     map['split_mode'] = Variable<String>(splitMode);
     map['rounding_mode'] = Variable<String>(roundingMode);
     {
@@ -2656,6 +2709,10 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
       description: Value(description),
       totalAmount: Value(totalAmount),
       currency: Value(currency),
+      fxRate: Value(fxRate),
+      groupAmount: groupAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(groupAmount),
       splitMode: Value(splitMode),
       roundingMode: Value(roundingMode),
       occurredOn: Value(occurredOn),
@@ -2677,6 +2734,8 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
       description: serializer.fromJson<String>(json['description']),
       totalAmount: serializer.fromJson<Decimal>(json['totalAmount']),
       currency: serializer.fromJson<String>(json['currency']),
+      fxRate: serializer.fromJson<Decimal>(json['fxRate']),
+      groupAmount: serializer.fromJson<Decimal?>(json['groupAmount']),
       splitMode: serializer.fromJson<String>(json['splitMode']),
       roundingMode: serializer.fromJson<String>(json['roundingMode']),
       occurredOn: serializer.fromJson<DateTime>(json['occurredOn']),
@@ -2695,6 +2754,8 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
       'description': serializer.toJson<String>(description),
       'totalAmount': serializer.toJson<Decimal>(totalAmount),
       'currency': serializer.toJson<String>(currency),
+      'fxRate': serializer.toJson<Decimal>(fxRate),
+      'groupAmount': serializer.toJson<Decimal?>(groupAmount),
       'splitMode': serializer.toJson<String>(splitMode),
       'roundingMode': serializer.toJson<String>(roundingMode),
       'occurredOn': serializer.toJson<DateTime>(occurredOn),
@@ -2711,6 +2772,8 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
     String? description,
     Decimal? totalAmount,
     String? currency,
+    Decimal? fxRate,
+    Value<Decimal?> groupAmount = const Value.absent(),
     String? splitMode,
     String? roundingMode,
     DateTime? occurredOn,
@@ -2724,6 +2787,8 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
     description: description ?? this.description,
     totalAmount: totalAmount ?? this.totalAmount,
     currency: currency ?? this.currency,
+    fxRate: fxRate ?? this.fxRate,
+    groupAmount: groupAmount.present ? groupAmount.value : this.groupAmount,
     splitMode: splitMode ?? this.splitMode,
     roundingMode: roundingMode ?? this.roundingMode,
     occurredOn: occurredOn ?? this.occurredOn,
@@ -2745,6 +2810,10 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
           ? data.totalAmount.value
           : this.totalAmount,
       currency: data.currency.present ? data.currency.value : this.currency,
+      fxRate: data.fxRate.present ? data.fxRate.value : this.fxRate,
+      groupAmount: data.groupAmount.present
+          ? data.groupAmount.value
+          : this.groupAmount,
       splitMode: data.splitMode.present ? data.splitMode.value : this.splitMode,
       roundingMode: data.roundingMode.present
           ? data.roundingMode.value
@@ -2767,6 +2836,8 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
           ..write('description: $description, ')
           ..write('totalAmount: $totalAmount, ')
           ..write('currency: $currency, ')
+          ..write('fxRate: $fxRate, ')
+          ..write('groupAmount: $groupAmount, ')
           ..write('splitMode: $splitMode, ')
           ..write('roundingMode: $roundingMode, ')
           ..write('occurredOn: $occurredOn, ')
@@ -2785,6 +2856,8 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
     description,
     totalAmount,
     currency,
+    fxRate,
+    groupAmount,
     splitMode,
     roundingMode,
     occurredOn,
@@ -2802,6 +2875,8 @@ class GroupExpense extends DataClass implements Insertable<GroupExpense> {
           other.description == this.description &&
           other.totalAmount == this.totalAmount &&
           other.currency == this.currency &&
+          other.fxRate == this.fxRate &&
+          other.groupAmount == this.groupAmount &&
           other.splitMode == this.splitMode &&
           other.roundingMode == this.roundingMode &&
           other.occurredOn == this.occurredOn &&
@@ -2817,6 +2892,8 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
   final Value<String> description;
   final Value<Decimal> totalAmount;
   final Value<String> currency;
+  final Value<Decimal> fxRate;
+  final Value<Decimal?> groupAmount;
   final Value<String> splitMode;
   final Value<String> roundingMode;
   final Value<DateTime> occurredOn;
@@ -2830,6 +2907,8 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
     this.description = const Value.absent(),
     this.totalAmount = const Value.absent(),
     this.currency = const Value.absent(),
+    this.fxRate = const Value.absent(),
+    this.groupAmount = const Value.absent(),
     this.splitMode = const Value.absent(),
     this.roundingMode = const Value.absent(),
     this.occurredOn = const Value.absent(),
@@ -2844,6 +2923,8 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
     required String description,
     required Decimal totalAmount,
     this.currency = const Value.absent(),
+    this.fxRate = const Value.absent(),
+    this.groupAmount = const Value.absent(),
     required String splitMode,
     this.roundingMode = const Value.absent(),
     required DateTime occurredOn,
@@ -2863,6 +2944,8 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
     Expression<String>? description,
     Expression<String>? totalAmount,
     Expression<String>? currency,
+    Expression<String>? fxRate,
+    Expression<String>? groupAmount,
     Expression<String>? splitMode,
     Expression<String>? roundingMode,
     Expression<String>? occurredOn,
@@ -2877,6 +2960,8 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
       if (description != null) 'description': description,
       if (totalAmount != null) 'total_amount': totalAmount,
       if (currency != null) 'currency': currency,
+      if (fxRate != null) 'fx_rate': fxRate,
+      if (groupAmount != null) 'group_amount': groupAmount,
       if (splitMode != null) 'split_mode': splitMode,
       if (roundingMode != null) 'rounding_mode': roundingMode,
       if (occurredOn != null) 'occurred_on': occurredOn,
@@ -2893,6 +2978,8 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
     Value<String>? description,
     Value<Decimal>? totalAmount,
     Value<String>? currency,
+    Value<Decimal>? fxRate,
+    Value<Decimal?>? groupAmount,
     Value<String>? splitMode,
     Value<String>? roundingMode,
     Value<DateTime>? occurredOn,
@@ -2907,6 +2994,8 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
       description: description ?? this.description,
       totalAmount: totalAmount ?? this.totalAmount,
       currency: currency ?? this.currency,
+      fxRate: fxRate ?? this.fxRate,
+      groupAmount: groupAmount ?? this.groupAmount,
       splitMode: splitMode ?? this.splitMode,
       roundingMode: roundingMode ?? this.roundingMode,
       occurredOn: occurredOn ?? this.occurredOn,
@@ -2938,6 +3027,16 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
     }
     if (currency.present) {
       map['currency'] = Variable<String>(currency.value);
+    }
+    if (fxRate.present) {
+      map['fx_rate'] = Variable<String>(
+        $GroupExpensesTable.$converterfxRate.toSql(fxRate.value),
+      );
+    }
+    if (groupAmount.present) {
+      map['group_amount'] = Variable<String>(
+        $GroupExpensesTable.$convertergroupAmountn.toSql(groupAmount.value),
+      );
     }
     if (splitMode.present) {
       map['split_mode'] = Variable<String>(splitMode.value);
@@ -2971,6 +3070,8 @@ class GroupExpensesCompanion extends UpdateCompanion<GroupExpense> {
           ..write('description: $description, ')
           ..write('totalAmount: $totalAmount, ')
           ..write('currency: $currency, ')
+          ..write('fxRate: $fxRate, ')
+          ..write('groupAmount: $groupAmount, ')
           ..write('splitMode: $splitMode, ')
           ..write('roundingMode: $roundingMode, ')
           ..write('occurredOn: $occurredOn, ')
@@ -3048,12 +3149,22 @@ class $ExpenseSplitsTable extends ExpenseSplits
         requiredDuringInsert: false,
       ).withConverter<Decimal?>($ExpenseSplitsTable.$convertershareWeightn);
   @override
+  late final GeneratedColumnWithTypeConverter<Decimal?, String>
+  originalShareAmount = GeneratedColumn<String>(
+    'original_share_amount',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  ).withConverter<Decimal?>($ExpenseSplitsTable.$converteroriginalShareAmountn);
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     groupExpenseId,
     memberId,
     shareAmount,
     shareWeight,
+    originalShareAmount,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3126,6 +3237,13 @@ class $ExpenseSplitsTable extends ExpenseSplits
           data['${effectivePrefix}share_weight'],
         ),
       ),
+      originalShareAmount: $ExpenseSplitsTable.$converteroriginalShareAmountn
+          .fromSql(
+            attachedDatabase.typeMapping.read(
+              DriftSqlType.string,
+              data['${effectivePrefix}original_share_amount'],
+            ),
+          ),
     );
   }
 
@@ -3140,6 +3258,10 @@ class $ExpenseSplitsTable extends ExpenseSplits
       const MoneyTextConverter();
   static TypeConverter<Decimal?, String?> $convertershareWeightn =
       NullAwareTypeConverter.wrap($convertershareWeight);
+  static TypeConverter<Decimal, String> $converteroriginalShareAmount =
+      const MoneyTextConverter();
+  static TypeConverter<Decimal?, String?> $converteroriginalShareAmountn =
+      NullAwareTypeConverter.wrap($converteroriginalShareAmount);
 }
 
 class ExpenseSplit extends DataClass implements Insertable<ExpenseSplit> {
@@ -3148,12 +3270,14 @@ class ExpenseSplit extends DataClass implements Insertable<ExpenseSplit> {
   final int memberId;
   final Decimal shareAmount;
   final Decimal? shareWeight;
+  final Decimal? originalShareAmount;
   const ExpenseSplit({
     required this.id,
     required this.groupExpenseId,
     required this.memberId,
     required this.shareAmount,
     this.shareWeight,
+    this.originalShareAmount,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3171,6 +3295,13 @@ class ExpenseSplit extends DataClass implements Insertable<ExpenseSplit> {
         $ExpenseSplitsTable.$convertershareWeightn.toSql(shareWeight),
       );
     }
+    if (!nullToAbsent || originalShareAmount != null) {
+      map['original_share_amount'] = Variable<String>(
+        $ExpenseSplitsTable.$converteroriginalShareAmountn.toSql(
+          originalShareAmount,
+        ),
+      );
+    }
     return map;
   }
 
@@ -3183,6 +3314,9 @@ class ExpenseSplit extends DataClass implements Insertable<ExpenseSplit> {
       shareWeight: shareWeight == null && nullToAbsent
           ? const Value.absent()
           : Value(shareWeight),
+      originalShareAmount: originalShareAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(originalShareAmount),
     );
   }
 
@@ -3197,6 +3331,9 @@ class ExpenseSplit extends DataClass implements Insertable<ExpenseSplit> {
       memberId: serializer.fromJson<int>(json['memberId']),
       shareAmount: serializer.fromJson<Decimal>(json['shareAmount']),
       shareWeight: serializer.fromJson<Decimal?>(json['shareWeight']),
+      originalShareAmount: serializer.fromJson<Decimal?>(
+        json['originalShareAmount'],
+      ),
     );
   }
   @override
@@ -3208,6 +3345,7 @@ class ExpenseSplit extends DataClass implements Insertable<ExpenseSplit> {
       'memberId': serializer.toJson<int>(memberId),
       'shareAmount': serializer.toJson<Decimal>(shareAmount),
       'shareWeight': serializer.toJson<Decimal?>(shareWeight),
+      'originalShareAmount': serializer.toJson<Decimal?>(originalShareAmount),
     };
   }
 
@@ -3217,12 +3355,16 @@ class ExpenseSplit extends DataClass implements Insertable<ExpenseSplit> {
     int? memberId,
     Decimal? shareAmount,
     Value<Decimal?> shareWeight = const Value.absent(),
+    Value<Decimal?> originalShareAmount = const Value.absent(),
   }) => ExpenseSplit(
     id: id ?? this.id,
     groupExpenseId: groupExpenseId ?? this.groupExpenseId,
     memberId: memberId ?? this.memberId,
     shareAmount: shareAmount ?? this.shareAmount,
     shareWeight: shareWeight.present ? shareWeight.value : this.shareWeight,
+    originalShareAmount: originalShareAmount.present
+        ? originalShareAmount.value
+        : this.originalShareAmount,
   );
   ExpenseSplit copyWithCompanion(ExpenseSplitsCompanion data) {
     return ExpenseSplit(
@@ -3237,6 +3379,9 @@ class ExpenseSplit extends DataClass implements Insertable<ExpenseSplit> {
       shareWeight: data.shareWeight.present
           ? data.shareWeight.value
           : this.shareWeight,
+      originalShareAmount: data.originalShareAmount.present
+          ? data.originalShareAmount.value
+          : this.originalShareAmount,
     );
   }
 
@@ -3247,14 +3392,21 @@ class ExpenseSplit extends DataClass implements Insertable<ExpenseSplit> {
           ..write('groupExpenseId: $groupExpenseId, ')
           ..write('memberId: $memberId, ')
           ..write('shareAmount: $shareAmount, ')
-          ..write('shareWeight: $shareWeight')
+          ..write('shareWeight: $shareWeight, ')
+          ..write('originalShareAmount: $originalShareAmount')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, groupExpenseId, memberId, shareAmount, shareWeight);
+  int get hashCode => Object.hash(
+    id,
+    groupExpenseId,
+    memberId,
+    shareAmount,
+    shareWeight,
+    originalShareAmount,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3263,7 +3415,8 @@ class ExpenseSplit extends DataClass implements Insertable<ExpenseSplit> {
           other.groupExpenseId == this.groupExpenseId &&
           other.memberId == this.memberId &&
           other.shareAmount == this.shareAmount &&
-          other.shareWeight == this.shareWeight);
+          other.shareWeight == this.shareWeight &&
+          other.originalShareAmount == this.originalShareAmount);
 }
 
 class ExpenseSplitsCompanion extends UpdateCompanion<ExpenseSplit> {
@@ -3272,12 +3425,14 @@ class ExpenseSplitsCompanion extends UpdateCompanion<ExpenseSplit> {
   final Value<int> memberId;
   final Value<Decimal> shareAmount;
   final Value<Decimal?> shareWeight;
+  final Value<Decimal?> originalShareAmount;
   const ExpenseSplitsCompanion({
     this.id = const Value.absent(),
     this.groupExpenseId = const Value.absent(),
     this.memberId = const Value.absent(),
     this.shareAmount = const Value.absent(),
     this.shareWeight = const Value.absent(),
+    this.originalShareAmount = const Value.absent(),
   });
   ExpenseSplitsCompanion.insert({
     this.id = const Value.absent(),
@@ -3285,6 +3440,7 @@ class ExpenseSplitsCompanion extends UpdateCompanion<ExpenseSplit> {
     required int memberId,
     required Decimal shareAmount,
     this.shareWeight = const Value.absent(),
+    this.originalShareAmount = const Value.absent(),
   }) : groupExpenseId = Value(groupExpenseId),
        memberId = Value(memberId),
        shareAmount = Value(shareAmount);
@@ -3294,6 +3450,7 @@ class ExpenseSplitsCompanion extends UpdateCompanion<ExpenseSplit> {
     Expression<int>? memberId,
     Expression<String>? shareAmount,
     Expression<String>? shareWeight,
+    Expression<String>? originalShareAmount,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3301,6 +3458,8 @@ class ExpenseSplitsCompanion extends UpdateCompanion<ExpenseSplit> {
       if (memberId != null) 'member_id': memberId,
       if (shareAmount != null) 'share_amount': shareAmount,
       if (shareWeight != null) 'share_weight': shareWeight,
+      if (originalShareAmount != null)
+        'original_share_amount': originalShareAmount,
     });
   }
 
@@ -3310,6 +3469,7 @@ class ExpenseSplitsCompanion extends UpdateCompanion<ExpenseSplit> {
     Value<int>? memberId,
     Value<Decimal>? shareAmount,
     Value<Decimal?>? shareWeight,
+    Value<Decimal?>? originalShareAmount,
   }) {
     return ExpenseSplitsCompanion(
       id: id ?? this.id,
@@ -3317,6 +3477,7 @@ class ExpenseSplitsCompanion extends UpdateCompanion<ExpenseSplit> {
       memberId: memberId ?? this.memberId,
       shareAmount: shareAmount ?? this.shareAmount,
       shareWeight: shareWeight ?? this.shareWeight,
+      originalShareAmount: originalShareAmount ?? this.originalShareAmount,
     );
   }
 
@@ -3342,6 +3503,13 @@ class ExpenseSplitsCompanion extends UpdateCompanion<ExpenseSplit> {
         $ExpenseSplitsTable.$convertershareWeightn.toSql(shareWeight.value),
       );
     }
+    if (originalShareAmount.present) {
+      map['original_share_amount'] = Variable<String>(
+        $ExpenseSplitsTable.$converteroriginalShareAmountn.toSql(
+          originalShareAmount.value,
+        ),
+      );
+    }
     return map;
   }
 
@@ -3352,7 +3520,8 @@ class ExpenseSplitsCompanion extends UpdateCompanion<ExpenseSplit> {
           ..write('groupExpenseId: $groupExpenseId, ')
           ..write('memberId: $memberId, ')
           ..write('shareAmount: $shareAmount, ')
-          ..write('shareWeight: $shareWeight')
+          ..write('shareWeight: $shareWeight, ')
+          ..write('originalShareAmount: $originalShareAmount')
           ..write(')'))
         .toString();
   }
@@ -11276,6 +11445,8 @@ typedef $$GroupExpensesTableCreateCompanionBuilder =
       required String description,
       required Decimal totalAmount,
       Value<String> currency,
+      Value<Decimal> fxRate,
+      Value<Decimal?> groupAmount,
       required String splitMode,
       Value<String> roundingMode,
       required DateTime occurredOn,
@@ -11291,6 +11462,8 @@ typedef $$GroupExpensesTableUpdateCompanionBuilder =
       Value<String> description,
       Value<Decimal> totalAmount,
       Value<String> currency,
+      Value<Decimal> fxRate,
+      Value<Decimal?> groupAmount,
       Value<String> splitMode,
       Value<String> roundingMode,
       Value<DateTime> occurredOn,
@@ -11408,6 +11581,18 @@ class $$GroupExpensesTableFilterComposer
     column: $table.currency,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnWithTypeConverterFilters<Decimal, Decimal, String> get fxRate =>
+      $composableBuilder(
+        column: $table.fxRate,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<Decimal?, Decimal, String> get groupAmount =>
+      $composableBuilder(
+        column: $table.groupAmount,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 
   ColumnFilters<String> get splitMode => $composableBuilder(
     column: $table.splitMode,
@@ -11566,6 +11751,16 @@ class $$GroupExpensesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get fxRate => $composableBuilder(
+    column: $table.fxRate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get groupAmount => $composableBuilder(
+    column: $table.groupAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get splitMode => $composableBuilder(
     column: $table.splitMode,
     builder: (column) => ColumnOrderings(column),
@@ -11668,6 +11863,15 @@ class $$GroupExpensesTableAnnotationComposer
 
   GeneratedColumn<String> get currency =>
       $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal, String> get fxRate =>
+      $composableBuilder(column: $table.fxRate, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal?, String> get groupAmount =>
+      $composableBuilder(
+        column: $table.groupAmount,
+        builder: (column) => column,
+      );
 
   GeneratedColumn<String> get splitMode =>
       $composableBuilder(column: $table.splitMode, builder: (column) => column);
@@ -11828,6 +12032,8 @@ class $$GroupExpensesTableTableManager
                 Value<String> description = const Value.absent(),
                 Value<Decimal> totalAmount = const Value.absent(),
                 Value<String> currency = const Value.absent(),
+                Value<Decimal> fxRate = const Value.absent(),
+                Value<Decimal?> groupAmount = const Value.absent(),
                 Value<String> splitMode = const Value.absent(),
                 Value<String> roundingMode = const Value.absent(),
                 Value<DateTime> occurredOn = const Value.absent(),
@@ -11841,6 +12047,8 @@ class $$GroupExpensesTableTableManager
                 description: description,
                 totalAmount: totalAmount,
                 currency: currency,
+                fxRate: fxRate,
+                groupAmount: groupAmount,
                 splitMode: splitMode,
                 roundingMode: roundingMode,
                 occurredOn: occurredOn,
@@ -11856,6 +12064,8 @@ class $$GroupExpensesTableTableManager
                 required String description,
                 required Decimal totalAmount,
                 Value<String> currency = const Value.absent(),
+                Value<Decimal> fxRate = const Value.absent(),
+                Value<Decimal?> groupAmount = const Value.absent(),
                 required String splitMode,
                 Value<String> roundingMode = const Value.absent(),
                 required DateTime occurredOn,
@@ -11869,6 +12079,8 @@ class $$GroupExpensesTableTableManager
                 description: description,
                 totalAmount: totalAmount,
                 currency: currency,
+                fxRate: fxRate,
+                groupAmount: groupAmount,
                 splitMode: splitMode,
                 roundingMode: roundingMode,
                 occurredOn: occurredOn,
@@ -12014,6 +12226,7 @@ typedef $$ExpenseSplitsTableCreateCompanionBuilder =
       required int memberId,
       required Decimal shareAmount,
       Value<Decimal?> shareWeight,
+      Value<Decimal?> originalShareAmount,
     });
 typedef $$ExpenseSplitsTableUpdateCompanionBuilder =
     ExpenseSplitsCompanion Function({
@@ -12022,6 +12235,7 @@ typedef $$ExpenseSplitsTableUpdateCompanionBuilder =
       Value<int> memberId,
       Value<Decimal> shareAmount,
       Value<Decimal?> shareWeight,
+      Value<Decimal?> originalShareAmount,
     });
 
 final class $$ExpenseSplitsTableReferences
@@ -12094,6 +12308,12 @@ class $$ExpenseSplitsTableFilterComposer
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
 
+  ColumnWithTypeConverterFilters<Decimal?, Decimal, String>
+  get originalShareAmount => $composableBuilder(
+    column: $table.originalShareAmount,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
   $$GroupExpensesTableFilterComposer get groupExpenseId {
     final $$GroupExpensesTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -12165,6 +12385,11 @@ class $$ExpenseSplitsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get originalShareAmount => $composableBuilder(
+    column: $table.originalShareAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$GroupExpensesTableOrderingComposer get groupExpenseId {
     final $$GroupExpensesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -12233,6 +12458,12 @@ class $$ExpenseSplitsTableAnnotationComposer
   GeneratedColumnWithTypeConverter<Decimal?, String> get shareWeight =>
       $composableBuilder(
         column: $table.shareWeight,
+        builder: (column) => column,
+      );
+
+  GeneratedColumnWithTypeConverter<Decimal?, String> get originalShareAmount =>
+      $composableBuilder(
+        column: $table.originalShareAmount,
         builder: (column) => column,
       );
 
@@ -12316,12 +12547,14 @@ class $$ExpenseSplitsTableTableManager
                 Value<int> memberId = const Value.absent(),
                 Value<Decimal> shareAmount = const Value.absent(),
                 Value<Decimal?> shareWeight = const Value.absent(),
+                Value<Decimal?> originalShareAmount = const Value.absent(),
               }) => ExpenseSplitsCompanion(
                 id: id,
                 groupExpenseId: groupExpenseId,
                 memberId: memberId,
                 shareAmount: shareAmount,
                 shareWeight: shareWeight,
+                originalShareAmount: originalShareAmount,
               ),
           createCompanionCallback:
               ({
@@ -12330,12 +12563,14 @@ class $$ExpenseSplitsTableTableManager
                 required int memberId,
                 required Decimal shareAmount,
                 Value<Decimal?> shareWeight = const Value.absent(),
+                Value<Decimal?> originalShareAmount = const Value.absent(),
               }) => ExpenseSplitsCompanion.insert(
                 id: id,
                 groupExpenseId: groupExpenseId,
                 memberId: memberId,
                 shareAmount: shareAmount,
                 shareWeight: shareWeight,
+                originalShareAmount: originalShareAmount,
               ),
           withReferenceMapper: (p0) => p0
               .map(

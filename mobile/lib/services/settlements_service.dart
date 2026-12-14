@@ -76,7 +76,7 @@ class SettlementsService {
       for (final exp in detail.expenses)
         SettlementExpenseInput(
           payerMemberId: exp.payerMemberId,
-          totalAmount: exp.totalAmount,
+          totalAmount: exp.groupAmount,
           splits: [
             for (final sp in exp.splits) (sp.memberId, sp.shareAmount),
           ],

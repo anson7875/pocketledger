@@ -95,6 +95,11 @@ class GroupExpenses extends Table {
   TextColumn get totalAmount => text().map(const MoneyTextConverter())();
   TextColumn get currency =>
       text().withLength(min: 3, max: 3).withDefault(const Constant('HKD'))();
+  TextColumn get fxRate => text()
+      .map(const RateTextConverter())
+      .withDefault(const Constant('1.000000'))();
+  TextColumn get groupAmount =>
+      text().map(const MoneyTextConverter()).nullable()();
   TextColumn get splitMode => text().withLength(min: 1, max: 20)();
   TextColumn get roundingMode =>
       text().withLength(min: 1, max: 20).withDefault(const Constant('integer'))();
@@ -116,6 +121,8 @@ class ExpenseSplits extends Table {
       integer().references(GroupMembers, #id, onDelete: KeyAction.restrict)();
   TextColumn get shareAmount => text().map(const MoneyTextConverter())();
   TextColumn get shareWeight =>
+      text().map(const MoneyTextConverter()).nullable()();
+  TextColumn get originalShareAmount =>
       text().map(const MoneyTextConverter()).nullable()();
 
   @override

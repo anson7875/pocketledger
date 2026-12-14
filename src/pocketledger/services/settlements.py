@@ -105,7 +105,7 @@ def get_group_settlements(db: Session, group_id: int) -> GroupSettlementOverview
     expense_tuples = [
         (
             exp.payer_member_id,
-            exp.total_amount,
+            exp.group_amount,
             [(sp.member_id, sp.share_amount) for sp in exp.splits],
         )
         for exp in detail.expenses

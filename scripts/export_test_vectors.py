@@ -661,6 +661,254 @@ def build_splitting_vectors() -> dict[str, object]:
     return {"schema_version": 1, "valid_cases": valid_cases, "invalid_cases": invalid_cases}
 
 
+def build_multi_currency_splitting_vectors() -> dict[str, object]:
+    """Generate golden test vectors for ADR-0008 multi-currency split groups."""
+    _ensure_src_on_path()
+    from pocketledger.db.models import RoundingMode, SplitMode
+    from pocketledger.domain.errors import ValidationError
+    from pocketledger.domain.splitting import (
+        SplitInput,
+        calculate_multi_currency_expense_splits,
+    )
+
+    scenarios: list[dict[str, object]] = [
+        {
+            "name": "same_currency_fast_path",
+            "total": "300.00",
+            "expense_currency": "HKD",
+            "group_currency": "HKD",
+            "fx_rate": None,
+            "group_amount": None,
+            "payer_id": 1,
+            "split_mode": "equal",
+            "rounding_mode": "integer",
+            "participants": [{"id": 1}, {"id": 2}, {"id": 3}],
+        },
+        {
+            "name": "jpy_to_hkd_equal_integer_clean",
+            "total": "12000.00",
+            "expense_currency": "JPY",
+            "group_currency": "HKD",
+            "fx_rate": "0.052000",
+            "group_amount": None,
+            "payer_id": 1,
+            "split_mode": "equal",
+            "rounding_mode": "integer",
+            "participants": [{"id": 1}, {"id": 2}, {"id": 3}],
+        },
+        {
+            "name": "jpy_to_hkd_equal_integer_payer_absorbs",
+            "total": "10000.00",
+            "expense_currency": "JPY",
+            "group_currency": "HKD",
+            "fx_rate": "0.052000",
+            "group_amount": None,
+            "payer_id": 1,
+            "split_mode": "equal",
+            "rounding_mode": "integer",
+            "participants": [{"id": 1}, {"id": 2}, {"id": 3}],
+        },
+        {
+            "name": "usd_to_hkd_equal_exact_cent",
+            "total": "100.00",
+            "expense_currency": "USD",
+            "group_currency": "HKD",
+            "fx_rate": "7.780000",
+            "group_amount": None,
+            "payer_id": 2,
+            "split_mode": "equal",
+            "rounding_mode": "exact_cent",
+            "participants": [{"id": 1}, {"id": 2}, {"id": 3}],
+        },
+        {
+            "name": "jpy_to_hkd_exact_with_zero_share",
+            "total": "12000.00",
+            "expense_currency": "JPY",
+            "group_currency": "HKD",
+            "fx_rate": "0.052123",
+            "group_amount": None,
+            "payer_id": 1,
+            "split_mode": "exact",
+            "rounding_mode": "integer",
+            "participants": [
+                {"id": 1, "exact": "7000.00"},
+                {"id": 2, "exact": "5000.00"},
+                {"id": 3, "exact": "0.00"},
+            ],
+        },
+        {
+            "name": "jpy_to_hkd_exact_cent_group_amount_override",
+            "total": "12000.00",
+            "expense_currency": "JPY",
+            "group_currency": "HKD",
+            "fx_rate": "0.052000",
+            "group_amount": "625.40",
+            "payer_id": 1,
+            "split_mode": "exact",
+            "rounding_mode": "exact_cent",
+            "participants": [
+                {"id": 1, "exact": "4500.00"},
+                {"id": 2, "exact": "7500.00"},
+            ],
+        },
+        {
+            "name": "eur_to_hkd_shares_integer_payer_outside",
+            "total": "95.50",
+            "expense_currency": "EUR",
+            "group_currency": "HKD",
+            "fx_rate": "8.400000",
+            "group_amount": None,
+            "payer_id": 99,
+            "split_mode": "shares",
+            "rounding_mode": "integer",
+            "participants": [
+                {"id": 1, "shares": "2"},
+                {"id": 2, "shares": "1"},
+                {"id": 3, "shares": "1"},
+            ],
+        },
+    ]
+
+    valid_cases: list[dict[str, object]] = []
+    for sc in scenarios:
+        participants = [
+            SplitInput(
+                member_id=int(p["id"]),
+                exact_amount=Decimal(str(p["exact"])) if "exact" in p else None,
+                shares=Decimal(str(p["shares"])) if "shares" in p else None,
+            )
+            for p in sc["participants"]  # type: ignore[attr-defined]
+        ]
+        res = calculate_multi_currency_expense_splits(
+            total_amount=Decimal(str(sc["total"])),
+            expense_currency=str(sc["expense_currency"]),
+            group_currency=str(sc["group_currency"]),
+            payer_member_id=int(sc["payer_id"]),  # type: ignore[arg-type]
+            split_mode=SplitMode(str(sc["split_mode"])),
+            rounding_mode=RoundingMode(str(sc["rounding_mode"])),
+            participants=participants,
+            fx_rate=Decimal(str(sc["fx_rate"])) if sc["fx_rate"] is not None else None,
+            group_amount=(
+                Decimal(str(sc["group_amount"])) if sc["group_amount"] is not None else None
+            ),
+        )
+        valid_cases.append(
+            {
+                **sc,
+                "expected": {
+                    "expense_currency": res.expense_currency,
+                    "group_currency": res.group_currency,
+                    "total_amount": str(res.total_amount),
+                    "fx_rate": str(res.fx_rate),
+                    "group_amount": str(res.group_amount),
+                    "group_splits": {str(k): str(v) for k, v in res.group_splits.items()},
+                    "original_splits": (
+                        {str(k): str(v) for k, v in res.original_splits.items()}
+                        if res.original_splits is not None
+                        else None
+                    ),
+                },
+            }
+        )
+
+    invalid_scenarios: list[dict[str, object]] = [
+        {
+            "name": "same_currency_non_unit_fx_rate",
+            "total": "100.00",
+            "expense_currency": "HKD",
+            "group_currency": "HKD",
+            "fx_rate": "1.200000",
+            "group_amount": None,
+            "payer_id": 1,
+            "split_mode": "equal",
+            "rounding_mode": "integer",
+            "participants": [{"id": 1}, {"id": 2}],
+        },
+        {
+            "name": "same_currency_mismatched_group_amount",
+            "total": "100.00",
+            "expense_currency": "HKD",
+            "group_currency": "HKD",
+            "fx_rate": None,
+            "group_amount": "105.00",
+            "payer_id": 1,
+            "split_mode": "equal",
+            "rounding_mode": "integer",
+            "participants": [{"id": 1}, {"id": 2}],
+        },
+        {
+            "name": "cross_currency_missing_rate_and_group_amount",
+            "total": "100.00",
+            "expense_currency": "USD",
+            "group_currency": "HKD",
+            "fx_rate": None,
+            "group_amount": None,
+            "payer_id": 1,
+            "split_mode": "equal",
+            "rounding_mode": "integer",
+            "participants": [{"id": 1}, {"id": 2}],
+        },
+        {
+            "name": "cross_currency_non_positive_group_amount",
+            "total": "100.00",
+            "expense_currency": "USD",
+            "group_currency": "HKD",
+            "fx_rate": None,
+            "group_amount": "0.00",
+            "payer_id": 1,
+            "split_mode": "equal",
+            "rounding_mode": "integer",
+            "participants": [{"id": 1}, {"id": 2}],
+        },
+        {
+            "name": "cross_currency_exact_sum_mismatch_in_original",
+            "total": "12000.00",
+            "expense_currency": "JPY",
+            "group_currency": "HKD",
+            "fx_rate": "0.052000",
+            "group_amount": None,
+            "payer_id": 1,
+            "split_mode": "exact",
+            "rounding_mode": "integer",
+            "participants": [
+                {"id": 1, "exact": "5000.00"},
+                {"id": 2, "exact": "6000.00"},
+            ],
+        },
+    ]
+    invalid_cases: list[dict[str, object]] = []
+    for sc in invalid_scenarios:
+        participants = [
+            SplitInput(
+                member_id=int(p["id"]),
+                exact_amount=Decimal(str(p["exact"])) if "exact" in p else None,
+                shares=Decimal(str(p["shares"])) if "shares" in p else None,
+            )
+            for p in sc["participants"]  # type: ignore[attr-defined]
+        ]
+        try:
+            calculate_multi_currency_expense_splits(
+                total_amount=Decimal(str(sc["total"])),
+                expense_currency=str(sc["expense_currency"]),
+                group_currency=str(sc["group_currency"]),
+                payer_member_id=int(sc["payer_id"]),  # type: ignore[arg-type]
+                split_mode=SplitMode(str(sc["split_mode"])),
+                rounding_mode=RoundingMode(str(sc["rounding_mode"])),
+                participants=participants,
+                fx_rate=Decimal(str(sc["fx_rate"])) if sc["fx_rate"] is not None else None,
+                group_amount=(
+                    Decimal(str(sc["group_amount"])) if sc["group_amount"] is not None else None
+                ),
+            )
+        except ValidationError as exc:
+            invalid_cases.append({**sc, "error": str(exc)})
+        else:
+            msg = f"Expected ValidationError for {sc['name']}"
+            raise AssertionError(msg)
+
+    return {"schema_version": 1, "valid_cases": valid_cases, "invalid_cases": invalid_cases}
+
+
 def build_settlements_vectors() -> dict[str, object]:
     """Generate golden test vectors for net balances and minimal transfer plans."""
     _ensure_src_on_path()
@@ -1026,6 +1274,7 @@ def main() -> None:
         "ocr_grouping.json": build_ocr_grouping_vectors(),
         "receipts.json": build_receipts_vectors(),
         "splitting.json": build_splitting_vectors(),
+        "multi_currency_splitting.json": build_multi_currency_splitting_vectors(),
         "settlements.json": build_settlements_vectors(),
         "budget.json": build_budget_vectors(),
         "recurring.json": build_recurring_vectors(),
