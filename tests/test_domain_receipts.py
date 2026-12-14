@@ -505,6 +505,7 @@ def test_parse_us_split_spaces_and_garbled_japan_supermarket_fallback() -> None:
     assert jp_garbled.currency == "JPY"
     assert jp_garbled.merchant != "033102 新生食品心6 -28"
     assert jp_garbled.total_amount == Decimal("506.00")
+    assert jp_garbled.total_is_estimated is True
 
     # Dot-thousands JPY total (9.402) is normalized to 9402.00 rather than rounded to 9.40
     jp_dot_thousands = parse_receipt_text(
@@ -517,3 +518,4 @@ def test_parse_us_split_spaces_and_garbled_japan_supermarket_fallback() -> None:
     )
     assert jp_dot_thousands.currency == "JPY"
     assert jp_dot_thousands.total_amount == Decimal("9402.00")
+    assert jp_dot_thousands.total_is_estimated is False

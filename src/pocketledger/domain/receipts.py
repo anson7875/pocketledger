@@ -384,6 +384,7 @@ class ParsedReceipt:
     masked_text: str
     fingerprint: str | None
     suggested_note: str
+    total_is_estimated: bool = False
 
 
 def _normalize_text_preserve_lines(raw_text: str | Sequence[str]) -> str:
@@ -1189,10 +1190,12 @@ def parse_receipt_text(
             total_amount = last_item.amount
             items = items[:-1]
 
+    total_is_estimated = False
     if total_amount is None and items:
         updated_gross = quantize_money(sum((item.amount for item in items), start=ZERO))
         candidate_net = quantize_money(updated_gross + discount_sum)
         total_amount = candidate_net if candidate_net > ZERO else updated_gross
+        total_is_estimated = True
 
     fingerprint = compute_receipt_fingerprint(
         merchant=merchant,
@@ -1212,4 +1215,5 @@ def parse_receipt_text(
         masked_text=masked_text,
         fingerprint=fingerprint,
         suggested_note=suggested_note,
+        total_is_estimated=total_is_estimated,
     )

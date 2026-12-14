@@ -51,6 +51,7 @@
       "masked_text": "WELLCOME SUPERMARKET\nSHOP 12 G/F PLAZA\n2026年12月08日\nINV NO: W-998812\n維他檸檬茶 250ML\n6包裝  25.00\nJAPANESE\nSTRAWBERRY  48.50\n2x 日清合味道杯麵  24.00\n鮮奶 1L  x2  36.00\n--------------------------------\nTOTAL  133.50\n促銷優惠  -13.50\n實際應付金額  120.00\n八達通 ****  120.00\nTEL: ****",
       "fingerprint": "0e1b6cd52e7cd26e74def4d307e0b5b856c12e8353a0691b743fc2d5c77d4f6b",
       "suggested_note": "惠康 Wellcome - 維他檸檬茶 250ML 6包裝、JAPANESE STRAWBERRY等 4 項",
+      "total_is_estimated": false,
       "items": [
         {
           "description": "維他檸檬茶 250ML 6包裝",
@@ -85,6 +86,7 @@
       "masked_text": "PARKnSHOP TASTE\nDate: 08/12/2026\nReceipt No. PNS-4412\nOrganic Eggs   2    $34.00\nSourdough Bread    $28.50\nSUBTOTAL   $62.50\nGRAND TOTAL   $62.50\nVISA ****",
       "fingerprint": "90950b76527a48bca5f7eebd3a8229800a39d59a30446e93c91911af10273ddd",
       "suggested_note": "百佳 PARKnSHOP - Organic Eggs、Sourdough Bread",
+      "total_is_estimated": false,
       "items": [
         {
           "description": "Organic Eggs",
@@ -117,6 +119,7 @@
       "masked_text": "7-ELEVEN\n08/12/26\nREF: 7E-102\n熱豆漿\nx2  18.00\nFISH BALL  14.00\nTOTAL  32.00",
       "fingerprint": "cfad692f3899b05b209e5e64740c3175205d571ecd346f5ddd2cf279c7275ac7",
       "suggested_note": "7-Eleven - 熱豆漿、FISH BALL",
+      "total_is_estimated": false,
       "items": [
         {
           "description": "熱豆漿",
@@ -146,6 +149,7 @@
       "masked_text": "大家樂\n08122026\n焗豬扒飯  58.00\n凍奶茶  6.00",
       "fingerprint": "ba6b5fbdf465fa117870509cd0fe7b32800fe10784e0aed383b062d3debbb9a0",
       "suggested_note": "大家樂 - 焗豬扒飯、凍奶茶",
+      "total_is_estimated": true,
       "items": [
         {
           "description": "焗豬扒飯",
@@ -178,6 +182,7 @@
       "masked_text": "#00\n23456789\n手搖茶飲店\nOpened:  2026-06-1617:37:37\n1X  鮮芋牛奶西米露  @26.0  26.0\nSub Total:  $26\nTotal:  $26",
       "fingerprint": "ae1719b99941dafea6ad520425c5309ae26b9ecf0637e686113902a4756712dc",
       "suggested_note": "手搖茶飲店 - 鮮芋牛奶西米露",
+      "total_is_estimated": false,
       "items": [
         {
           "description": "鮮芋牛奶西米露",
@@ -206,6 +211,7 @@
       "masked_text": "大快活 Fairwood\n京都肉排飯+灼菜 ×1\n58.0\n美極野菌雞飯+菜 x 1  60.0\n---\n然十  118.0\n八達通  ****  118.0\n八達通餘額:  18.5",
       "fingerprint": "c351181bab611fb241333339dfc898bd8533b73b1820d9459868f4d292f0d8ea",
       "suggested_note": "大快活 - 京都肉排飯+灼菜 ×1、美極野菌雞飯+菜",
+      "total_is_estimated": false,
       "items": [
         {
           "description": "京都肉排飯+灼菜 ×1",
@@ -235,6 +241,7 @@
       "masked_text": "JR SHIKOKU\n領収書\n2010.-3.11\n金额 ¥ 210(消费税等)",
       "fingerprint": "30e65d3d10464a47b968b35ab82b30d3e77775498920bc747b018245bc325cc3",
       "suggested_note": "JR SHIKOKU",
+      "total_is_estimated": false,
       "items": []
     },
     {
@@ -255,6 +262,7 @@
       "masked_text": "セブン-イレブン 渋谷店\n2026/05/03\nおにぎり 鮭  ¥160\n緑茶 500ml  ¥140\n小計  ¥300\n合計  ¥300",
       "fingerprint": "c217ba4d5c34a2ee84311572e1266e0328c361dc79f1c18ed4d3ed97564736b5",
       "suggested_note": "セブン-イレブン 渋谷店 - おにぎり 鮭、緑茶 500ml",
+      "total_is_estimated": false,
       "items": [
         {
           "description": "おにぎり 鮭",
@@ -285,6 +293,7 @@
       "masked_text": "統一發票 7-ELEVEN\n2026-04-10\n大冰美式  NT$45\n茶葉蛋  NT$13\n總計  58",
       "fingerprint": "aaab57f9244d5dcfe0c48bd855031114fa1ee6d166836c440e75249148090fc1",
       "suggested_note": "7-Eleven - 大冰美式、茶葉蛋",
+      "total_is_estimated": false,
       "items": [
         {
           "description": "大冰美式",
@@ -314,6 +323,7 @@
       "masked_text": "喜茶 HEYTEA\n2026-06-01\n多肉葡萄  RMB 29.00\n实付  ¥29.00",
       "fingerprint": "535971799144e3721207de4a5216262c182224824cad85dd9488b63fcfd68b9b",
       "suggested_note": "喜茶 HEYTEA - 多肉葡萄",
+      "total_is_estimated": false,
       "items": [
         {
           "description": "多肉葡萄",
@@ -341,6 +351,7 @@
       "masked_text": "TRADER JOE'S\n03/13/2019\nBANANAS  $1.99\nORANGE JUICE  $4.49\nSUBTOTAL  $6.48\nSALES TAX  $0.81\nTOTAL  $7.29",
       "fingerprint": "5002bac4d583192fb26d8bf99fc6f2ab41cd1a1571e9af04c47770703f4022c1",
       "suggested_note": "TRADER JOE'S - BANANAS、ORANGE JUICE",
+      "total_is_estimated": false,
       "items": [
         {
           "description": "BANANAS",
@@ -371,6 +382,7 @@
       "masked_text": "FRESSNAPF GMBH\n04.12.2020\nKatzenspielzeug  14,99\nLeckerli  19,10A\nSUMME EUR  34,09",
       "fingerprint": "22fa1c0766de5ed45041b12c978e38b0d36b1159e4c9924d69f27bcfe415b664",
       "suggested_note": "FRESSNAPF GMBH - Katzenspielzeug、Leckerli",
+      "total_is_estimated": false,
       "items": [
         {
           "description": "Katzenspielzeug",
@@ -402,6 +414,7 @@
       "masked_text": "PRET A MANGER LONDON\n15/08/2026\nFlat White  £3.60\nCroissant  £2.40\nVAT 20%  £1.00\nTOTAL DUE  £6.00",
       "fingerprint": "0e33ee37231b4e379912d542a6be95afee64b87fb38d345a44c7b28c0f115590",
       "suggested_note": "PRET A MANGER LONDON - Flat White、Croissant",
+      "total_is_estimated": false,
       "items": [
         {
           "description": "Flat White",
@@ -432,6 +445,7 @@
       "masked_text": "GS25 SEOUL\n2026-09-12\n바나나우유  ₩1700\n삼각김밥  ₩1500\n합계  3,200원",
       "fingerprint": "9d2e9f5165d559b4630357c5fbb405d7146dea4fb32f53b90d69e7e8294d4002",
       "suggested_note": "GS25 SEOUL - 바나나우유、삼각김밥",
+      "total_is_estimated": false,
       "items": [
         {
           "description": "바나나우유",
@@ -466,6 +480,7 @@
       "masked_text": "Valid at participating US McDonald's.\nMcDona ld's Restaurant # 10862\n03/13/2019 04:07 PM\n1 Ranch Snack Wrap-Gr1  1.89\n2 McDoub le  2.78\n2 L Coke  2.00\nTax 1 (5.3%)  0.35\nTax 2 (4%)  0.27\nTake-Out Total  7.29",
       "fingerprint": "bef0b6a9294ee54bf2d29c2dc4416837eecd47690b9e5f9a54e48898fa10d753",
       "suggested_note": "麥當勞 McDonald's - 1 Ranch Snack Wrap-Gr1、2 McDoub le等 3 項",
+      "total_is_estimated": false,
       "items": [
         {
           "description": "1 Ranch Snack Wrap-Gr1",
@@ -504,6 +519,7 @@
       "masked_text": "033102  新生食品心6  -28\n054205  掛紙 浅草海苔  ¥210\n033102  京都厚揚げ  ¥138\n054299  桜えび 冷風乾燥  ¥238\n值1  -64\n021006 舞茸  ¥150\n---\n合計  ¥0.402",
       "fingerprint": "8e0c9edca4a0a6559f1c55fe738abb026bc6c6b90cefbbf3e4389a782f1973cd",
       "suggested_note": "033102 新生食品心6 -28 054205 掛紙 浅草海苔、033102 京都厚揚げ等 4 項",
+      "total_is_estimated": true,
       "items": [
         {
           "description": "033102 新生食品心6 -28 054205 掛紙 浅草海苔",
@@ -543,6 +559,7 @@
       "masked_text": "ライフ スーパー\n2026-05-03\n鮭弁当  ¥500\n合計  ¥9.402",
       "fingerprint": "ca41c076875575fcdfff4f1653f2bc38154b03aba2f9ab6dc7092e8f6148741d",
       "suggested_note": "ライフ スーパー - 鮭弁当",
+      "total_is_estimated": false,
       "items": [
         {
           "description": "鮭弁当",
@@ -562,6 +579,7 @@
       "masked_text": "",
       "fingerprint": null,
       "suggested_note": "掃描收據支出",
+      "total_is_estimated": false,
       "items": []
     }
   ]

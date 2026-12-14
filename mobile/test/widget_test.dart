@@ -1420,17 +1420,31 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Navigate to 掃描收據 and paste foreign JPY receipt
+    // Navigate to 掃描收據 and verify supported currency notice is shown
     await tester.ensureVisible(find.text('掃描收據'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('掃描收據'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('支援自動辨識：HKD、JPY、TWD'), findsOneWidget);
 
     await tester.ensureVisible(find.text('貼上收據文字'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('貼上收據文字'));
     await tester.pumpAndSettle();
 
+    // First verify estimated-total warning when 合計 line is unreadable
+    await tester.enterText(
+      find.widgetWithText(TextField, '收據文字內容'),
+      '054205 海苔 ¥210\n021006 舞茸 ¥150\n---\n合計 ¥0.402',
+    );
+    await tester.ensureVisible(find.text('解析收據文字'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('解析收據文字'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('未清楚辨識到收據「合計」行'), findsOneWidget);
+    expect(find.text('360.00'), findsOneWidget);
+
+    // Then test explicit JPY total + handoff to group expense sheet
     await tester.enterText(
       find.widgetWithText(TextField, '收據文字內容'),
       'LAWSON OSAKA\n2026-05-10\nおにぎり ¥1000\n合計 ¥1000',
@@ -1439,6 +1453,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('解析收據文字'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('未清楚辨識到收據「合計」行'), findsNothing);
 
     // Verify JPY detected + HKD conversion banner + handoff to group expense sheet
     expect(find.byKey(const ValueKey('rec_cur_JPY')), findsOneWidget);

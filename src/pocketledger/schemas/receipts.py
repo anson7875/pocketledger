@@ -72,6 +72,7 @@ class ReceiptScanPreviewResponse(BaseModel):
     base_currency: str = "HKD"
     fx_rate: Decimal | None = None
     converted_base_amount: Decimal | None = None
+    total_is_estimated: bool = False
 
     @field_serializer("total_amount", "converted_base_amount")
     def serialize_monetary_amount(self, value: Decimal | None) -> str | None:

@@ -53,6 +53,7 @@ void main() {
         expect(parsed.maskedText, item['masked_text']);
         expect(parsed.fingerprint, item['fingerprint']);
         expect(parsed.suggestedNote, item['suggested_note']);
+        expect(parsed.totalIsEstimated, item['total_is_estimated']);
 
         final expectedItems = item['items'] as List<dynamic>;
         expect(parsed.items.length, expectedItems.length);

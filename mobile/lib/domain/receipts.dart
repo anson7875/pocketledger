@@ -463,6 +463,7 @@ class ParsedReceipt {
     required this.maskedText,
     required this.fingerprint,
     required this.suggestedNote,
+    this.totalIsEstimated = false,
   });
 
   final String? merchant;
@@ -474,6 +475,7 @@ class ParsedReceipt {
   final String maskedText;
   final String? fingerprint;
   final String suggestedNote;
+  final bool totalIsEstimated;
 }
 
 String _normalizeNfkc(String input) {
@@ -1599,6 +1601,7 @@ ParsedReceipt parseReceiptText(
     }
   }
 
+  var totalIsEstimated = false;
   if (totalAmount == null && items.isNotEmpty) {
     var updatedGross = zeroMoney;
     for (final item in items) {
@@ -1607,6 +1610,7 @@ ParsedReceipt parseReceiptText(
     updatedGross = quantizeMoney(updatedGross);
     final candidateNet = quantizeMoney(updatedGross + discountSum);
     totalAmount = candidateNet > zeroMoney ? candidateNet : updatedGross;
+    totalIsEstimated = true;
   }
 
   final fingerprint = computeReceiptFingerprint(
@@ -1627,5 +1631,6 @@ ParsedReceipt parseReceiptText(
     maskedText: maskedText,
     fingerprint: fingerprint,
     suggestedNote: suggestedNote,
+    totalIsEstimated: totalIsEstimated,
   );
 }

@@ -52,6 +52,7 @@ class ReceiptScanPreview:
     base_currency: str = "HKD"
     fx_rate: Decimal | None = None
     converted_base_amount: Decimal | None = None
+    total_is_estimated: bool = False
 
 
 def _find_duplicate_match(db: Session, fingerprint: str | None) -> DuplicateMatchView | None:
@@ -158,6 +159,7 @@ def scan_receipt_text(
         base_currency=norm_base,
         fx_rate=fx_rate,
         converted_base_amount=converted_base_amount,
+        total_is_estimated=parsed.total_is_estimated,
     )
 
 

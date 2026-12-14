@@ -619,6 +619,7 @@ def build_receipts_vectors() -> dict[str, object]:
                 "masked_text": parsed.masked_text,
                 "fingerprint": parsed.fingerprint,
                 "suggested_note": parsed.suggested_note,
+                "total_is_estimated": parsed.total_is_estimated,
                 "items": [
                     {
                         "description": item.description,

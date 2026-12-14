@@ -387,13 +387,26 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    '本機離線 OCR・影像僅在記憶體辨識，絕不儲存原圖或上傳雲端',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: colorScheme.primary,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '本機離線 OCR・影像僅在記憶體辨識，絕不儲存原圖或上傳雲端',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '支援自動辨識：HKD、JPY、TWD、CNY、USD、EUR、GBP、KRW、SGD、AUD、CAD（其餘預設 HKD，掃描後可手動切換）',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: colorScheme.primary.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -711,6 +724,43 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
+                if (preview.totalIsEstimated) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: brightness == Brightness.dark
+                          ? const Color(0xFF451A03)
+                          : const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFFF59E0B).withValues(alpha: 0.6),
+                      ),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline_rounded,
+                          size: 16,
+                          color: Color(0xFFD97706),
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '未清楚辨識到收據「合計」行，目前已暫以可辨識品項估算，請核對實付總金額。',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Row(
                   children: [
                     SizedBox(

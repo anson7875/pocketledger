@@ -49,6 +49,7 @@ class ReceiptScanPreview {
     this.baseCurrency = 'HKD',
     this.fxRate,
     this.convertedBaseAmount,
+    this.totalIsEstimated = false,
   });
 
   final String? merchant;
@@ -68,6 +69,7 @@ class ReceiptScanPreview {
   final String baseCurrency;
   final Decimal? fxRate;
   final Decimal? convertedBaseAmount;
+  final bool totalIsEstimated;
 }
 
 class ReceiptsService {
@@ -183,6 +185,7 @@ class ReceiptsService {
       baseCurrency: normBase,
       fxRate: fxRate,
       convertedBaseAmount: convertedBaseAmount,
+      totalIsEstimated: parsed.totalIsEstimated,
     );
   }
 

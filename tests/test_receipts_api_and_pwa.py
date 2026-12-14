@@ -387,3 +387,26 @@ def test_foreign_receipt_scan_auto_fx_conversion_and_group_currency_handoff(
     assert 'value="34.09"' in handoff.text
     assert 'value="FRESSNAPF GMBH"' in handoff.text
     assert '<option value="EUR" selected' in handoff.text
+
+    # Supported currency notice on scanner page + estimated total warning when 合計 is unreadable
+    scan_page = client.get("/receipts/scan")
+    assert scan_page.status_code == 200
+    assert "支援自動辨識幣別" in scan_page.text
+
+    est_api = client.post(
+        "/api/v1/receipts/scan",
+        data={
+            "text": "054205 海苔 ￥210\n021006 舞茸 ￥150\n---\n合計 ￥0.402",
+        },
+    ).json()
+    assert est_api["total_is_estimated"] is True
+    assert est_api["total_amount"] == "360.00"
+
+    est_pwa = client.post(
+        "/receipts/scan",
+        data={
+            "text": "054205 海苔 ￥210\n021006 舞茸 ￥150\n---\n合計 ￥0.402",
+        },
+    )
+    assert est_pwa.status_code == 200
+    assert "未清楚辨識到收據「合計」行" in est_pwa.text

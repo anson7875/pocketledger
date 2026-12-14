@@ -66,6 +66,14 @@
   </div>
   {% endif %}
 
+  {% if preview.total_is_estimated %}
+  <div class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200" role="status">
+    <p class="font-semibold">
+      未清楚辨識到收據「合計」行，目前已暫以可辨識品項合計估算，請核對實付總金額。
+    </p>
+  </div>
+  {% endif %}
+
   {% if preview.items %}
   <div class="rounded-xl border border-[#D1D9E6]/50 bg-[#F4F6FB] p-3 dark:border-[#1F2937] dark:bg-[#0F141C]">
     <p class="text-[11px] font-semibold text-[#4B5563] dark:text-slate-400">辨識品項明細（共 <span class="tabular-nums">{{ preview.items | length }}</span> 項）</p>
