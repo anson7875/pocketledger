@@ -33,6 +33,7 @@ from pocketledger.services import demo as demo_service
 from pocketledger.services import receipt_rules as receipt_rule_service
 from pocketledger.services import recurring as recurring_service
 from pocketledger.services import transactions as tx_service
+from pocketledger.web.formatting import format_money_html
 from pocketledger.web.icons import (
     category_icon_badge_classes,
     render_category_icon,
@@ -93,11 +94,11 @@ def _accounts_context(
         "expense_categories": expense_categories,
         "income_categories": income_categories,
         "total_balance": total_balance,
-        "total_balance_display": format_money(total_balance, settings.default_currency),
+        "total_balance_display": format_money_html(total_balance, settings.default_currency),
         "default_currency": settings.default_currency,
         "account_types": list(AccountType),
         "account_type_labels": ACCOUNT_TYPE_LABELS,
-        "format_money": format_money,
+        "format_money": format_money_html,
         "render_icon": render_icon,
         "render_category_icon": render_category_icon,
         "category_icon_badge_classes": category_icon_badge_classes,
@@ -186,7 +187,7 @@ def _settings_context(
 ) -> dict[str, object]:
     return {
         "default_currency": settings.default_currency,
-        "format_money": format_money,
+        "format_money": format_money_html,
         "monthly_budget": budget_service.get_monthly_budget(db),
         "budget_flash_message": budget_flash_message,
         "budget_flash_error": budget_flash_error,

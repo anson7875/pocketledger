@@ -30,13 +30,105 @@
         } catch (e) {}
       };
     })();
+    (function () {
+      var MASK_KEY = "pocketledger-privacy-mask";
+      var LAUNCH_KEY = "pocketledger-privacy-on-launch";
+      var SESSION_KEY = "pocketledger-privacy-session-init";
+
+      function readLaunchFlag() {
+        try {
+          return localStorage.getItem(LAUNCH_KEY) === "1";
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function readMaskFlag() {
+        try {
+          return localStorage.getItem(MASK_KEY) === "1";
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function applyMask(isMasked) {
+        document.documentElement.classList.toggle("privacy-masked", Boolean(isMasked));
+      }
+
+      window.syncPrivacyControls = function () {
+        var isMasked = document.documentElement.classList.contains("privacy-masked");
+        var hideOnLaunch = readLaunchFlag();
+        var headerBtn = document.getElementById("privacy-mask-toggle");
+        if (headerBtn) {
+          headerBtn.setAttribute("aria-pressed", isMasked ? "true" : "false");
+          headerBtn.setAttribute("title", isMasked ? "顯示金額" : "隱藏金額");
+        }
+        var maskToggle = document.getElementById("privacy-mask-settings-toggle");
+        if (maskToggle) {
+          maskToggle.checked = isMasked;
+        }
+        var launchToggle = document.getElementById("privacy-hide-on-launch-toggle");
+        if (launchToggle) {
+          launchToggle.checked = hideOnLaunch;
+        }
+      };
+
+      window.setPrivacyMask = function (isMasked) {
+        var nextMasked = Boolean(isMasked);
+        applyMask(nextMasked);
+        try {
+          localStorage.setItem(MASK_KEY, nextMasked ? "1" : "0");
+        } catch (e) {}
+        window.syncPrivacyControls();
+      };
+
+      window.togglePrivacyMask = function () {
+        var currentlyMasked = document.documentElement.classList.contains("privacy-masked");
+        window.setPrivacyMask(!currentlyMasked);
+      };
+
+      window.setPrivacyHideOnLaunch = function (enabled) {
+        var nextEnabled = Boolean(enabled);
+        try {
+          localStorage.setItem(LAUNCH_KEY, nextEnabled ? "1" : "0");
+        } catch (e) {}
+        if (nextEnabled) {
+          window.setPrivacyMask(true);
+        } else {
+          window.syncPrivacyControls();
+        }
+      };
+
+      var hideOnLaunch = readLaunchFlag();
+      var sessionReady = false;
+      try {
+        sessionReady = sessionStorage.getItem(SESSION_KEY) === "1";
+      } catch (e) {}
+
+      var initialMasked = readMaskFlag();
+      if (hideOnLaunch && !sessionReady) {
+        initialMasked = true;
+        try {
+          localStorage.setItem(MASK_KEY, "1");
+          sessionStorage.setItem(SESSION_KEY, "1");
+        } catch (e) {}
+      } else if (!sessionReady) {
+        try {
+          sessionStorage.setItem(SESSION_KEY, "1");
+        } catch (e) {}
+      }
+      applyMask(initialMasked);
+
+      document.addEventListener("DOMContentLoaded", window.syncPrivacyControls);
+      document.addEventListener("htmx:afterSwap", window.syncPrivacyControls);
+    })();
   </script>
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>{{ page_title }}</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/static/icons/icon.svg" />
-  <link rel="stylesheet" href="/static/css/app.css?v=20261204-fxcalc" />
+  <link rel="stylesheet" href="/static/css/app.css?v=20261214-privacy" />
   <script src="/static/js/htmx.min.js" defer></script>
   <script src="/static/js/pull-to-refresh.js?v=20261204-fxcalc" defer></script>
 </head>
@@ -63,6 +155,26 @@
           </svg>
           <span>{{ default_currency }}</span>
         </a>
+        <button
+          id="privacy-mask-toggle"
+          type="button"
+          onclick="window.togglePrivacyMask()"
+          aria-label="切換隱私隱藏金額模式"
+          aria-pressed="false"
+          title="隱藏／顯示金額"
+          class="flex h-8 w-8 items-center justify-center rounded-full border border-[#D1D9E6]/80 bg-white text-[#4B5563] transition hover:bg-slate-50 hover:text-[#131B2E] active:scale-95 dark:border-[#1F2937] dark:bg-[#131922] dark:text-slate-300 dark:hover:bg-[#1C2430] dark:hover:text-slate-50"
+        >
+          <svg class="pl-privacy-eye-open h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <svg class="pl-privacy-eye-closed h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"></path>
+            <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"></path>
+            <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"></path>
+            <path d="m2 2 20 20"></path>
+          </svg>
+        </button>
         <button
           type="button"
           onclick="window.toggleAppTheme()"

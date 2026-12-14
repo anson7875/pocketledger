@@ -12,9 +12,9 @@ from pocketledger.config import Settings
 from pocketledger.db.session import get_db
 from pocketledger.domain.analytics import parse_months_range, parse_year_param
 from pocketledger.domain.errors import DomainError
-from pocketledger.domain.money import format_money
 from pocketledger.services.analytics import get_analytics_overview, get_annual_summary
 from pocketledger.services.recurring import process_due_recurring_rules
+from pocketledger.web.formatting import format_money_html
 from pocketledger.web.icons import category_icon_badge_classes, render_category_icon
 
 PACKAGE_DIR = Path(__file__).resolve().parent.parent
@@ -63,7 +63,7 @@ def _analytics_context(
         "year": annual.year,
         "prev_year": annual.year - 1,
         "next_year": annual.year + 1,
-        "format_money": format_money,
+        "format_money": format_money_html,
         "render_category_icon": render_category_icon,
         "category_icon_badge_classes": category_icon_badge_classes,
     }

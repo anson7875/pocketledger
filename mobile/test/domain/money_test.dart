@@ -61,4 +61,54 @@ void main() {
       expect(() => quantizeMoney(true), throwsArgumentError);
     });
   });
+
+  group('formatDisplayMoney privacy masking', () {
+    test('returns formatted amount with optional prefix when unmasked', () {
+      expect(
+        formatDisplayMoney(
+          Decimal.parse('1250.50'),
+          currency: 'HKD',
+          hideAmounts: false,
+        ),
+        r'HK$ 1,250.50',
+      );
+      expect(
+        formatDisplayMoney(
+          Decimal.parse('500.00'),
+          currency: 'JPY',
+          hideAmounts: false,
+          prefix: '+',
+        ),
+        '+JPY 500.00',
+      );
+      expect(
+        formatDisplayMoney(
+          Decimal.parse('-45.50'),
+          currency: 'HKD',
+          hideAmounts: false,
+        ),
+        r'-HK$ 45.50',
+      );
+    });
+
+    test('returns mask text regardless of currency, sign, or prefix', () {
+      expect(
+        formatDisplayMoney(
+          Decimal.parse('1250.50'),
+          currency: 'HKD',
+          hideAmounts: true,
+        ),
+        privacyMaskText,
+      );
+      expect(
+        formatDisplayMoney(
+          Decimal.parse('-9999.00'),
+          currency: 'USD',
+          hideAmounts: true,
+          prefix: '-',
+        ),
+        privacyMaskText,
+      );
+    });
+  });
 }

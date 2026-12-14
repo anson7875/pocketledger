@@ -183,6 +183,10 @@ final defaultCurrencyProvider = StateProvider<String>((ref) => 'HKD');
 
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
 
+final privacyHideAmountsProvider = StateProvider<bool>((ref) => false);
+
+final privacyHideOnLaunchProvider = StateProvider<bool>((ref) => false);
+
 abstract final class AppTabs {
   static const int overview = 0;
   static const int transactions = 1;
@@ -442,8 +446,13 @@ Future<void> bootstrapPocketLedger(ProviderContainer container) async {
 
   final currency = await settings.getDefaultCurrency();
   final themeMode = await settings.getThemeMode();
+  final hideOnLaunch = await settings.getPrivacyHideOnLaunch();
+  final savedHideAmounts = await settings.getPrivacyHideAmounts();
   container.read(defaultCurrencyProvider.notifier).state = currency;
   container.read(themeModeProvider.notifier).state = themeMode;
+  container.read(privacyHideOnLaunchProvider.notifier).state = hideOnLaunch;
+  container.read(privacyHideAmountsProvider.notifier).state =
+      hideOnLaunch ? true : savedHideAmounts;
 
   await categories.seedDefaultCategories();
   await merchantRules.seedDefaultMerchantRules();

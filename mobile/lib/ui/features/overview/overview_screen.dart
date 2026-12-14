@@ -62,6 +62,7 @@ class _MonthlyBudgetCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final brightness = Theme.of(context).brightness;
     final colorScheme = Theme.of(context).colorScheme;
     final summary = budgetSummary;
@@ -149,7 +150,9 @@ class _MonthlyBudgetCard extends ConsumerWidget {
                   runSpacing: 4,
                   children: [
                     Text(
-                      '已支 ${formatMoney(summary.spentAmount, currency: currency)} / ${formatMoney(summary.budgetAmount, currency: currency)}',
+                      hideAmounts
+                          ? '已支 $privacyMaskText / $privacyMaskText'
+                          : '已支 ${formatMoney(summary.spentAmount, currency: currency)} / ${formatMoney(summary.budgetAmount, currency: currency)}',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -158,8 +161,8 @@ class _MonthlyBudgetCard extends ConsumerWidget {
                     ),
                     Text(
                       summary.remainingAmount >= zeroMoney
-                          ? '尚餘 ${formatMoney(summary.remainingAmount, currency: currency)}'
-                          : '超出 ${formatMoney(summary.remainingAmount.abs(), currency: currency)}',
+                          ? '尚餘 ${formatDisplayMoney(summary.remainingAmount, currency: currency, hideAmounts: hideAmounts)}'
+                          : '超出 ${formatDisplayMoney(summary.remainingAmount.abs(), currency: currency, hideAmounts: hideAmounts)}',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -236,6 +239,7 @@ class _OverviewBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final brightness = Theme.of(context).brightness;
     final colorScheme = Theme.of(context).colorScheme;
     final isNegativeFlow = overview.netCashFlow < zeroMoney;
@@ -309,9 +313,10 @@ class _OverviewBody extends ConsumerWidget {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  formatMoney(
+                  formatDisplayMoney(
                     overview.totalAccountBalance,
                     currency: overview.currency,
+                    hideAmounts: hideAmounts,
                   ),
                   style: TextStyle(
                     fontSize: 28,
@@ -360,9 +365,10 @@ class _OverviewBody extends ConsumerWidget {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          formatMoney(
+                          formatDisplayMoney(
                             overview.totalIncome,
                             currency: overview.currency,
+                            hideAmounts: hideAmounts,
                           ),
                           style: TextStyle(
                             fontSize: 17,
@@ -408,9 +414,10 @@ class _OverviewBody extends ConsumerWidget {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          formatMoney(
+                          formatDisplayMoney(
                             overview.totalExpenses,
                             currency: overview.currency,
+                            hideAmounts: hideAmounts,
                           ),
                           style: TextStyle(
                             fontSize: 17,
@@ -468,9 +475,10 @@ class _OverviewBody extends ConsumerWidget {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        formatMoney(
+                        formatDisplayMoney(
                           overview.netCashFlow,
                           currency: overview.currency,
+                          hideAmounts: hideAmounts,
                         ),
                         style: const TextStyle(
                           fontSize: 20,

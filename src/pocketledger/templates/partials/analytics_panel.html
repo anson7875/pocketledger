@@ -46,7 +46,7 @@
 
     <div class="text-right">
       <span class="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums backdrop-blur-sm {{ 'bg-rose-500/25 text-rose-100 border border-rose-300/30' if overview.net_worth.change_amount < 0 else ('bg-emerald-400/20 text-emerald-100 border border-emerald-300/30' if overview.net_worth.change_amount > 0 else 'bg-white/15 text-white/90') }}">
-        {% if overview.net_worth.change_amount > 0 %}+{% endif %}{{ format_money(overview.net_worth.change_amount, overview.currency) }}
+        {{ format_money(overview.net_worth.change_amount, overview.currency, prefix=('+' if overview.net_worth.change_amount > 0 else '')) }}
         {% if overview.net_worth.change_percentage is not none %}
         ({% if overview.net_worth.change_percentage > 0 %}+{% endif %}{{ overview.net_worth.change_percentage }}%)
         {% endif %}
@@ -215,8 +215,8 @@
     <div class="flex items-center justify-between py-2 text-xs tabular-nums">
       <span class="font-semibold text-[#131B2E] dark:text-slate-200">{{ pt.month }}</span>
       <div class="flex items-center gap-3">
-        <span class="font-medium text-emerald-600 dark:text-emerald-400">+{{ format_money(pt.income, overview.currency) }}</span>
-        <span class="font-medium text-rose-600 dark:text-rose-400">-{{ format_money(pt.expenses, overview.currency) }}</span>
+        <span class="font-medium text-emerald-600 dark:text-emerald-400">{{ format_money(pt.income, overview.currency, prefix='+') }}</span>
+        <span class="font-medium text-rose-600 dark:text-rose-400">{{ format_money(pt.expenses, overview.currency, prefix='-') }}</span>
       </div>
     </div>
     {% endfor %}

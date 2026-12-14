@@ -33,7 +33,10 @@ def test_pwa_shell_pages_render_zero_cdn_assets(
     assert expected_title in html
     assert "PocketLedger" not in html
     assert "pocketledger-theme" in html
+    assert "pocketledger-privacy-mask" in html
+    assert "window.togglePrivacyMask" in html
     assert 'aria-label="切換深淺色主題"' in html
+    assert 'aria-label="切換隱私隱藏金額模式"' in html
     header_match = re.search(r"<header\b[^>]*>.*?</header>", html, re.DOTALL)
     assert header_match is not None
     header_html = header_match.group(0)
@@ -90,5 +93,7 @@ def test_pwa_manifest_and_static_assets_served_locally(client: TestClient) -> No
         assert len(asset_resp.content) > 0
         if asset == "/static/css/app.css":
             assert ".dark " in asset_resp.text or ".dark\\:" in asset_resp.text
+            assert ".pl-money-mask" in asset_resp.text
+            assert ".privacy-masked" in asset_resp.text
             assert "no-cache" in asset_resp.headers.get("cache-control", "")
             assert EXTERNAL_URL_RE.search(asset_resp.text) is None

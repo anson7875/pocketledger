@@ -22,3 +22,23 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
+
+.pl-money-mask {
+  display: none;
+}
+
+html.privacy-masked .pl-money-val {
+  display: none;
+}
+
+html.privacy-masked .pl-money-mask {
+  display: inline;
+}
+
+html.privacy-masked .pl-privacy-eye-open {
+  display: none;
+}
+
+html:not(.privacy-masked) .pl-privacy-eye-closed {
+  display: none;
+}

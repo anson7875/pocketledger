@@ -85,6 +85,7 @@ class _TrendsTab extends ConsumerWidget {
     final months = ref.watch(analyticsMonthsProvider);
     final monthlyAsync = ref.watch(monthlyOverviewProvider);
     final overviewAsync = ref.watch(analyticsOverviewProvider);
+    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final brightness = Theme.of(context).brightness;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -120,7 +121,7 @@ class _TrendsTab extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            '總支出 ${formatMoney(monthly.totalExpenses, currency: monthly.currency)}',
+                            '總支出 ${formatDisplayMoney(monthly.totalExpenses, currency: monthly.currency, hideAmounts: hideAmounts)}',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -146,6 +147,7 @@ class _TrendsTab extends ConsumerWidget {
                           _AnalyticsCategoryBreakdownRow(
                             item: item,
                             currency: monthly.currency,
+                            hideAmounts: hideAmounts,
                           ),
                           const SizedBox(height: 10),
                         ],
@@ -221,9 +223,10 @@ class _TrendsTab extends ConsumerWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          formatMoney(
+                          formatDisplayMoney(
                             nw.currentNetWorth,
                             currency: nw.currency,
+                            hideAmounts: hideAmounts,
                           ),
                           style: const TextStyle(
                             fontSize: 24,
@@ -233,7 +236,7 @@ class _TrendsTab extends ConsumerWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '總資產 ${formatMoney(nw.currentAssets, currency: nw.currency)} · 負債 ${formatMoney(nw.currentLiabilities, currency: nw.currency)}',
+                          '總資產 ${formatDisplayMoney(nw.currentAssets, currency: nw.currency, hideAmounts: hideAmounts)} · 負債 ${formatDisplayMoney(nw.currentLiabilities, currency: nw.currency, hideAmounts: hideAmounts)}',
                           style: TextStyle(
                             fontSize: 12,
                             color: colorScheme.onSurfaceVariant,
@@ -286,7 +289,7 @@ class _TrendsTab extends ConsumerWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          '月均支出 ${formatMoney(comp.averageMonthlyExpense, currency: comp.currency)}',
+                          '月均支出 ${formatDisplayMoney(comp.averageMonthlyExpense, currency: comp.currency, hideAmounts: hideAmounts)}',
                           style: TextStyle(
                             fontSize: 12,
                             color: colorScheme.onSurfaceVariant,
@@ -389,13 +392,14 @@ class _TrendsTab extends ConsumerWidget {
                                 ),
                               ),
                               subtitle: Text(
-                                '原幣：${formatMoney(item.nativeBalance, currency: item.currency)}',
+                                '原幣：${formatDisplayMoney(item.nativeBalance, currency: item.currency, hideAmounts: hideAmounts)}',
                                 style: const TextStyle(fontSize: 12),
                               ),
                               trailing: Text(
-                                formatMoney(
+                                formatDisplayMoney(
                                   item.baseBalance,
                                   currency: nw.currency,
+                                  hideAmounts: hideAmounts,
                                 ),
                                 style: const TextStyle(
                                   fontSize: 13,
@@ -497,6 +501,7 @@ class _AnnualReportTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final year = ref.watch(selectedAnnualYearProvider);
     final summaryAsync = ref.watch(annualSummaryProvider);
+    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final brightness = Theme.of(context).brightness;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -569,9 +574,10 @@ class _AnnualReportTab extends ConsumerWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          formatMoney(
+                          formatDisplayMoney(
                             summary.netSavings,
                             currency: summary.currency,
+                            hideAmounts: hideAmounts,
                           ),
                           style: const TextStyle(
                             fontSize: 24,
@@ -584,7 +590,7 @@ class _AnnualReportTab extends ConsumerWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                '總收入：${formatMoney(summary.totalIncome, currency: summary.currency)}',
+                                '總收入：${formatDisplayMoney(summary.totalIncome, currency: summary.currency, hideAmounts: hideAmounts)}',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
@@ -594,7 +600,7 @@ class _AnnualReportTab extends ConsumerWidget {
                             ),
                             Expanded(
                               child: Text(
-                                '總支出：${formatMoney(summary.totalExpenses, currency: summary.currency)}',
+                                '總支出：${formatDisplayMoney(summary.totalExpenses, currency: summary.currency, hideAmounts: hideAmounts)}',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
@@ -680,7 +686,7 @@ class _AnnualReportTab extends ConsumerWidget {
                                 ),
                               ),
                               trailing: Text(
-                                '${formatMoney(item.total, currency: summary.currency)} (${item.percentage.toStringAsFixed(1)}%)',
+                                '${formatDisplayMoney(item.total, currency: summary.currency, hideAmounts: hideAmounts)} (${item.percentage.toStringAsFixed(1)}%)',
                                 style: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
@@ -786,10 +792,12 @@ class _AnalyticsCategoryBreakdownRow extends StatelessWidget {
   const _AnalyticsCategoryBreakdownRow({
     required this.item,
     required this.currency,
+    required this.hideAmounts,
   });
 
   final CategoryBreakdownItem item;
   final String currency;
+  final bool hideAmounts;
 
   @override
   Widget build(BuildContext context) {
@@ -830,7 +838,7 @@ class _AnalyticsCategoryBreakdownRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              '${formatMoney(item.total, currency: currency)} (${item.percentage.toStringAsFixed(1)}%)',
+              '${formatDisplayMoney(item.total, currency: currency, hideAmounts: hideAmounts)} (${item.percentage.toStringAsFixed(1)}%)',
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,

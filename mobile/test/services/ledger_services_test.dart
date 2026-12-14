@@ -190,4 +190,24 @@ void main() {
     expect(await settings.getDefaultCurrency(), 'TWD');
     expect(await settings.getThemeMode(), ThemeMode.dark);
   });
+
+  test('settings persist privacy flags and bootstrap applies hide-on-launch',
+      () async {
+    final settings = container.read(settingsServiceProvider);
+    expect(await settings.getPrivacyHideAmounts(), isFalse);
+    expect(await settings.getPrivacyHideOnLaunch(), isFalse);
+
+    await settings.setPrivacyHideAmounts(true);
+    expect(await settings.getPrivacyHideAmounts(), isTrue);
+
+    await settings.setPrivacyHideAmounts(false);
+    await settings.setPrivacyHideOnLaunch(true);
+    expect(await settings.getPrivacyHideAmounts(), isFalse);
+    expect(await settings.getPrivacyHideOnLaunch(), isTrue);
+
+    // Re-running bootstrap on the same DB must enforce hidden state when hideOnLaunch is on.
+    await bootstrapPocketLedger(container);
+    expect(container.read(privacyHideOnLaunchProvider), isTrue);
+    expect(container.read(privacyHideAmountsProvider), isTrue);
+  });
 }

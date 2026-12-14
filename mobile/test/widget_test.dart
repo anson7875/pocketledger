@@ -1029,4 +1029,78 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('即時拍照'), findsOneWidget);
   });
+
+  testWidgets(
+      'Privacy hide-amounts toggle masks overview, persists hide-on-launch, and keeps QuickEntry readable',
+      (WidgetTester tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        fxFetcherProvider.overrideWithValue(_TestFxFetcher()),
+        offlineOcrScannerProvider.overrideWithValue(_FakeOfflineOcrScanner()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await bootstrapPocketLedger(container);
+    await container.read(demoServiceProvider).resetAndLoadDemoData(
+          currency: 'HKD',
+          referenceDate: DateTime(2026, 12, 8),
+        );
+    container.read(ledgerRevisionProvider.notifier).state++;
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const PocketLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Unmasked initially: eye icon shows "隱藏金額" and demo amounts are visible.
+    expect(find.byTooltip('隱藏金額'), findsOneWidget);
+    expect(find.text('••••'), findsNothing);
+
+    // Tap AppBar eye toggle -> amounts masked as ••••.
+    await tester.tap(find.byTooltip('隱藏金額'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('顯示金額'), findsOneWidget);
+    expect(find.text('••••'), findsWidgets);
+    expect(
+      await container.read(settingsServiceProvider).getPrivacyHideAmounts(),
+      isTrue,
+    );
+
+    // Quick Entry sheet stays readable even while privacy mode is active.
+    await tester.tap(find.bySemanticsLabel('快速記帳'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('文字快捷模式'), findsOneWidget);
+    expect(find.text('餐飲'), findsWidgets);
+    await tester.tap(find.byTooltip('關閉'));
+    await tester.pumpAndSettle();
+
+    // Tap eye again -> amounts restored.
+    await tester.tap(find.byTooltip('顯示金額'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('隱藏金額'), findsOneWidget);
+    expect(find.text('••••'), findsNothing);
+
+    // Open Settings and enable "開啟 App 時預設隱藏金額".
+    await tester.tap(find.byTooltip('設定'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('隱私顯示'), findsOneWidget);
+    await tester.ensureVisible(find.text('開啟 App 時預設隱藏金額'));
+    await tester.tap(find.text('開啟 App 時預設隱藏金額'));
+    await tester.pumpAndSettle();
+
+    expect(container.read(privacyHideOnLaunchProvider), isTrue);
+    expect(container.read(privacyHideAmountsProvider), isTrue);
+    expect(
+      await container.read(settingsServiceProvider).getPrivacyHideOnLaunch(),
+      isTrue,
+    );
+  });
 }

@@ -136,13 +136,14 @@ class SubscribedGroupDetailScreen extends ConsumerWidget {
   }
 }
 
-class _SubscribedHeroCard extends StatelessWidget {
+class _SubscribedHeroCard extends ConsumerWidget {
   const _SubscribedHeroCard({required this.detail});
 
   final SubscribedSharedGroupDetail detail;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final brightness = Theme.of(context).brightness;
     final summary = detail.summary;
     return Container(
@@ -201,7 +202,11 @@ class _SubscribedHeroCard extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              formatMoney(summary.totalSpent, currency: summary.currency),
+              formatDisplayMoney(
+                summary.totalSpent,
+                currency: summary.currency,
+                hideAmounts: hideAmounts,
+              ),
               style: const TextStyle(
                 fontSize: 26,
                 fontWeight: FontWeight.w800,
@@ -418,13 +423,14 @@ class _ClaimAndSyncCard extends ConsumerWidget {
   }
 }
 
-class _SubscribedSettlementCard extends StatelessWidget {
+class _SubscribedSettlementCard extends ConsumerWidget {
   const _SubscribedSettlementCard({required this.detail});
 
   final SubscribedSharedGroupDetail detail;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
     final claimedId = detail.summary.claimedMemberId;
@@ -495,9 +501,9 @@ class _SubscribedSettlementCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text(
                       bal.netBalance > zeroMoney
-                          ? '應收 ${formatMoney(bal.netBalance, currency: detail.summary.currency)}'
+                          ? '應收 ${formatDisplayMoney(bal.netBalance, currency: detail.summary.currency, hideAmounts: hideAmounts)}'
                           : (bal.netBalance < zeroMoney
-                              ? '應付 ${formatMoney(bal.netBalance.abs(), currency: detail.summary.currency)}'
+                              ? '應付 ${formatDisplayMoney(bal.netBalance.abs(), currency: detail.summary.currency, hideAmounts: hideAmounts)}'
                               : '已結清'),
                       style: TextStyle(
                         fontSize: 13,
@@ -541,9 +547,10 @@ class _SubscribedSettlementCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        formatMoney(
+                        formatDisplayMoney(
                           tr.amount,
                           currency: detail.summary.currency,
+                          hideAmounts: hideAmounts,
                         ),
                         style: const TextStyle(
                           fontSize: 13,
@@ -561,13 +568,14 @@ class _SubscribedSettlementCard extends StatelessWidget {
   }
 }
 
-class _SubscribedExpensesCard extends StatelessWidget {
+class _SubscribedExpensesCard extends ConsumerWidget {
   const _SubscribedExpensesCard({required this.snapshot});
 
   final SharedGroupSnapshot snapshot;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final colorScheme = Theme.of(context).colorScheme;
     final memberNames = {
       for (final m in snapshot.members) m.id: m.name,
@@ -605,14 +613,18 @@ class _SubscribedExpensesCard extends StatelessWidget {
                   ),
                   subtitle: Text(
                     '${IsoDateTextConverter.formatIsoDate(exp.occurredOn)} · ${memberNames[exp.payerMemberId] ?? '成員'} 先付 · ${exp.splitMode.labelZh}\n'
-                    '${exp.splits.map((s) => '${memberNames[s.memberId] ?? '成員'} ${formatMoney(s.shareAmount, currency: exp.currency)}').join(' · ')}',
+                    '${exp.splits.map((s) => '${memberNames[s.memberId] ?? '成員'} ${formatDisplayMoney(s.shareAmount, currency: exp.currency, hideAmounts: hideAmounts)}').join(' · ')}',
                     style: TextStyle(
                       fontSize: 12,
                       color: colorScheme.onSurfaceVariant,
                     ),
                   ),
                   trailing: Text(
-                    formatMoney(exp.totalAmount, currency: exp.currency),
+                    formatDisplayMoney(
+                      exp.totalAmount,
+                      currency: exp.currency,
+                      hideAmounts: hideAmounts,
+                    ),
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
@@ -627,13 +639,14 @@ class _SubscribedExpensesCard extends StatelessWidget {
   }
 }
 
-class _SubscribedSettlementsHistoryCard extends StatelessWidget {
+class _SubscribedSettlementsHistoryCard extends ConsumerWidget {
   const _SubscribedSettlementsHistoryCard({required this.snapshot});
 
   final SharedGroupSnapshot snapshot;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final colorScheme = Theme.of(context).colorScheme;
     final memberNames = {
       for (final m in snapshot.members) m.id: m.name,
@@ -667,7 +680,11 @@ class _SubscribedSettlementsHistoryCard extends StatelessWidget {
                   ),
                 ),
                 trailing: Text(
-                  formatMoney(st.amount, currency: st.currency),
+                  formatDisplayMoney(
+                    st.amount,
+                    currency: st.currency,
+                    hideAmounts: hideAmounts,
+                  ),
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,

@@ -30,6 +30,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
     final baseCurrency = ref.watch(defaultCurrencyProvider);
+    final hideAmounts = ref.watch(privacyHideAmountsProvider);
+    final hideOnLaunch = ref.watch(privacyHideOnLaunchProvider);
     final showArchived = ref.watch(showArchivedCategoriesProvider);
     final categoriesAsync = ref.watch(categoriesProvider);
     final fxMetaAsync = ref.watch(fxMetaProvider);
@@ -115,6 +117,66 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ],
               ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+                  child: Text(
+                    '隱私顯示',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                SwitchListTile(
+                  secondary: Icon(
+                    hideAmounts
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                  ),
+                  title: const Text(
+                    '隱藏所有金額',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: const Text(
+                    '將總覽、帳戶、交易與圖表金額遮蔽為 ••••',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  value: hideAmounts,
+                  onChanged: (val) async {
+                    ref.read(privacyHideAmountsProvider.notifier).state = val;
+                    await ref
+                        .read(settingsServiceProvider)
+                        .setPrivacyHideAmounts(val);
+                  },
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  secondary: const Icon(Icons.shield_outlined),
+                  title: const Text(
+                    '開啟 App 時預設隱藏金額',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: const Text(
+                    '每次啟動 PocketLedger 時自動開啟金額遮蔽',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  value: hideOnLaunch,
+                  onChanged: (val) async {
+                    ref.read(privacyHideOnLaunchProvider.notifier).state = val;
+                    final settingsSvc = ref.read(settingsServiceProvider);
+                    await settingsSvc.setPrivacyHideOnLaunch(val);
+                    if (val) {
+                      ref.read(privacyHideAmountsProvider.notifier).state =
+                          true;
+                      await settingsSvc.setPrivacyHideAmounts(true);
+                    }
+                  },
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 14),
@@ -211,7 +273,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   subtitle: budgetAsync.when(
                     data: (budget) => Text(
                       budget != null
-                          ? '目前上限：${formatMoney(budget, currency: baseCurrency)}'
+                          ? '目前上限：${formatDisplayMoney(budget, currency: baseCurrency, hideAmounts: hideAmounts)}'
                           : '尚未設定每月預算',
                     ),
                     loading: () => const Text('讀取預算中…'),

@@ -48,6 +48,22 @@ String formatMoneyString(Decimal amount) {
   return quantized.toStringAsFixed(2);
 }
 
+/// Default masked text displayed when privacy hide-amounts mode is active.
+const String privacyMaskText = '••••';
+
+/// Format a [Decimal] monetary amount, returning [privacyMaskText] when [hideAmounts] is true.
+String formatDisplayMoney(
+  Decimal amount, {
+  String currency = 'HKD',
+  bool hideAmounts = false,
+  String prefix = '',
+}) {
+  if (hideAmounts) {
+    return privacyMaskText;
+  }
+  return '$prefix${formatMoney(amount, currency: currency)}';
+}
+
 /// Format a [Decimal] monetary amount with currency prefix and comma thousands separators.
 String formatMoney(Decimal amount, {String currency = 'HKD'}) {
   final quantized = quantizeMoney(amount);

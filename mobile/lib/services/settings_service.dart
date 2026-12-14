@@ -11,6 +11,8 @@ class SettingsService {
 
   static const String defaultCurrencyKey = 'default_currency';
   static const String themeModeKey = 'theme_mode';
+  static const String privacyHideAmountsKey = 'privacy_hide_amounts';
+  static const String privacyHideOnLaunchKey = 'privacy_hide_on_launch';
 
   Future<String?> getSetting(String key) async {
     final row = await (_db.select(_db.appSettings)
@@ -59,5 +61,23 @@ class SettingsService {
       ThemeMode.system => 'system',
     };
     await setSetting(themeModeKey, raw);
+  }
+
+  Future<bool> getPrivacyHideAmounts() async {
+    final raw = await getSetting(privacyHideAmountsKey);
+    return raw == '1' || raw == 'true';
+  }
+
+  Future<void> setPrivacyHideAmounts(bool value) async {
+    await setSetting(privacyHideAmountsKey, value ? '1' : '0');
+  }
+
+  Future<bool> getPrivacyHideOnLaunch() async {
+    final raw = await getSetting(privacyHideOnLaunchKey);
+    return raw == '1' || raw == 'true';
+  }
+
+  Future<void> setPrivacyHideOnLaunch(bool value) async {
+    await setSetting(privacyHideOnLaunchKey, value ? '1' : '0');
   }
 }

@@ -154,6 +154,7 @@ class _RecurringRuleCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final brightness = Theme.of(context).brightness;
     final colorScheme = Theme.of(context).colorScheme;
     final isIncome = rule.transactionType == TransactionType.income;
@@ -233,7 +234,12 @@ class _RecurringRuleCard extends ConsumerWidget {
                       ),
                     ),
                     Text(
-                      '${isIncome ? '+' : '-'}${formatMoney(rule.amount, currency: rule.currency)}',
+                      formatDisplayMoney(
+                        rule.amount,
+                        currency: rule.currency,
+                        hideAmounts: hideAmounts,
+                        prefix: isIncome ? '+' : '-',
+                      ),
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,

@@ -1,8 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/db/converters.dart';
 import '../../domain/enums.dart';
 import '../../domain/money.dart';
+import '../../providers/app_providers.dart';
 import '../../services/transactions_service.dart';
 import '../theme/bento_theme.dart';
 import '../theme/category_visuals.dart';
@@ -103,7 +105,7 @@ class MonthSwitcherCapsule extends StatelessWidget {
   }
 }
 
-class TransactionRowTile extends StatelessWidget {
+class TransactionRowTile extends ConsumerWidget {
   const TransactionRowTile({
     super.key,
     required this.tx,
@@ -116,7 +118,8 @@ class TransactionRowTile extends StatelessWidget {
   final VoidCallback? onDelete;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final brightness = Theme.of(context).brightness;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -204,7 +207,12 @@ class TransactionRowTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  '$amountPrefix${formatMoney(tx.amount, currency: tx.currency)}',
+                  formatDisplayMoney(
+                    tx.amount,
+                    currency: tx.currency,
+                    hideAmounts: hideAmounts,
+                    prefix: amountPrefix,
+                  ),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
@@ -214,7 +222,12 @@ class TransactionRowTile extends StatelessWidget {
                 ),
                 if (tx.toAmount != null && tx.toCurrency != null)
                   Text(
-                    '→ ${formatMoney(tx.toAmount!, currency: tx.toCurrency!)}',
+                    formatDisplayMoney(
+                      tx.toAmount!,
+                      currency: tx.toCurrency!,
+                      hideAmounts: hideAmounts,
+                      prefix: '→ ',
+                    ),
                     style: TextStyle(
                       fontSize: 11,
                       color: colorScheme.onSurfaceVariant,

@@ -70,19 +70,20 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final activeTab = ref.watch(activeTabProvider);
     final currency = ref.watch(defaultCurrencyProvider);
+    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final brightness = Theme.of(context).brightness;
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 16,
+        titleSpacing: 12,
         title: Row(
           children: [
             Container(
-              width: 30,
-              height: 30,
+              width: 28,
+              height: 28,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(9),
                 gradient: LinearGradient(
                   colors: brightness == Brightness.dark
                       ? BentoColors.heroGradientDark
@@ -91,23 +92,27 @@ class _AppShellState extends ConsumerState<AppShell> {
               ),
               child: const Icon(
                 Icons.account_balance_wallet_rounded,
-                size: 16,
+                size: 15,
                 color: Colors.white,
               ),
             ),
-            const SizedBox(width: 10),
-            Text(
-              AppShell._tabTitles[activeTab],
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                AppShell._tabTitles[activeTab],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ],
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 4),
+            padding: const EdgeInsets.only(right: 2),
             child: ActionChip(
               avatar: const Icon(Icons.currency_exchange_rounded, size: 14),
               label: Text(
@@ -129,7 +134,29 @@ class _AppShellState extends ConsumerState<AppShell> {
             ),
           ),
           IconButton(
+            tooltip: hideAmounts ? '顯示金額' : '隱藏金額',
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+            padding: EdgeInsets.zero,
+            onPressed: () async {
+              final next = !hideAmounts;
+              ref.read(privacyHideAmountsProvider.notifier).state = next;
+              await ref
+                  .read(settingsServiceProvider)
+                  .setPrivacyHideAmounts(next);
+            },
+            icon: Icon(
+              hideAmounts
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
+              size: 20,
+            ),
+          ),
+          IconButton(
             tooltip: '切換深淺色主題',
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+            padding: EdgeInsets.zero,
             onPressed: () async {
               final nextMode = brightness == Brightness.dark
                   ? ThemeMode.light
@@ -146,6 +173,9 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
           IconButton(
             tooltip: '設定',
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+            padding: EdgeInsets.zero,
             onPressed: () async {
               await Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -155,6 +185,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             },
             icon: const Icon(Icons.settings_outlined, size: 20),
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: IndexedStack(

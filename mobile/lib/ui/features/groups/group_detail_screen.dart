@@ -383,6 +383,7 @@ class _SettlementPlanCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final brightness = Theme.of(context).brightness;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -405,7 +406,7 @@ class _SettlementPlanCard extends ConsumerWidget {
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                   ),
                   Text(
-                    '總計 ${formatMoney(overview.totalSpent, currency: overview.currency)}',
+                    '總計 ${formatDisplayMoney(overview.totalSpent, currency: overview.currency, hideAmounts: hideAmounts)}',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -437,9 +438,9 @@ class _SettlementPlanCard extends ConsumerWidget {
                     const SizedBox(width: 8),
                     Text(
                       bal.netBalance > zeroMoney
-                          ? '應收 ${formatMoney(bal.netBalance, currency: overview.currency)}'
+                          ? '應收 ${formatDisplayMoney(bal.netBalance, currency: overview.currency, hideAmounts: hideAmounts)}'
                           : (bal.netBalance < zeroMoney
-                              ? '應付 ${formatMoney(bal.netBalance.abs(), currency: overview.currency)}'
+                              ? '應付 ${formatDisplayMoney(bal.netBalance.abs(), currency: overview.currency, hideAmounts: hideAmounts)}'
                               : '已結清'),
                       style: TextStyle(
                         fontSize: 13,
@@ -474,7 +475,7 @@ class _SettlementPlanCard extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          '${tr.fromMemberName} → ${tr.toMemberName} · ${formatMoney(tr.amount, currency: overview.currency)}',
+                          '${tr.fromMemberName} → ${tr.toMemberName} · ${formatDisplayMoney(tr.amount, currency: overview.currency, hideAmounts: hideAmounts)}',
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -711,6 +712,7 @@ class _ExpensesListCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final colorScheme = Theme.of(context).colorScheme;
     return Card(
       child: Padding(
@@ -751,7 +753,11 @@ class _ExpensesListCard extends ConsumerWidget {
                     ),
                   ),
                   trailing: Text(
-                    formatMoney(exp.totalAmount, currency: exp.currency),
+                    formatDisplayMoney(
+                      exp.totalAmount,
+                      currency: exp.currency,
+                      hideAmounts: hideAmounts,
+                    ),
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
@@ -788,6 +794,7 @@ class _SettlementRecordsCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final colorScheme = Theme.of(context).colorScheme;
     return Card(
       child: Padding(
@@ -804,7 +811,7 @@ class _SettlementRecordsCard extends ConsumerWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  '${rec.fromMemberName} → ${rec.toMemberName} · ${formatMoney(rec.amount, currency: rec.currency)}',
+                  '${rec.fromMemberName} → ${rec.toMemberName} · ${formatDisplayMoney(rec.amount, currency: rec.currency, hideAmounts: hideAmounts)}',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
