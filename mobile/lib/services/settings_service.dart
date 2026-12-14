@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' as drift;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
+import '../domain/app_security.dart';
 import '../domain/fx.dart';
 
 class SettingsService {
@@ -13,6 +14,10 @@ class SettingsService {
   static const String themeModeKey = 'theme_mode';
   static const String privacyHideAmountsKey = 'privacy_hide_amounts';
   static const String privacyHideOnLaunchKey = 'privacy_hide_on_launch';
+  static const String appLockEnabledKey = 'app_lock_enabled';
+  static const String appLockTimeoutSecondsKey = 'app_lock_timeout_seconds';
+  static const String backgroundPrivacyShieldKey = 'privacy_background_shield';
+  static const String screenshotProtectionKey = 'privacy_block_screenshots';
 
   Future<String?> getSetting(String key) async {
     final row = await (_db.select(_db.appSettings)
@@ -79,5 +84,41 @@ class SettingsService {
 
   Future<void> setPrivacyHideOnLaunch(bool value) async {
     await setSetting(privacyHideOnLaunchKey, value ? '1' : '0');
+  }
+
+  Future<bool> getAppLockEnabled() async {
+    final raw = await getSetting(appLockEnabledKey);
+    return raw == '1' || raw == 'true';
+  }
+
+  Future<void> setAppLockEnabled(bool value) async {
+    await setSetting(appLockEnabledKey, value ? '1' : '0');
+  }
+
+  Future<AppLockTimeout> getAppLockTimeout() async {
+    final raw = await getSetting(appLockTimeoutSecondsKey);
+    return AppLockTimeout.fromSeconds(int.tryParse(raw ?? ''));
+  }
+
+  Future<void> setAppLockTimeout(AppLockTimeout timeout) async {
+    await setSetting(appLockTimeoutSecondsKey, timeout.seconds.toString());
+  }
+
+  Future<bool> getBackgroundPrivacyShield() async {
+    final raw = await getSetting(backgroundPrivacyShieldKey);
+    return raw == '1' || raw == 'true';
+  }
+
+  Future<void> setBackgroundPrivacyShield(bool value) async {
+    await setSetting(backgroundPrivacyShieldKey, value ? '1' : '0');
+  }
+
+  Future<bool> getScreenshotProtection() async {
+    final raw = await getSetting(screenshotProtectionKey);
+    return raw == '1' || raw == 'true';
+  }
+
+  Future<void> setScreenshotProtection(bool value) async {
+    await setSetting(screenshotProtectionKey, value ? '1' : '0');
   }
 }

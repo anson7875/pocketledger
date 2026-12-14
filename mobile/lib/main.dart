@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'providers/app_providers.dart';
+import 'ui/shell/app_lock_gate.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/theme/bento_theme.dart';
 
@@ -29,6 +30,9 @@ class PocketLedgerApp extends ConsumerWidget {
       theme: BentoTheme.light(),
       darkTheme: BentoTheme.dark(),
       themeMode: themeMode,
+      builder: (context, child) => AppLockGate(
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: const AppShell(),
     );
   }

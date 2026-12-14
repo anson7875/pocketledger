@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/db/converters.dart';
 import '../../../data/db/database.dart';
+import '../../../domain/app_security.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/errors.dart';
 import '../../../domain/fx.dart';
@@ -32,6 +33,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final baseCurrency = ref.watch(defaultCurrencyProvider);
     final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final hideOnLaunch = ref.watch(privacyHideOnLaunchProvider);
+    final appLockEnabled = ref.watch(appLockEnabledProvider);
+    final appLockTimeout = ref.watch(appLockTimeoutProvider);
+    final backgroundShield = ref.watch(backgroundPrivacyShieldProvider);
+    final screenshotProtection = ref.watch(screenshotProtectionProvider);
     final showArchived = ref.watch(showArchivedCategoriesProvider);
     final categoriesAsync = ref.watch(categoriesProvider);
     final fxMetaAsync = ref.watch(fxMetaProvider);
@@ -127,7 +132,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const Padding(
                   padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
                   child: Text(
-                    '隱私顯示',
+                    '安全與隱私',
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                   ),
                 ),
@@ -174,6 +179,103 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           true;
                       await settingsSvc.setPrivacyHideAmounts(true);
                     }
+                  },
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  secondary: const Icon(Icons.fingerprint_rounded),
+                  title: const Text(
+                    '生物辨識／裝置密碼鎖',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: const Text(
+                    '啟動或從背景返回時要求指紋、Face ID 或系統密碼',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  value: appLockEnabled,
+                  onChanged: (val) => _handleToggleAppLock(context, val),
+                ),
+                if (appLockEnabled)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '自動上鎖延遲',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: SegmentedButton<AppLockTimeout>(
+                            segments: [
+                              for (final opt in AppLockTimeout.values)
+                                ButtonSegment<AppLockTimeout>(
+                                  value: opt,
+                                  label: Text(
+                                    opt.labelZh,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                            ],
+                            selected: {appLockTimeout},
+                            onSelectionChanged: (sel) async {
+                              final next = sel.first;
+                              ref.read(appLockTimeoutProvider.notifier).state =
+                                  next;
+                              await ref
+                                  .read(settingsServiceProvider)
+                                  .setAppLockTimeout(next);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  secondary: const Icon(Icons.blur_on_rounded),
+                  title: const Text(
+                    '背景切換防窺遮罩',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: const Text(
+                    '切換至背景或多工畫面時模糊遮蔽帳務內容',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  value: backgroundShield,
+                  onChanged: (val) async {
+                    ref.read(backgroundPrivacyShieldProvider.notifier).state =
+                        val;
+                    await ref
+                        .read(settingsServiceProvider)
+                        .setBackgroundPrivacyShield(val);
+                  },
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  secondary: const Icon(Icons.screenshot_monitor_outlined),
+                  title: const Text(
+                    '防止截圖與預覽縮圖',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: const Text(
+                    '啟用系統 FLAG_SECURE 阻擋螢幕截圖與系統縮圖（Android）',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  value: screenshotProtection,
+                  onChanged: (val) async {
+                    ref.read(screenshotProtectionProvider.notifier).state = val;
+                    await ref
+                        .read(settingsServiceProvider)
+                        .setScreenshotProtection(val);
+                    await ref.read(localAppSecurityProvider).setFlagSecure(val);
                   },
                 ),
               ],
@@ -867,6 +969,87 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (mounted) {
         showAppSnackBar(this.context, exc.message, isError: true);
       }
+    }
+  }
+
+  Future<void> _handleToggleAppLock(
+    BuildContext context,
+    bool nextEnabled,
+  ) async {
+    final security = ref.read(localAppSecurityProvider);
+    final settingsSvc = ref.read(settingsServiceProvider);
+
+    if (nextEnabled) {
+      final supported = await security.canAuthenticate();
+      if (!supported) {
+        if (context.mounted) {
+          showAppSnackBar(
+            context,
+            '目前裝置尚未設定指紋、臉部辨識或系統密碼，請先於系統設定啟用。',
+            isError: true,
+          );
+        }
+        return;
+      }
+      ref.read(appSecurityAuthInProgressProvider.notifier).state = true;
+      BiometricAuthOutcome outcome;
+      try {
+        outcome = await security.authenticate(reason: '請驗證身分以啟用應用程式鎖定');
+      } finally {
+        if (mounted) {
+          ref.read(appSecurityAuthInProgressProvider.notifier).state = false;
+        }
+      }
+      if (!mounted) {
+        return;
+      }
+      if (outcome != BiometricAuthOutcome.authenticated) {
+        if (context.mounted) {
+          showAppSnackBar(context, '身分驗證未通過，未啟用應用程式鎖定。', isError: true);
+        }
+        return;
+      }
+      await settingsSvc.setAppLockEnabled(true);
+      if (!mounted) {
+        return;
+      }
+      ref.read(appLockEnabledProvider.notifier).state = true;
+      if (context.mounted) {
+        showAppSnackBar(context, '已啟用生物辨識／裝置密碼鎖');
+      }
+      return;
+    }
+
+    final supported = await security.canAuthenticate();
+    if (supported) {
+      ref.read(appSecurityAuthInProgressProvider.notifier).state = true;
+      BiometricAuthOutcome outcome;
+      try {
+        outcome = await security.authenticate(reason: '請驗證身分以關閉應用程式鎖定');
+      } finally {
+        if (mounted) {
+          ref.read(appSecurityAuthInProgressProvider.notifier).state = false;
+        }
+      }
+      if (!mounted) {
+        return;
+      }
+      if (outcome != BiometricAuthOutcome.authenticated) {
+        if (context.mounted) {
+          showAppSnackBar(context, '身分驗證未通過，維持開啟鎖定。', isError: true);
+        }
+        return;
+      }
+    }
+
+    await settingsSvc.setAppLockEnabled(false);
+    if (!mounted) {
+      return;
+    }
+    ref.read(appLockEnabledProvider.notifier).state = false;
+    ref.read(appLockedProvider.notifier).state = false;
+    if (context.mounted) {
+      showAppSnackBar(context, '已關閉生物辨識／裝置密碼鎖');
     }
   }
 }

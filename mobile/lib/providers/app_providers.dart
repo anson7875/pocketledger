@@ -7,8 +7,10 @@ import '../data/db/database.dart';
 import '../data/fx_api/fx_fetchers.dart';
 import '../data/share_api/share_api_client.dart';
 import '../domain/analytics.dart';
+import '../domain/app_security.dart';
 import '../domain/enums.dart';
 import '../domain/overview.dart';
+import '../platform/app_security_channel.dart';
 import '../platform/local_platform_actions.dart';
 import '../platform/ocr/offline_ocr_channel.dart';
 import '../services/accounts_service.dart';
@@ -153,6 +155,12 @@ final localPlatformActionsProvider = Provider<LocalPlatformActions>((ref) {
   return MethodChannelLocalPlatformActions();
 });
 
+final localAppSecurityProvider = Provider<LocalAppSecurity>((ref) {
+  return MethodChannelLocalAppSecurity();
+});
+
+final appClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
 final shareApiClientProvider = Provider<ShareApiClient>((ref) {
   return const HttpShareApiClient();
 });
@@ -186,6 +194,19 @@ final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
 final privacyHideAmountsProvider = StateProvider<bool>((ref) => false);
 
 final privacyHideOnLaunchProvider = StateProvider<bool>((ref) => false);
+
+final appLockEnabledProvider = StateProvider<bool>((ref) => false);
+
+final appLockTimeoutProvider =
+    StateProvider<AppLockTimeout>((ref) => AppLockTimeout.immediate);
+
+final backgroundPrivacyShieldProvider = StateProvider<bool>((ref) => false);
+
+final screenshotProtectionProvider = StateProvider<bool>((ref) => false);
+
+final appLockedProvider = StateProvider<bool>((ref) => false);
+
+final appSecurityAuthInProgressProvider = StateProvider<bool>((ref) => false);
 
 abstract final class AppTabs {
   static const int overview = 0;
@@ -448,11 +469,27 @@ Future<void> bootstrapPocketLedger(ProviderContainer container) async {
   final themeMode = await settings.getThemeMode();
   final hideOnLaunch = await settings.getPrivacyHideOnLaunch();
   final savedHideAmounts = await settings.getPrivacyHideAmounts();
+  final appLockEnabled = await settings.getAppLockEnabled();
+  final appLockTimeout = await settings.getAppLockTimeout();
+  final backgroundShield = await settings.getBackgroundPrivacyShield();
+  final screenshotProtection = await settings.getScreenshotProtection();
   container.read(defaultCurrencyProvider.notifier).state = currency;
   container.read(themeModeProvider.notifier).state = themeMode;
   container.read(privacyHideOnLaunchProvider.notifier).state = hideOnLaunch;
   container.read(privacyHideAmountsProvider.notifier).state =
       hideOnLaunch ? true : savedHideAmounts;
+  container.read(appLockEnabledProvider.notifier).state = appLockEnabled;
+  container.read(appLockTimeoutProvider.notifier).state = appLockTimeout;
+  container.read(backgroundPrivacyShieldProvider.notifier).state =
+      backgroundShield;
+  container.read(screenshotProtectionProvider.notifier).state =
+      screenshotProtection;
+  container.read(appLockedProvider.notifier).state = appLockEnabled;
+  if (screenshotProtection) {
+    await container
+        .read(localAppSecurityProvider)
+        .setFlagSecure(screenshotProtection);
+  }
 
   await categories.seedDefaultCategories();
   await merchantRules.seedDefaultMerchantRules();

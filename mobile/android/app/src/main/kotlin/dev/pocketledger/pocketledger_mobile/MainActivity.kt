@@ -5,17 +5,21 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
+import android.view.WindowManager
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
     companion object {
         private const val OCR_CHANNEL_NAME = "pocketledger/offline_ocr"
         private const val FILES_CHANNEL_NAME = "pocketledger/local_files"
+        private const val SECURITY_CHANNEL_NAME = "pocketledger/app_security"
         private const val REQ_CAMERA_PERMISSION = 4101
         private const val REQ_CAMERA_CAPTURE = 4102
         private const val REQ_GALLERY_PICK = 4103
@@ -28,6 +32,7 @@ class MainActivity : FlutterActivity() {
 
     private var pendingOcrResult: MethodChannel.Result? = null
     private var pendingFilesResult: MethodChannel.Result? = null
+    private var pendingAuthResult: MethodChannel.Result? = null
     private var pendingSaveContent: String? = null
     private var filesChannel: MethodChannel? = null
     private var initialDeepLink: String? = null
@@ -106,6 +111,34 @@ class MainActivity : FlutterActivity() {
                     val link = initialDeepLink
                     initialDeepLink = null
                     result.success(link)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(messenger, SECURITY_CHANNEL_NAME).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "canAuthenticate" -> {
+                    val authenticators =
+                        BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                    val status = BiometricManager.from(this).canAuthenticate(authenticators)
+                    result.success(status == BiometricManager.BIOMETRIC_SUCCESS)
+                }
+                "authenticate" -> {
+                    val reason = call.argument<String>("reason") ?: "請驗證身分以解鎖 PocketLedger"
+                    startBiometricAuth(reason, result)
+                }
+                "setFlagSecure" -> {
+                    val enabled = call.argument<Boolean>("enabled") ?: false
+                    runOnUiThread {
+                        if (enabled) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        }
+                    }
+                    result.success(true)
                 }
                 else -> result.notImplemented()
             }
@@ -480,5 +513,61 @@ class MainActivity : FlutterActivity() {
         val result = pendingFilesResult
         pendingFilesResult = null
         result?.error(code, message, null)
+    }
+
+    private fun startBiometricAuth(reason: String, result: MethodChannel.Result) {
+        if (pendingAuthResult != null) {
+            result.success("failed")
+            return
+        }
+        val authenticators =
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        val status = BiometricManager.from(this).canAuthenticate(authenticators)
+        if (status != BiometricManager.BIOMETRIC_SUCCESS) {
+            result.success("not_available")
+            return
+        }
+        pendingAuthResult = result
+        runOnUiThread {
+            try {
+                val prompt = BiometricPrompt(
+                    this,
+                    ContextCompat.getMainExecutor(this),
+                    object : BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(
+                            authResult: BiometricPrompt.AuthenticationResult,
+                        ) {
+                            finishAuth("authenticated")
+                        }
+
+                        override fun onAuthenticationError(
+                            errorCode: Int,
+                            errString: CharSequence,
+                        ) {
+                            finishAuth("failed")
+                        }
+
+                        override fun onAuthenticationFailed() {
+                            // Keep prompt open for user retry until succeeded or error/cancelled.
+                        }
+                    },
+                )
+                val promptInfo = BiometricPrompt.PromptInfo.Builder()
+                    .setTitle("解鎖 PocketLedger")
+                    .setSubtitle(reason)
+                    .setAllowedAuthenticators(authenticators)
+                    .build()
+                prompt.authenticate(promptInfo)
+            } catch (_: Exception) {
+                finishAuth("failed")
+            }
+        }
+    }
+
+    private fun finishAuth(outcome: String) {
+        val result = pendingAuthResult
+        pendingAuthResult = null
+        result?.success(outcome)
     }
 }

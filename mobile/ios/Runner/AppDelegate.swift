@@ -2,6 +2,7 @@ import AVFoundation
 import ContactsUI
 import Flutter
 import ImageIO
+import LocalAuthentication
 import PhotosUI
 import UIKit
 import UniformTypeIdentifiers
@@ -11,6 +12,7 @@ import Vision
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var ocrHandler: OfflineOcrHandler?
   private var filesHandler: LocalPlatformFilesHandler?
+  private var securityHandler: LocalAppSecurityHandler?
   private var filesChannel: FlutterMethodChannel?
   private var initialDeepLink: String?
 
@@ -63,6 +65,16 @@ import Vision
     self.filesHandler = fHandler
     fChannel.setMethodCallHandler { [weak fHandler] call, result in
       fHandler?.handle(call: call, result: result)
+    }
+
+    let sChannel = FlutterMethodChannel(
+      name: "pocketledger/app_security",
+      binaryMessenger: messenger
+    )
+    let sHandler = LocalAppSecurityHandler()
+    self.securityHandler = sHandler
+    sChannel.setMethodCallHandler { [weak sHandler] call, result in
+      sHandler?.handle(call: call, result: result)
     }
   }
 }
@@ -728,5 +740,35 @@ private final class LocalPlatformFilesHandler: NSObject,
     let result = pendingResult
     pendingResult = nil
     result?(FlutterError(code: code, message: message, details: nil))
+  }
+}
+
+private final class LocalAppSecurityHandler {
+  func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "canAuthenticate":
+      let context = LAContext()
+      var error: NSError?
+      let ok = context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
+      result(ok)
+    case "authenticate":
+      let args = call.arguments as? [String: Any]
+      let reason = (args?["reason"] as? String) ?? "請驗證身分以解鎖 PocketLedger"
+      let context = LAContext()
+      var error: NSError?
+      guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+        result("not_available")
+        return
+      }
+      context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, _ in
+        DispatchQueue.main.async {
+          result(success ? "authenticated" : "failed")
+        }
+      }
+    case "setFlagSecure":
+      result(true)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
   }
 }

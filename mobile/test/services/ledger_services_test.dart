@@ -4,10 +4,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pocketledger_mobile/data/db/database.dart';
+import 'package:pocketledger_mobile/domain/app_security.dart';
 import 'package:pocketledger_mobile/domain/enums.dart';
 import 'package:pocketledger_mobile/domain/errors.dart';
 import 'package:pocketledger_mobile/domain/money.dart';
+import 'package:pocketledger_mobile/platform/app_security_channel.dart';
 import 'package:pocketledger_mobile/providers/app_providers.dart';
+
+class _TestLocalAppSecurity implements LocalAppSecurity {
+  bool? lastFlagSecure;
+
+  @override
+  Future<bool> canAuthenticate() async => true;
+
+  @override
+  Future<BiometricAuthOutcome> authenticate({required String reason}) async =>
+      BiometricAuthOutcome.authenticated;
+
+  @override
+  Future<bool> setFlagSecure(bool enabled) async {
+    lastFlagSecure = enabled;
+    return true;
+  }
+}
 
 void main() {
   late ProviderContainer container;
@@ -209,5 +228,41 @@ void main() {
     await bootstrapPocketLedger(container);
     expect(container.read(privacyHideOnLaunchProvider), isTrue);
     expect(container.read(privacyHideAmountsProvider), isTrue);
+  });
+
+  test('settings persist app security preferences and bootstrap hydrates lock',
+      () async {
+    final fakeSecurity = _TestLocalAppSecurity();
+    final secContainer = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        localAppSecurityProvider.overrideWithValue(fakeSecurity),
+      ],
+    );
+    addTearDown(secContainer.dispose);
+
+    final settings = secContainer.read(settingsServiceProvider);
+    expect(await settings.getAppLockEnabled(), isFalse);
+    expect(await settings.getAppLockTimeout(), AppLockTimeout.immediate);
+    expect(await settings.getBackgroundPrivacyShield(), isFalse);
+    expect(await settings.getScreenshotProtection(), isFalse);
+
+    await settings.setAppLockEnabled(true);
+    await settings.setAppLockTimeout(AppLockTimeout.fiveMinutes);
+    await settings.setBackgroundPrivacyShield(true);
+    await settings.setScreenshotProtection(true);
+
+    expect(await settings.getAppLockEnabled(), isTrue);
+    expect(await settings.getAppLockTimeout(), AppLockTimeout.fiveMinutes);
+    expect(await settings.getBackgroundPrivacyShield(), isTrue);
+    expect(await settings.getScreenshotProtection(), isTrue);
+
+    await bootstrapPocketLedger(secContainer);
+    expect(secContainer.read(appLockEnabledProvider), isTrue);
+    expect(secContainer.read(appLockedProvider), isTrue);
+    expect(secContainer.read(appLockTimeoutProvider), AppLockTimeout.fiveMinutes);
+    expect(secContainer.read(backgroundPrivacyShieldProvider), isTrue);
+    expect(secContainer.read(screenshotProtectionProvider), isTrue);
+    expect(fakeSecurity.lastFlagSecure, isTrue);
   });
 }

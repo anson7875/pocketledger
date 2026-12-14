@@ -2,6 +2,7 @@
 -keep class ai.onnxruntime.** { *; }
 -dontwarn ai.onnxruntime.**
 
-# Keep ZXing and PocketLedger Android native classes
+# Keep ZXing, AndroidX Biometric, and PocketLedger Android native classes
 -keep class com.google.zxing.** { *; }
+-keep class androidx.biometric.** { *; }
 -keep class dev.pocketledger.pocketledger_mobile.** { *; }

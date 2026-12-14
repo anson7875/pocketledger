@@ -8,15 +8,42 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pocketledger_mobile/data/db/database.dart';
 import 'package:pocketledger_mobile/data/fx_api/fx_fetchers.dart';
 import 'package:pocketledger_mobile/data/share_api/share_api_client.dart';
+import 'package:pocketledger_mobile/domain/app_security.dart';
 import 'package:pocketledger_mobile/domain/errors.dart';
 import 'package:pocketledger_mobile/domain/ocr_grouping.dart';
 import 'package:pocketledger_mobile/main.dart';
+import 'package:pocketledger_mobile/platform/app_security_channel.dart';
 import 'package:pocketledger_mobile/platform/local_platform_actions.dart';
 import 'package:pocketledger_mobile/platform/ocr/offline_ocr_channel.dart';
 import 'package:pocketledger_mobile/providers/app_providers.dart';
 import 'package:pocketledger_mobile/ui/features/analytics/analytics_screen.dart';
 import 'package:pocketledger_mobile/ui/theme/bento_theme.dart';
 import 'package:pocketledger_mobile/ui/widgets/qr_code_view.dart';
+
+class _FakeLocalAppSecurity implements LocalAppSecurity {
+  bool canAuth = true;
+  final List<BiometricAuthOutcome> queuedOutcomes = [];
+  int authCalls = 0;
+  bool? lastFlagSecure;
+
+  @override
+  Future<bool> canAuthenticate() async => canAuth;
+
+  @override
+  Future<BiometricAuthOutcome> authenticate({required String reason}) async {
+    authCalls += 1;
+    if (queuedOutcomes.isNotEmpty) {
+      return queuedOutcomes.removeAt(0);
+    }
+    return BiometricAuthOutcome.authenticated;
+  }
+
+  @override
+  Future<bool> setFlagSecure(bool enabled) async {
+    lastFlagSecure = enabled;
+    return true;
+  }
+}
 
 class _FakeLocalPlatformActions implements LocalPlatformActions {
   String? contactToPick = '小明';
@@ -1091,7 +1118,7 @@ void main() {
     await tester.tap(find.byTooltip('設定'));
     await tester.pumpAndSettle();
 
-    expect(find.text('隱私顯示'), findsOneWidget);
+    expect(find.text('安全與隱私'), findsOneWidget);
     await tester.ensureVisible(find.text('開啟 App 時預設隱藏金額'));
     await tester.tap(find.text('開啟 App 時預設隱藏金額'));
     await tester.pumpAndSettle();
@@ -1102,5 +1129,169 @@ void main() {
       await container.read(settingsServiceProvider).getPrivacyHideOnLaunch(),
       isTrue,
     );
+  });
+
+  testWidgets(
+      'Biometric cold-start lock hides ledger on failure and unlocks on retry',
+      (WidgetTester tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final fakeSecurity = _FakeLocalAppSecurity()
+      ..queuedOutcomes.addAll([
+        BiometricAuthOutcome.failedOrCancelled,
+        BiometricAuthOutcome.authenticated,
+      ]);
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        fxFetcherProvider.overrideWithValue(_TestFxFetcher()),
+        offlineOcrScannerProvider.overrideWithValue(_FakeOfflineOcrScanner()),
+        localAppSecurityProvider.overrideWithValue(fakeSecurity),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(settingsServiceProvider).setAppLockEnabled(true);
+    await bootstrapPocketLedger(container);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const PocketLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Cold-start failed auth keeps lock screen visible with retry prompt.
+    expect(fakeSecurity.authCalls, 1);
+    expect(container.read(appLockedProvider), isTrue);
+    expect(find.text('PocketLedger 已鎖定'), findsOneWidget);
+    expect(find.text('驗證未完成，請點擊下方按鈕重試。'), findsOneWidget);
+
+    // Tap unlock -> second auth succeeds and reveals ledger.
+    await tester.tap(find.text('立即解鎖'));
+    await tester.pumpAndSettle();
+
+    expect(fakeSecurity.authCalls, 2);
+    expect(container.read(appLockedProvider), isFalse);
+    expect(find.text('PocketLedger 已鎖定'), findsNothing);
+    expect(find.text('帳戶總餘額'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Background privacy shield obscures inactive app and grace period triggers lock',
+      (WidgetTester tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final fakeSecurity = _FakeLocalAppSecurity();
+    var now = DateTime(2026, 12, 14, 12, 0, 0);
+
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        fxFetcherProvider.overrideWithValue(_TestFxFetcher()),
+        offlineOcrScannerProvider.overrideWithValue(_FakeOfflineOcrScanner()),
+        localAppSecurityProvider.overrideWithValue(fakeSecurity),
+        appClockProvider.overrideWithValue(() => now),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await bootstrapPocketLedger(container);
+    container.read(backgroundPrivacyShieldProvider.notifier).state = true;
+    container.read(appLockEnabledProvider.notifier).state = true;
+    container.read(appLockTimeoutProvider.notifier).state =
+        AppLockTimeout.oneMinute;
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const PocketLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Inactive triggers privacy shield overlay.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(find.text('隱私保護中'), findsOneWidget);
+
+    // Paused for 30s (< 60s grace) -> resumes without locking.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    now = now.add(const Duration(seconds: 30));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('隱私保護中'), findsNothing);
+    expect(fakeSecurity.authCalls, 0);
+    expect(container.read(appLockedProvider), isFalse);
+
+    // Paused for 65s (>= 60s grace) -> locks and authenticates on resume.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    now = now.add(const Duration(seconds: 65));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(fakeSecurity.authCalls, 1);
+    expect(container.read(appLockedProvider), isFalse);
+  });
+
+  testWidgets(
+      'SettingsScreen guards unsupported biometrics, enables lock with timeout, and sets FLAG_SECURE',
+      (WidgetTester tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final fakeSecurity = _FakeLocalAppSecurity()..canAuth = false;
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        fxFetcherProvider.overrideWithValue(_TestFxFetcher()),
+        offlineOcrScannerProvider.overrideWithValue(_FakeOfflineOcrScanner()),
+        localAppSecurityProvider.overrideWithValue(fakeSecurity),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await bootstrapPocketLedger(container);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const PocketLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('設定'));
+    await tester.pumpAndSettle();
+
+    // When biometrics/PIN are unavailable, enabling lock stays false and shows guidance.
+    await tester.ensureVisible(find.text('生物辨識／裝置密碼鎖'));
+    await tester.tap(find.text('生物辨識／裝置密碼鎖'));
+    await tester.pumpAndSettle();
+    expect(container.read(appLockEnabledProvider), isFalse);
+    expect(
+      find.text('目前裝置尚未設定指紋、臉部辨識或系統密碼，請先於系統設定啟用。'),
+      findsOneWidget,
+    );
+
+    // Once device credential is available, toggling authenticates and reveals timeout selector.
+    fakeSecurity.canAuth = true;
+    await tester.tap(find.text('生物辨識／裝置密碼鎖'));
+    await tester.pumpAndSettle();
+    expect(fakeSecurity.authCalls, 1);
+    expect(container.read(appLockEnabledProvider), isTrue);
+    expect(find.text('自動上鎖延遲'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('5 分鐘後'));
+    await tester.tap(find.text('5 分鐘後'));
+    await tester.pumpAndSettle();
+    expect(container.read(appLockTimeoutProvider), AppLockTimeout.fiveMinutes);
+    expect(
+      await container.read(settingsServiceProvider).getAppLockTimeout(),
+      AppLockTimeout.fiveMinutes,
+    );
+
+    // Toggle FLAG_SECURE screenshot protection.
+    await tester.ensureVisible(find.text('防止截圖與預覽縮圖'));
+    await tester.tap(find.text('防止截圖與預覽縮圖'));
+    await tester.pumpAndSettle();
+    expect(container.read(screenshotProtectionProvider), isTrue);
+    expect(fakeSecurity.lastFlagSecure, isTrue);
   });
 }
