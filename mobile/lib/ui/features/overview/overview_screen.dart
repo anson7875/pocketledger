@@ -62,7 +62,6 @@ class _MonthlyBudgetCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final brightness = Theme.of(context).brightness;
     final colorScheme = Theme.of(context).colorScheme;
     final summary = budgetSummary;
@@ -150,9 +149,7 @@ class _MonthlyBudgetCard extends ConsumerWidget {
                   runSpacing: 4,
                   children: [
                     Text(
-                      hideAmounts
-                          ? '已支 $privacyMaskText / $privacyMaskText'
-                          : '已支 ${formatMoney(summary.spentAmount, currency: currency)} / ${formatMoney(summary.budgetAmount, currency: currency)}',
+                      '已支 ${formatMoney(summary.spentAmount, currency: currency)} / ${formatMoney(summary.budgetAmount, currency: currency)}',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -161,8 +158,8 @@ class _MonthlyBudgetCard extends ConsumerWidget {
                     ),
                     Text(
                       summary.remainingAmount >= zeroMoney
-                          ? '尚餘 ${formatDisplayMoney(summary.remainingAmount, currency: currency, hideAmounts: hideAmounts)}'
-                          : '超出 ${formatDisplayMoney(summary.remainingAmount.abs(), currency: currency, hideAmounts: hideAmounts)}',
+                          ? '尚餘 ${formatMoney(summary.remainingAmount, currency: currency)}'
+                          : '超出 ${formatMoney(summary.remainingAmount.abs(), currency: currency)}',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -280,13 +277,22 @@ class _OverviewBody extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    '帳戶總餘額',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white.withValues(alpha: 0.85),
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '帳戶總餘額',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white.withValues(alpha: 0.85),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      PrivacyEyeToggleButton(
+                        color: Colors.white.withValues(alpha: 0.88),
+                      ),
+                    ],
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(

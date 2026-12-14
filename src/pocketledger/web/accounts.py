@@ -98,7 +98,7 @@ def _accounts_context(
         "default_currency": settings.default_currency,
         "account_types": list(AccountType),
         "account_type_labels": ACCOUNT_TYPE_LABELS,
-        "format_money": format_money_html,
+        "format_money": format_money,
         "render_icon": render_icon,
         "render_category_icon": render_category_icon,
         "category_icon_badge_classes": category_icon_badge_classes,
@@ -187,7 +187,7 @@ def _settings_context(
 ) -> dict[str, object]:
     return {
         "default_currency": settings.default_currency,
-        "format_money": format_money_html,
+        "format_money": format_money,
         "monthly_budget": budget_service.get_monthly_budget(db),
         "budget_flash_message": budget_flash_message,
         "budget_flash_error": budget_flash_error,

@@ -17,9 +17,8 @@ from pocketledger.domain.fx import (
     SUPPORTED_CURRENCY_CODES,
     normalize_currency,
 )
-from pocketledger.domain.money import ZERO, quantize_money
+from pocketledger.domain.money import ZERO, format_money, quantize_money
 from pocketledger.services import fx as fx_service
-from pocketledger.web.formatting import format_money_html
 
 PACKAGE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = PACKAGE_DIR / "templates"
@@ -99,7 +98,7 @@ def _calculator_context(
         "fx_meta": fx_meta,
         "refresh_status_text": refresh_status_text,
         "refresh_status_kind": refresh_status_kind or "cache",
-        "format_money": format_money_html,
+        "format_money": format_money,
     }
 
 

@@ -139,7 +139,7 @@
 
           <div class="shrink-0 text-right">
             <p class="text-sm font-bold tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if tx.transaction_type.value == 'income' else ('text-rose-600 dark:text-rose-400' if tx.transaction_type.value == 'expense' else 'text-[#131B2E] dark:text-slate-200') }}">
-              {{ format_money(tx.amount, tx.currency, prefix=('+' if tx.transaction_type.value == 'income' else ('-' if tx.transaction_type.value == 'expense' else ''))) }}
+              {% if tx.transaction_type.value == 'income' %}+{% elif tx.transaction_type.value == 'expense' %}-{% endif %}{{ format_money(tx.amount, tx.currency) }}
             </p>
             {% if tx.transaction_type.value == 'transfer' and tx.to_amount is not none and tx.to_currency %}
             <p class="mt-0.5 text-[11px] tabular-nums text-[#4B5563] dark:text-slate-400">

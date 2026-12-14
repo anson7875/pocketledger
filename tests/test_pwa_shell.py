@@ -36,7 +36,6 @@ def test_pwa_shell_pages_render_zero_cdn_assets(
     assert "pocketledger-privacy-mask" in html
     assert "window.togglePrivacyMask" in html
     assert 'aria-label="切換深淺色主題"' in html
-    assert 'aria-label="切換隱私隱藏金額模式"' in html
     header_match = re.search(r"<header\b[^>]*>.*?</header>", html, re.DOTALL)
     assert header_match is not None
     header_html = header_match.group(0)

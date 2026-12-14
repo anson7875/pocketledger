@@ -164,7 +164,6 @@ class _FxCalculatorScreenState extends ConsumerState<FxCalculatorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final brightness = Theme.of(context).brightness;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -496,7 +495,6 @@ class _FxCalculatorScreenState extends ConsumerState<FxCalculatorScreen> {
                         _ConversionRow(
                           fromCurrency: _fromCurrency,
                           item: _conversions[i],
-                          hideAmounts: hideAmounts,
                           onSelect: () =>
                               _selectSourceCurrency(_conversions[i].currency),
                         ),
@@ -594,13 +592,11 @@ class _ConversionRow extends StatelessWidget {
   const _ConversionRow({
     required this.fromCurrency,
     required this.item,
-    required this.hideAmounts,
     required this.onSelect,
   });
 
   final String fromCurrency;
   final CurrencyConversionItem item;
-  final bool hideAmounts;
   final VoidCallback onSelect;
 
   @override
@@ -669,11 +665,7 @@ class _ConversionRow extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Text(
-              formatDisplayMoney(
-                item.convertedAmount,
-                currency: item.currency,
-                hideAmounts: hideAmounts,
-              ),
+              formatMoney(item.convertedAmount, currency: item.currency),
               style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w800,

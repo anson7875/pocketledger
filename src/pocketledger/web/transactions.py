@@ -17,7 +17,7 @@ from pocketledger.db.models import (
 )
 from pocketledger.db.session import get_db
 from pocketledger.domain.errors import DomainError
-from pocketledger.domain.money import quantize_money
+from pocketledger.domain.money import format_money, quantize_money
 from pocketledger.domain.overview import format_month_key, parse_month_param, shift_month
 from pocketledger.services import accounts as account_service
 from pocketledger.services import budget as budget_service
@@ -106,7 +106,7 @@ def _transactions_context(
         "transactions": transactions,
         "transaction_types": list(TransactionType),
         "transaction_type_labels": TRANSACTION_TYPE_LABELS,
-        "format_money": format_money_html,
+        "format_money": format_money,
         "render_category_icon": render_category_icon,
         "category_icon_badge_classes": category_icon_badge_classes,
         "today_iso": date.today().isoformat(),
@@ -140,7 +140,8 @@ def overview_page(
             "default_currency": settings.default_currency,
             "overview": overview,
             "transaction_type_labels": TRANSACTION_TYPE_LABELS,
-            "format_money": format_money_html,
+            "format_money": format_money,
+            "format_masked_money": format_money_html,
             "render_category_icon": render_category_icon,
             "category_icon_badge_classes": category_icon_badge_classes,
             "overview_flash_error": flash_error,
@@ -383,7 +384,8 @@ def update_overview_budget_action(
                 "default_currency": settings.default_currency,
                 "overview": overview,
                 "transaction_type_labels": TRANSACTION_TYPE_LABELS,
-                "format_money": format_money_html,
+                "format_money": format_money,
+                "format_masked_money": format_money_html,
                 "render_category_icon": render_category_icon,
                 "category_icon_badge_classes": category_icon_badge_classes,
                 "overview_flash_error": str(exc),

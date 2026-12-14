@@ -38,15 +38,19 @@
 
   <div class="relative flex items-start justify-between gap-2">
     <div>
-      <p class="text-xs font-medium text-white/80">目前淨資產（{{ overview.currency }}）</p>
+      <div class="flex items-center gap-1.5">
+        <p class="text-xs font-medium text-white/80">目前淨資產（{{ overview.currency }}）</p>
+        {% set privacy_eye_on_dark = true %}
+        {% include "partials/privacy_eye_button.html" %}
+      </div>
       <p class="mt-1.5 text-3xl font-extrabold tracking-tight tabular-nums {{ 'text-rose-200' if overview.net_worth.current_net_worth < 0 else 'text-white' }}">
-        {{ format_money(overview.net_worth.current_net_worth, overview.currency) }}
+        {{ format_masked_money(overview.net_worth.current_net_worth, overview.currency) }}
       </p>
     </div>
 
     <div class="text-right">
       <span class="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums backdrop-blur-sm {{ 'bg-rose-500/25 text-rose-100 border border-rose-300/30' if overview.net_worth.change_amount < 0 else ('bg-emerald-400/20 text-emerald-100 border border-emerald-300/30' if overview.net_worth.change_amount > 0 else 'bg-white/15 text-white/90') }}">
-        {{ format_money(overview.net_worth.change_amount, overview.currency, prefix=('+' if overview.net_worth.change_amount > 0 else '')) }}
+        {{ format_masked_money(overview.net_worth.change_amount, overview.currency, prefix=('+' if overview.net_worth.change_amount > 0 else '')) }}
         {% if overview.net_worth.change_percentage is not none %}
         ({% if overview.net_worth.change_percentage > 0 %}+{% endif %}{{ overview.net_worth.change_percentage }}%)
         {% endif %}
@@ -59,13 +63,13 @@
     <div>
       <p class="text-[11px] text-white/75">總資產</p>
       <p class="mt-0.5 text-sm font-bold tabular-nums text-emerald-300">
-        {{ format_money(overview.net_worth.current_assets, overview.currency) }}
+        {{ format_masked_money(overview.net_worth.current_assets, overview.currency) }}
       </p>
     </div>
     <div>
       <p class="text-[11px] text-white/75">總負債</p>
       <p class="mt-0.5 text-sm font-bold tabular-nums {{ 'text-rose-300' if overview.net_worth.current_liabilities > 0 else 'text-white/80' }}">
-        {{ format_money(overview.net_worth.current_liabilities, overview.currency) }}
+        {{ format_masked_money(overview.net_worth.current_liabilities, overview.currency) }}
       </p>
     </div>
   </div>
@@ -215,8 +219,8 @@
     <div class="flex items-center justify-between py-2 text-xs tabular-nums">
       <span class="font-semibold text-[#131B2E] dark:text-slate-200">{{ pt.month }}</span>
       <div class="flex items-center gap-3">
-        <span class="font-medium text-emerald-600 dark:text-emerald-400">{{ format_money(pt.income, overview.currency, prefix='+') }}</span>
-        <span class="font-medium text-rose-600 dark:text-rose-400">{{ format_money(pt.expenses, overview.currency, prefix='-') }}</span>
+        <span class="font-medium text-emerald-600 dark:text-emerald-400">+{{ format_money(pt.income, overview.currency) }}</span>
+        <span class="font-medium text-rose-600 dark:text-rose-400">-{{ format_money(pt.expenses, overview.currency) }}</span>
       </div>
     </div>
     {% endfor %}
@@ -237,7 +241,11 @@
     >
       ← {{ prev_year }}
     </button>
-    <h2 class="text-sm font-bold tabular-nums text-[#131B2E] dark:text-slate-50">{{ annual.year }} 年度總結</h2>
+    <div class="flex items-center gap-1.5">
+      <h2 class="text-sm font-bold tabular-nums text-[#131B2E] dark:text-slate-50">{{ annual.year }} 年度總結</h2>
+      {% set privacy_eye_on_dark = false %}
+      {% include "partials/privacy_eye_button.html" %}
+    </div>
     <button
       type="button"
       hx-get="/analytics/panel?months={{ months }}&year={{ next_year }}"
@@ -254,19 +262,19 @@
     <div class="rounded-xl border border-emerald-200/70 bg-emerald-50/70 p-3 dark:border-emerald-500/25 dark:bg-emerald-950/40">
       <p class="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">全年總收入</p>
       <p class="mt-0.5 text-sm font-bold text-emerald-700 dark:text-emerald-400">
-        {{ format_money(annual.total_income, annual.currency) }}
+        {{ format_masked_money(annual.total_income, annual.currency) }}
       </p>
     </div>
     <div class="rounded-xl border border-rose-200/70 bg-rose-50/70 p-3 dark:border-rose-500/25 dark:bg-rose-950/40">
       <p class="text-[11px] font-medium text-rose-600 dark:text-rose-300">全年總支出</p>
       <p class="mt-0.5 text-sm font-bold text-rose-600 dark:text-rose-400">
-        {{ format_money(annual.total_expenses, annual.currency) }}
+        {{ format_masked_money(annual.total_expenses, annual.currency) }}
       </p>
     </div>
     <div class="rounded-xl border border-[#D1D9E6]/50 bg-[#F4F6FB] p-3 dark:border-[#1F2937] dark:bg-[#0F141C]">
       <p class="text-[11px] text-[#4B5563] dark:text-slate-400">全年淨儲蓄</p>
       <p class="mt-0.5 text-sm font-bold {{ 'text-rose-600 dark:text-rose-400' if annual.net_savings < 0 else 'text-[#131B2E] dark:text-slate-50' }}">
-        {{ format_money(annual.net_savings, annual.currency) }}
+        {{ format_masked_money(annual.net_savings, annual.currency) }}
       </p>
     </div>
     <div class="rounded-xl border border-[#D1D9E6]/50 bg-[#F4F6FB] p-3 dark:border-[#1F2937] dark:bg-[#0F141C]">

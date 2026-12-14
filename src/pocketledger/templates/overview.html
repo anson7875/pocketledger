@@ -31,7 +31,11 @@
     <div class="pointer-events-none absolute -bottom-10 -left-8 h-32 w-32 rounded-full bg-indigo-400/20 blur-2xl"></div>
 
     <div class="relative flex items-center justify-between gap-2">
-      <p class="text-xs font-medium text-white/80">帳戶總餘額</p>
+      <div class="flex items-center gap-1.5">
+        <p class="text-xs font-medium text-white/80">帳戶總餘額</p>
+        {% set privacy_eye_on_dark = true %}
+        {% include "partials/privacy_eye_button.html" %}
+      </div>
       <a
         href="/analytics"
         class="rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-sm transition hover:bg-white/25"
@@ -40,7 +44,7 @@
       </a>
     </div>
     <p class="relative mt-2.5 text-3xl font-extrabold tracking-tight tabular-nums {{ 'text-rose-200' if overview.total_account_balance < 0 else 'text-white' }}">
-      {{ format_money(overview.total_account_balance, overview.currency) }}
+      {{ format_masked_money(overview.total_account_balance, overview.currency) }}
     </p>
   </section>
 
@@ -58,7 +62,7 @@
         </span>
       </div>
       <p class="mt-2.5 text-lg font-extrabold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400">
-        {{ format_money(overview.total_income, overview.currency) }}
+        {{ format_masked_money(overview.total_income, overview.currency) }}
       </p>
     </section>
 
@@ -74,7 +78,7 @@
         </span>
       </div>
       <p class="mt-2.5 text-lg font-extrabold tracking-tight tabular-nums text-rose-600 dark:text-rose-400">
-        {{ format_money(overview.total_expenses, overview.currency) }}
+        {{ format_masked_money(overview.total_expenses, overview.currency) }}
       </p>
     </section>
 
@@ -91,7 +95,7 @@
             本月淨收支
           </p>
           <p class="mt-0.5 text-xl font-extrabold tracking-tight tabular-nums {{ 'text-rose-700 dark:text-rose-300' if overview.net_cash_flow < 0 else 'text-[#131B2E] dark:text-slate-50' }}">
-            {{ format_money(overview.net_cash_flow, overview.currency) }}
+            {{ format_masked_money(overview.net_cash_flow, overview.currency) }}
           </p>
         </div>
       </div>
@@ -348,7 +352,7 @@
 
         <div class="shrink-0 text-right">
           <p class="text-xs font-bold tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if tx.transaction_type.value == 'income' else ('text-rose-600 dark:text-rose-400' if tx.transaction_type.value == 'expense' else 'text-[#131B2E] dark:text-slate-200') }}">
-            {{ format_money(tx.amount, tx.currency, prefix=('+' if tx.transaction_type.value == 'income' else ('-' if tx.transaction_type.value == 'expense' else ''))) }}
+            {% if tx.transaction_type.value == 'income' %}+{% elif tx.transaction_type.value == 'expense' %}-{% endif %}{{ format_money(tx.amount, tx.currency) }}
           </p>
           {% if tx.transaction_type.value == 'transfer' and tx.to_amount is not none and tx.to_currency %}
           <p class="mt-0.5 text-[10px] tabular-nums text-[#4B5563] dark:text-slate-400">

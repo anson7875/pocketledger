@@ -141,7 +141,6 @@ class _AccountCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final brightness = Theme.of(context).brightness;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -253,11 +252,7 @@ class _AccountCard extends ConsumerWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              formatDisplayMoney(
-                account.balance,
-                currency: account.currency,
-                hideAmounts: hideAmounts,
-              ),
+              formatMoney(account.balance, currency: account.currency),
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
@@ -269,7 +264,7 @@ class _AccountCard extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '初始餘額：${formatDisplayMoney(account.initialBalance, currency: account.currency, hideAmounts: hideAmounts)}',
+              '初始餘額：${formatMoney(account.initialBalance, currency: account.currency)}',
               style: TextStyle(
                 fontSize: 12,
                 color: colorScheme.onSurfaceVariant,

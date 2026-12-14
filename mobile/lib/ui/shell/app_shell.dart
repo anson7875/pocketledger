@@ -70,7 +70,6 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final activeTab = ref.watch(activeTabProvider);
     final currency = ref.watch(defaultCurrencyProvider);
-    final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final brightness = Theme.of(context).brightness;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -131,25 +130,6 @@ class _AppShellState extends ConsumerState<AppShell> {
                   ),
                 );
               },
-            ),
-          ),
-          IconButton(
-            tooltip: hideAmounts ? '顯示金額' : '隱藏金額',
-            visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-            padding: EdgeInsets.zero,
-            onPressed: () async {
-              final next = !hideAmounts;
-              ref.read(privacyHideAmountsProvider.notifier).state = next;
-              await ref
-                  .read(settingsServiceProvider)
-                  .setPrivacyHideAmounts(next);
-            },
-            icon: Icon(
-              hideAmounts
-                  ? Icons.visibility_off_outlined
-                  : Icons.visibility_outlined,
-              size: 20,
             ),
           ),
           IconButton(

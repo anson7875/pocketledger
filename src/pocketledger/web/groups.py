@@ -21,13 +21,12 @@ from pocketledger.db.models import (
 )
 from pocketledger.db.session import get_db
 from pocketledger.domain.errors import DomainError, NotFoundError
-from pocketledger.domain.money import quantize_money
+from pocketledger.domain.money import format_money, quantize_money
 from pocketledger.domain.splitting import SplitInput
 from pocketledger.services import accounts as account_service
 from pocketledger.services import categories as category_service
 from pocketledger.services import groups as group_service
 from pocketledger.services import settlements as settlement_service
-from pocketledger.web.formatting import format_money_html
 
 PACKAGE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = PACKAGE_DIR / "templates"
@@ -69,7 +68,7 @@ def _groups_list_context(
     return {
         "default_currency": settings.default_currency,
         "groups": groups,
-        "format_money": format_money_html,
+        "format_money": format_money,
         "group_flash_message": flash_message,
         "group_flash_error": flash_error,
     }
@@ -101,7 +100,7 @@ def _group_detail_context(
         "split_modes": list(SplitMode),
         "split_mode_labels": SPLIT_MODE_LABELS,
         "rounding_mode_labels": ROUNDING_MODE_LABELS,
-        "format_money": format_money_html,
+        "format_money": format_money,
         "today_iso": date.today().isoformat(),
         "prefill_desc": prefill_desc,
         "prefill_amount": prefill_amount,

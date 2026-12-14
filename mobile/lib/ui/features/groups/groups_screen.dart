@@ -159,7 +159,7 @@ class GroupsScreen extends ConsumerWidget {
   }
 }
 
-class _GroupSummaryCard extends ConsumerWidget {
+class _GroupSummaryCard extends StatelessWidget {
   const _GroupSummaryCard({
     required this.group,
     required this.onTap,
@@ -171,8 +171,7 @@ class _GroupSummaryCard extends ConsumerWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final hideAmounts = ref.watch(privacyHideAmountsProvider);
+  Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
     return Card(
@@ -261,11 +260,7 @@ class _GroupSummaryCard extends ConsumerWidget {
                       ),
                     ),
                     Text(
-                      formatDisplayMoney(
-                        group.totalSpent,
-                        currency: group.currency,
-                        hideAmounts: hideAmounts,
-                      ),
+                      formatMoney(group.totalSpent, currency: group.currency),
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
@@ -283,7 +278,7 @@ class _GroupSummaryCard extends ConsumerWidget {
   }
 }
 
-class _SubscribedGroupSummaryCard extends ConsumerWidget {
+class _SubscribedGroupSummaryCard extends StatelessWidget {
   const _SubscribedGroupSummaryCard({
     required this.summary,
     required this.onTap,
@@ -293,8 +288,7 @@ class _SubscribedGroupSummaryCard extends ConsumerWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final hideAmounts = ref.watch(privacyHideAmountsProvider);
+  Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
     return Card(
@@ -359,10 +353,9 @@ class _SubscribedGroupSummaryCard extends ConsumerWidget {
                       ),
                     ),
                     Text(
-                      formatDisplayMoney(
+                      formatMoney(
                         summary.totalSpent,
                         currency: summary.currency,
-                        hideAmounts: hideAmounts,
                       ),
                       style: const TextStyle(
                         fontSize: 15,

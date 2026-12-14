@@ -121,7 +121,7 @@ class _TrendsTab extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            '總支出 ${formatDisplayMoney(monthly.totalExpenses, currency: monthly.currency, hideAmounts: hideAmounts)}',
+                            '總支出 ${formatMoney(monthly.totalExpenses, currency: monthly.currency)}',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -147,7 +147,6 @@ class _TrendsTab extends ConsumerWidget {
                           _AnalyticsCategoryBreakdownRow(
                             item: item,
                             currency: monthly.currency,
-                            hideAmounts: hideAmounts,
                           ),
                           const SizedBox(height: 10),
                         ],
@@ -193,12 +192,19 @@ class _TrendsTab extends ConsumerWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              '淨資產走勢',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                              ),
+                            const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '淨資產走勢',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                SizedBox(width: 4),
+                                PrivacyEyeToggleButton(),
+                              ],
                             ),
                             if (nw.changePercentage != null)
                               Container(
@@ -289,7 +295,7 @@ class _TrendsTab extends ConsumerWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          '月均支出 ${formatDisplayMoney(comp.averageMonthlyExpense, currency: comp.currency, hideAmounts: hideAmounts)}',
+                          '月均支出 ${formatMoney(comp.averageMonthlyExpense, currency: comp.currency)}',
                           style: TextStyle(
                             fontSize: 12,
                             color: colorScheme.onSurfaceVariant,
@@ -392,14 +398,13 @@ class _TrendsTab extends ConsumerWidget {
                                 ),
                               ),
                               subtitle: Text(
-                                '原幣：${formatDisplayMoney(item.nativeBalance, currency: item.currency, hideAmounts: hideAmounts)}',
+                                '原幣：${formatMoney(item.nativeBalance, currency: item.currency)}',
                                 style: const TextStyle(fontSize: 12),
                               ),
                               trailing: Text(
-                                formatDisplayMoney(
+                                formatMoney(
                                   item.baseBalance,
                                   currency: nw.currency,
-                                  hideAmounts: hideAmounts,
                                 ),
                                 style: const TextStyle(
                                   fontSize: 13,
@@ -555,12 +560,19 @@ class _AnnualReportTab extends ConsumerWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              '全年淨儲蓄',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '全年淨儲蓄',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                const PrivacyEyeToggleButton(),
+                              ],
                             ),
                             Text(
                               '儲蓄率 $savingsStr',
@@ -686,7 +698,7 @@ class _AnnualReportTab extends ConsumerWidget {
                                 ),
                               ),
                               trailing: Text(
-                                '${formatDisplayMoney(item.total, currency: summary.currency, hideAmounts: hideAmounts)} (${item.percentage.toStringAsFixed(1)}%)',
+                                '${formatMoney(item.total, currency: summary.currency)} (${item.percentage.toStringAsFixed(1)}%)',
                                 style: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
@@ -792,12 +804,10 @@ class _AnalyticsCategoryBreakdownRow extends StatelessWidget {
   const _AnalyticsCategoryBreakdownRow({
     required this.item,
     required this.currency,
-    required this.hideAmounts,
   });
 
   final CategoryBreakdownItem item;
   final String currency;
-  final bool hideAmounts;
 
   @override
   Widget build(BuildContext context) {
@@ -838,7 +848,7 @@ class _AnalyticsCategoryBreakdownRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              '${formatDisplayMoney(item.total, currency: currency, hideAmounts: hideAmounts)} (${item.percentage.toStringAsFixed(1)}%)',
+              '${formatMoney(item.total, currency: currency)} (${item.percentage.toStringAsFixed(1)}%)',
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,

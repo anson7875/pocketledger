@@ -18,6 +18,7 @@ import 'package:pocketledger_mobile/platform/ocr/offline_ocr_channel.dart';
 import 'package:pocketledger_mobile/providers/app_providers.dart';
 import 'package:pocketledger_mobile/ui/features/analytics/analytics_screen.dart';
 import 'package:pocketledger_mobile/ui/theme/bento_theme.dart';
+import 'package:pocketledger_mobile/ui/widgets/bento_shared.dart';
 import 'package:pocketledger_mobile/ui/widgets/qr_code_view.dart';
 
 class _FakeLocalAppSecurity implements LocalAppSecurity {
@@ -1085,16 +1086,35 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Unmasked initially: eye icon shows "隱藏金額" and demo amounts are visible.
+    // Unmasked initially: eye icon lives inline beside 帳戶總餘額 (not in AppBar).
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byTooltip('隱藏金額'),
+      ),
+      findsNothing,
+    );
     expect(find.byTooltip('隱藏金額'), findsOneWidget);
     expect(find.text('••••'), findsNothing);
 
-    // Tap AppBar eye toggle -> amounts masked as ••••.
+    // Tap inline eye toggle -> only summary totals mask as ••••; transactions remain visible.
     await tester.tap(find.byTooltip('隱藏金額'));
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('顯示金額'), findsOneWidget);
-    expect(find.text('••••'), findsWidgets);
+    expect(find.text('••••'), findsNWidgets(4));
+    await tester.drag(find.byType(RefreshIndicator).first, const Offset(0, -450));
+    await tester.pumpAndSettle();
+    expect(find.byType(TransactionRowTile), findsWidgets);
+    expect(
+      find.descendant(
+        of: find.byType(TransactionRowTile).first,
+        matching: find.text('••••'),
+      ),
+      findsNothing,
+    );
+    await tester.drag(find.byType(RefreshIndicator).first, const Offset(0, 450));
+    await tester.pumpAndSettle();
     expect(
       await container.read(settingsServiceProvider).getPrivacyHideAmounts(),
       isTrue,

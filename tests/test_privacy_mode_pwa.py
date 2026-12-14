@@ -1,4 +1,4 @@
-"""Tests for Phase 4.1 One-Tap Privacy Hide Amounts mode in the Python PWA."""
+"""Tests for Phase 4.1 inline Alipay-style Privacy Hide Amounts mode in Python PWA."""
 
 import re
 from decimal import Decimal
@@ -29,30 +29,37 @@ def test_format_money_html_includes_prefix_inside_masked_value_and_escapes() -> 
     assert "<tag>" not in str(escaped)
 
 
-def test_pwa_pages_include_privacy_wrappers_and_controls(client: TestClient) -> None:
-    # Seed demo data so all pages render real monetary figures wrapped in .pl-money.
+def test_summary_pages_include_inline_eye_toggle_and_summary_masking(client: TestClient) -> None:
     demo_resp = client.post("/api/v1/demo/reset", json={"confirm": True})
     assert demo_resp.status_code == 200
 
-    for path in (
-        "/",
-        "/accounts",
-        "/transactions",
-        "/analytics",
-        "/groups",
-        "/fx-calculator",
-    ):
+    for path in ("/", "/accounts", "/analytics"):
         resp = client.get(path)
         assert resp.status_code == 200
         html = resp.text
-        assert 'id="privacy-mask-toggle"' in html
+        assert 'data-privacy-toggle="true"' in html
         assert "pocketledger-privacy-mask" in html
         assert "pocketledger-privacy-on-launch" in html
         assert 'class="pl-money"' in html
-        assert 'class="pl-money-val"' in html
         assert f'class="pl-money-mask" aria-hidden="true">{PRIVACY_MASK_TEXT}</span>' in html
+        # Eye button should live inline next to totals, not in the top <header>.
+        header_match = re.search(r"<header\b[^>]*>.*?</header>", html, re.DOTALL)
+        assert header_match is not None
+        assert 'data-privacy-toggle="true"' not in header_match.group(0)
         assert "PocketLedger" not in html
         assert EXTERNAL_URL_RE.search(html) is None
+
+
+def test_detail_pages_keep_individual_items_unmasked(client: TestClient) -> None:
+    demo_resp = client.post("/api/v1/demo/reset", json={"confirm": True})
+    assert demo_resp.status_code == 200
+
+    for path in ("/transactions", "/groups", "/fx-calculator"):
+        resp = client.get(path)
+        assert resp.status_code == 200
+        assert 'class="pl-money"' not in resp.text
+        assert "PocketLedger" not in resp.text
+        assert EXTERNAL_URL_RE.search(resp.text) is None
 
 
 def test_settings_page_renders_privacy_controls(client: TestClient) -> None:
@@ -61,6 +68,7 @@ def test_settings_page_renders_privacy_controls(client: TestClient) -> None:
     html = resp.text
     assert 'id="privacy-settings-panel"' in html
     assert "隱私顯示" in html
+    assert "隱藏總餘額與總收支" in html
     assert 'id="privacy-mask-settings-toggle"' in html
     assert 'id="privacy-hide-on-launch-toggle"' in html
     assert "window.setPrivacyMask(this.checked)" in html
@@ -76,5 +84,5 @@ def test_quick_entry_and_receipt_scan_keep_active_inputs_unmasked(client: TestCl
 
     receipt_resp = client.get("/receipts/scan")
     assert receipt_resp.status_code == 200
-    assert 'id="privacy-mask-toggle"' in receipt_resp.text
+    assert 'class="pl-money"' not in receipt_resp.text
     assert "PocketLedger" not in receipt_resp.text

@@ -143,11 +143,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         : Icons.visibility_outlined,
                   ),
                   title: const Text(
-                    '隱藏所有金額',
+                    '隱藏總餘額與總收支',
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                   ),
                   subtitle: const Text(
-                    '將總覽、帳戶、交易與圖表金額遮蔽為 ••••',
+                    '將總餘額、總收入、總支出與淨資產遮蔽為 ••••（交易明細不受影響）',
                     style: TextStyle(fontSize: 12),
                   ),
                   value: hideAmounts,
@@ -375,7 +375,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   subtitle: budgetAsync.when(
                     data: (budget) => Text(
                       budget != null
-                          ? '目前上限：${formatDisplayMoney(budget, currency: baseCurrency, hideAmounts: hideAmounts)}'
+                          ? '目前上限：${formatMoney(budget, currency: baseCurrency)}'
                           : '尚未設定每月預算',
                     ),
                     loading: () => const Text('讀取預算中…'),

@@ -53,7 +53,7 @@
             </p>
           </div>
           <p class="shrink-0 text-sm font-bold tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if rule.transaction_type.value == 'income' else 'text-rose-600 dark:text-rose-400' }}">
-            {{ format_money(rule.amount, rule.currency, prefix=('+' if rule.transaction_type.value == 'income' else '-')) }}
+            {{ '+' if rule.transaction_type.value == 'income' else '-' }}{{ format_money(rule.amount, rule.currency) }}
           </p>
         </div>
 

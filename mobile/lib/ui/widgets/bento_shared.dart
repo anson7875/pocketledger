@@ -36,6 +36,47 @@ void showAppSnackBar(
   );
 }
 
+/// Compact Alipay-style inline eye toggle placed beside summary amounts.
+class PrivacyEyeToggleButton extends ConsumerWidget {
+  const PrivacyEyeToggleButton({
+    super.key,
+    this.color,
+    this.size = 17,
+  });
+
+  final Color? color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hideAmounts = ref.watch(privacyHideAmountsProvider);
+    final resolvedColor =
+        color ?? Theme.of(context).colorScheme.onSurfaceVariant;
+
+    return Tooltip(
+      message: hideAmounts ? '顯示金額' : '隱藏金額',
+      child: InkWell(
+        onTap: () async {
+          final next = !hideAmounts;
+          ref.read(privacyHideAmountsProvider.notifier).state = next;
+          await ref.read(settingsServiceProvider).setPrivacyHideAmounts(next);
+        },
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Icon(
+            hideAmounts
+                ? Icons.visibility_off_outlined
+                : Icons.visibility_outlined,
+            size: size,
+            color: resolvedColor,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class MonthSwitcherCapsule extends StatelessWidget {
   const MonthSwitcherCapsule({
     super.key,
@@ -105,7 +146,7 @@ class MonthSwitcherCapsule extends StatelessWidget {
   }
 }
 
-class TransactionRowTile extends ConsumerWidget {
+class TransactionRowTile extends StatelessWidget {
   const TransactionRowTile({
     super.key,
     required this.tx,
@@ -118,8 +159,7 @@ class TransactionRowTile extends ConsumerWidget {
   final VoidCallback? onDelete;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final hideAmounts = ref.watch(privacyHideAmountsProvider);
+  Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -207,12 +247,7 @@ class TransactionRowTile extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  formatDisplayMoney(
-                    tx.amount,
-                    currency: tx.currency,
-                    hideAmounts: hideAmounts,
-                    prefix: amountPrefix,
-                  ),
+                  '$amountPrefix${formatMoney(tx.amount, currency: tx.currency)}',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
@@ -222,12 +257,7 @@ class TransactionRowTile extends ConsumerWidget {
                 ),
                 if (tx.toAmount != null && tx.toCurrency != null)
                   Text(
-                    formatDisplayMoney(
-                      tx.toAmount!,
-                      currency: tx.toCurrency!,
-                      hideAmounts: hideAmounts,
-                      prefix: '→ ',
-                    ),
+                    '→ ${formatMoney(tx.toAmount!, currency: tx.toCurrency!)}',
                     style: TextStyle(
                       fontSize: 11,
                       color: colorScheme.onSurfaceVariant,
