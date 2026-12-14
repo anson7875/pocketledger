@@ -264,11 +264,11 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
         sum += preview.items[idx].amount;
       }
     }
-    if (sum > zeroMoney) {
-      setState(() {
-        _amountController.text = formatMoneyString(quantizeMoney(sum));
-      });
-    }
+    setState(() {
+      _amountController.text = sum > zeroMoney
+          ? formatMoneyString(quantizeMoney(sum))
+          : '0.00';
+    });
   }
 
   Future<void> _confirmExpense(
@@ -626,6 +626,15 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> {
                           } else {
                             _selectedItems.remove(i);
                           }
+                          var sum = zeroMoney;
+                          for (final idx in _selectedItems) {
+                            if (idx >= 0 && idx < preview.items.length) {
+                              sum += preview.items[idx].amount;
+                            }
+                          }
+                          _amountController.text = sum > zeroMoney
+                              ? formatMoneyString(quantizeMoney(sum))
+                              : '0.00';
                         });
                       },
                       title: Text(

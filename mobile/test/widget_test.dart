@@ -1444,7 +1444,19 @@ void main() {
     expect(find.textContaining('未清楚辨識到收據「合計」行'), findsOneWidget);
     expect(find.text('360.00'), findsOneWidget);
 
-    // Then test explicit JPY total + handoff to group expense sheet
+    // Unchecking an item immediately recalculates the total field & FX preview
+    await tester.ensureVisible(find.byType(Checkbox).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pumpAndSettle();
+    expect(find.text('150.00'), findsOneWidget);
+    expect(find.text(r'約合 HK$ 7.80'), findsOneWidget);
+
+    // Then scroll back up and test explicit JPY total + handoff to group expense sheet
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 800));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(TextField, '收據文字內容'));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, '收據文字內容'),
       'LAWSON OSAKA\n2026-05-10\nおにぎり ¥1000\n合計 ¥1000',

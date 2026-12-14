@@ -70,6 +70,7 @@ const List<String> _netTotalKeywords = [
   'NET A PAYER',
   'TOTAL TTC',
   'IMPORTE TOTAL',
+  'TE BETALEN',
   '결제금액',
   '총결제금액',
 ];
@@ -77,6 +78,7 @@ const List<String> _netTotalKeywords = [
 const List<String> _grossTotalKeywords = [
   'TOTAL AMOUNT',
   'TOTAL-EFT',
+  'TOTAAL',
   'TOTAL',
   '總金額',
   '总金额',
@@ -106,6 +108,7 @@ const List<String> _subtotalKeywords = [
   'SUBTOTAL',
   'SUB TOTAL',
   'SUB-TOTAL',
+  'SUBTOTAAL',
   '小計',
   '小计',
 ];
@@ -138,6 +141,7 @@ const List<String> _taxOnlyKeywords = [
   'MWST',
   'UST',
   'TVA',
+  'BTW',
   'IVA',
   '消費税',
   '消費稅',
@@ -232,6 +236,9 @@ const List<String> _nonTotalExclusions = [
   'RÜCKGELD',
   'GEGEBEN',
   'RENDU',
+  'PIN BETALING',
+  'BETALING',
+  'TERUGGAVE',
   '거스름돈',
 ];
 
@@ -239,6 +246,8 @@ const List<String> _headerSkipKeywords = [
   'RECEIPT',
   'INVOICE',
   'TAX INV',
+  'KASSABON',
+  'OMSCHRIJVING',
   'WELCOME TO',
   'THANK YOU',
   '謝謝',
@@ -809,6 +818,10 @@ const List<String> _euEurCues = [
   'TOTAL TTC',
   'NET A PAYER',
   'EURO',
+  'KASSABON',
+  'BTW',
+  'PIN BETALING',
+  'TERUGGAVE',
   'REPUBLIC OF IRELAND',
   'DUBLIN',
   'WIEN',
@@ -1384,6 +1397,25 @@ List<ReceiptLineItem> _extractItems(
 
     var qty = 1;
     var desc = rawDesc.replaceFirst(_unitPriceSuffixRe, '').trim();
+    final subQty = (prefixParts.isEmpty && desc.isNotEmpty)
+        ? _standaloneQtyRe.firstMatch(desc)
+        : null;
+    if (subQty != null) {
+      final qtyRaw = subQty.group(1) ?? subQty.group(2) ?? subQty.group(3)!;
+      final unitQty = math.max(1, int.parse(qtyRaw));
+      if (items.isNotEmpty &&
+          items.last.quantity == 1 &&
+          quantizeMoney(amount * Decimal.fromInt(unitQty)) ==
+              items.last.amount) {
+        final prev = items.last;
+        items[items.length - 1] = ReceiptLineItem(
+          description: prev.description,
+          amount: prev.amount,
+          quantity: unitQty,
+        );
+      }
+      continue;
+    }
     final standaloneQty = (prefixParts.isNotEmpty && desc.isNotEmpty)
         ? _standaloneQtyRe.firstMatch(desc)
         : null;

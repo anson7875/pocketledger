@@ -569,6 +569,61 @@
       ]
     },
     {
+      "name": "netherlands_sahan_eur_supermarket",
+      "raw": [
+        "SAHAN Supermarkt",
+        "KASSABON",
+        "Datum:26/01/2021  Time:11:29",
+        "Omschrijving  Bedrag",
+        "MIRASOLIJFOLIE(GLAS)1L  3,99",
+        "MERAY TRAKYAPOMPOENPIT200  1,99",
+        "PINARPOMPOENPITTEN 200G  1,99",
+        "ULKER PETIBOR BISKUVI 1KG  2,49",
+        "BROOD SIMIT  3,75",
+        "5x0.75",
+        "TOTAAL Incl:  14,21",
+        "PIN Betaling  14,21",
+        "Teruggave  0,00",
+        "BTW Bedrag:  1,17"
+      ],
+      "merchant": "SAHAN Supermarkt",
+      "occurred_on": "2021-01-26",
+      "total_amount": "14.21",
+      "currency": "EUR",
+      "reference_no": null,
+      "masked_text": "SAHAN Supermarkt\nKASSABON\nDatum:26/01/2021  Time:11:29\nOmschrijving  Bedrag\nMIRASOLIJFOLIE(GLAS)1L  3,99\nMERAY TRAKYAPOMPOENPIT200  1,99\nPINARPOMPOENPITTEN 200G  1,99\nULKER PETIBOR BISKUVI 1KG  2,49\nBROOD SIMIT  3,75\n5x0.75\nTOTAAL Incl:  14,21\nPIN Betaling  14,21\nTeruggave  0,00\nBTW Bedrag:  1,17",
+      "fingerprint": "87c365bf96968fcef9c56f97cbcc250f0a0209848ccb812ab7c4e92098c21d2d",
+      "suggested_note": "SAHAN Supermarkt - MIRASOLIJFOLIE(GLAS)1L、MERAY TRAKYAPOMPOENPIT200等 5 項",
+      "total_is_estimated": false,
+      "items": [
+        {
+          "description": "MIRASOLIJFOLIE(GLAS)1L",
+          "amount": "3.99",
+          "quantity": 1
+        },
+        {
+          "description": "MERAY TRAKYAPOMPOENPIT200",
+          "amount": "1.99",
+          "quantity": 1
+        },
+        {
+          "description": "PINARPOMPOENPITTEN 200G",
+          "amount": "1.99",
+          "quantity": 1
+        },
+        {
+          "description": "ULKER PETIBOR BISKUVI 1KG",
+          "amount": "2.49",
+          "quantity": 1
+        },
+        {
+          "description": "BROOD SIMIT",
+          "amount": "3.75",
+          "quantity": 5
+        }
+      ]
+    },
+    {
       "name": "empty_text",
       "raw": "   \n  ",
       "merchant": null,

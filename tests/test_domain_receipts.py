@@ -519,3 +519,30 @@ def test_parse_us_split_spaces_and_garbled_japan_supermarket_fallback() -> None:
     assert jp_dot_thousands.currency == "JPY"
     assert jp_dot_thousands.total_amount == Decimal("9402.00")
     assert jp_dot_thousands.total_is_estimated is False
+
+    nl_sahan = parse_receipt_text(
+        [
+            "SAHAN Supermarkt",
+            "KASSABON",
+            "Datum:26/01/2021  Time:11:29",
+            "Omschrijving  Bedrag",
+            "MIRASOLIJFOLIE(GLAS)1L  3,99",
+            "MERAY TRAKYAPOMPOENPIT200  1,99",
+            "PINARPOMPOENPITTEN 200G  1,99",
+            "ULKER PETIBOR BISKUVI 1KG  2,49",
+            "BROOD SIMIT  3,75",
+            "5x0.75",
+            "TOTAAL Incl:  14,21",
+            "PIN Betaling  14,21",
+            "Teruggave  0,00",
+            "BTW Bedrag:  1,17",
+        ]
+    )
+    assert nl_sahan.currency == "EUR"
+    assert str(nl_sahan.occurred_on) == "2021-01-26"
+    assert nl_sahan.total_amount == Decimal("14.21")
+    assert nl_sahan.total_is_estimated is False
+    assert len(nl_sahan.items) == 5
+    assert nl_sahan.items[-1].description == "BROOD SIMIT"
+    assert nl_sahan.items[-1].quantity == 5
+    assert nl_sahan.items[-1].amount == Decimal("3.75")

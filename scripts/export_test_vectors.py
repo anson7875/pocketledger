@@ -599,6 +599,25 @@ def build_receipts_vectors() -> dict[str, object]:
                 "合計  ￥9.402",
             ],
         ),
+        (
+            "netherlands_sahan_eur_supermarket",
+            [
+                "SAHAN Supermarkt",
+                "KASSABON",
+                "Datum:26/01/2021  Time:11:29",
+                "Omschrijving  Bedrag",
+                "MIRASOLIJFOLIE(GLAS)1L  3,99",
+                "MERAY TRAKYAPOMPOENPIT200  1,99",
+                "PINARPOMPOENPITTEN 200G  1,99",
+                "ULKER PETIBOR BISKUVI 1KG  2,49",
+                "BROOD SIMIT  3,75",
+                "5x0.75",
+                "TOTAAL Incl:  14,21",
+                "PIN Betaling  14,21",
+                "Teruggave  0,00",
+                "BTW Bedrag:  1,17",
+            ],
+        ),
         ("empty_text", "   \n  "),
     ]
 

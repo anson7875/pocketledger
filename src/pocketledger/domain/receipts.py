@@ -71,6 +71,7 @@ _NET_TOTAL_KEYWORDS: tuple[str, ...] = (
     "NET A PAYER",
     "TOTAL TTC",
     "IMPORTE TOTAL",
+    "TE BETALEN",
     "결제금액",
     "총결제금액",
 )
@@ -78,6 +79,7 @@ _NET_TOTAL_KEYWORDS: tuple[str, ...] = (
 _GROSS_TOTAL_KEYWORDS: tuple[str, ...] = (
     "TOTAL AMOUNT",
     "TOTAL-EFT",
+    "TOTAAL",
     "TOTAL",
     "總金額",
     "总金额",
@@ -100,7 +102,14 @@ _FALLBACK_AMOUNT_KEYWORDS: tuple[str, ...] = ("金額", "金额")
 
 _TOTAL_KEYWORDS: tuple[str, ...] = (*_NET_TOTAL_KEYWORDS, *_GROSS_TOTAL_KEYWORDS)
 
-_SUBTOTAL_KEYWORDS: tuple[str, ...] = ("SUBTOTAL", "SUB TOTAL", "SUB-TOTAL", "小計", "小计")
+_SUBTOTAL_KEYWORDS: tuple[str, ...] = (
+    "SUBTOTAL",
+    "SUB TOTAL",
+    "SUB-TOTAL",
+    "SUBTOTAAL",
+    "小計",
+    "小计",
+)
 
 _SUMMARY_ONLY_KEYWORDS: tuple[str, ...] = (
     "促銷優惠",
@@ -130,6 +139,7 @@ _TAX_ONLY_KEYWORDS: tuple[str, ...] = (
     "MWST",
     "UST",
     "TVA",
+    "BTW",
     "IVA",
     "消費税",
     "消費稅",
@@ -224,6 +234,9 @@ _NON_TOTAL_EXCLUSIONS: tuple[str, ...] = (
     "RÜCKGELD",
     "GEGEBEN",
     "RENDU",
+    "PIN BETALING",
+    "BETALING",
+    "TERUGGAVE",
     "거스름돈",
 )
 
@@ -231,6 +244,8 @@ _HEADER_SKIP_KEYWORDS: tuple[str, ...] = (
     "RECEIPT",
     "INVOICE",
     "TAX INV",
+    "KASSABON",
+    "OMSCHRIJVING",
     "WELCOME TO",
     "THANK YOU",
     "謝謝",
@@ -586,6 +601,10 @@ _EU_EUR_CUES: tuple[str, ...] = (
     "TOTAL TTC",
     "NET A PAYER",
     "EURO",
+    "KASSABON",
+    "BTW",
+    "PIN BETALING",
+    "TERUGGAVE",
     "REPUBLIC OF IRELAND",
     "DUBLIN",
     "WIEN",
@@ -1030,6 +1049,21 @@ def _extract_items(
 
         qty = 1
         desc = _UNIT_PRICE_SUFFIX_RE.sub("", raw_desc).strip()
+        sub_qty = _STANDALONE_QTY_RE.match(desc) if (not prefix_parts and desc) else None
+        if sub_qty:
+            qty_raw = sub_qty.group(1) or sub_qty.group(2) or sub_qty.group(3)
+            unit_qty = max(1, int(qty_raw))
+            if (
+                items
+                and items[-1].quantity == 1
+                and quantize_money(amount * unit_qty) == items[-1].amount
+            ):
+                items[-1] = ReceiptLineItem(
+                    description=items[-1].description,
+                    amount=items[-1].amount,
+                    quantity=unit_qty,
+                )
+            continue
         standalone_qty = _STANDALONE_QTY_RE.match(desc) if (prefix_parts and desc) else None
         if standalone_qty:
             qty_raw = standalone_qty.group(1) or standalone_qty.group(2) or standalone_qty.group(3)

@@ -76,13 +76,21 @@
 
   {% if preview.items %}
   <div class="rounded-xl border border-[#D1D9E6]/50 bg-[#F4F6FB] p-3 dark:border-[#1F2937] dark:bg-[#0F141C]">
-    <p class="text-[11px] font-semibold text-[#4B5563] dark:text-slate-400">辨識品項明細（共 <span class="tabular-nums">{{ preview.items | length }}</span> 項）</p>
+    <p class="text-[11px] font-semibold text-[#4B5563] dark:text-slate-400">辨識品項明細（共 <span class="tabular-nums">{{ preview.items | length }}</span> 項，勾選即自動重算總金額）</p>
     <ul class="mt-2 divide-y divide-slate-200/70 text-xs dark:divide-[#1F2937]">
       {% for item in preview.items %}
       <li class="flex items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0">
-        <span class="truncate text-[#131B2E] dark:text-slate-200">
-          {{ item.description }}{% if item.quantity > 1 %} ×{{ item.quantity }}{% endif %}
-        </span>
+        <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+          <input
+            type="checkbox"
+            class="receipt-item-checkbox h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-[#00685F] focus:ring-[#00685F]"
+            data-amount="{{ item.amount }}"
+            checked
+          />
+          <span class="truncate text-[#131B2E] dark:text-slate-200">
+            {{ item.description }}{% if item.quantity > 1 %} ×{{ item.quantity }}{% endif %}
+          </span>
+        </label>
         <span class="shrink-0 font-semibold tabular-nums text-[#131B2E] dark:text-slate-50">
           {{ format_money(item.amount, preview.currency) }}
         </span>
@@ -361,6 +369,22 @@
         if (!el) return;
         el.addEventListener('input', refreshFx);
         el.addEventListener('change', refreshFx);
+      });
+      var itemChecks = document.querySelectorAll('.receipt-item-checkbox');
+      function syncFromItems() {
+        if (!amtEl) return;
+        var sumCents = 0n;
+        itemChecks.forEach(function (cb) {
+          if (cb.checked) {
+            var c = parseMicroUnits(cb.dataset.amount, 2);
+            if (c !== null) sumCents += c;
+          }
+        });
+        amtEl.value = formatCents(sumCents);
+        refreshFx();
+      }
+      itemChecks.forEach(function (cb) {
+        cb.addEventListener('change', syncFromItems);
       });
       if (groupForm) {
         groupForm.addEventListener('submit', syncGroupForm);
